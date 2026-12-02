@@ -207,15 +207,13 @@
   }
 
   function scorePathwayFingerprint(rows) {
+    // Reference-compatible last-write-wins duplicate resolution (matching CellGemma residual_vec[idxs] = deltas)
     const byGene = new Map();
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       const sym = String(r.gene || "").toUpperCase();
       if (!sym) continue;
-      const prev = byGene.get(sym);
-      if (!prev || Math.abs(r.predicted_lfc) > Math.abs(prev.predicted_lfc)) {
-        byGene.set(sym, r);
-      }
+      byGene.set(sym, r);
     }
 
     const gauges = CANONICAL_PATHWAYS.map((pw, idx) => {

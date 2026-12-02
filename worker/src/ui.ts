@@ -2319,24 +2319,25 @@ export function renderAtlasPage(
           el("cmp-pathway-tbody").innerHTML = '<tr><td colspan="5" class="muted">Pathway scores unavailable for one of the selected runs.</td></tr>';
         }
 
-        // Compute Shared vs. Opposite Movers across all available genes in Run A & Run B
+        // Compute Shared vs. Opposite Movers across all available genes in Run A & Run B (last-write-wins)
         const mapA = new Map();
         for (const r of (resA.all_rows || resA.rows || [])) {
           if (!r || !r.gene) continue;
           const k = String(r.gene).toUpperCase();
-          if (!mapA.has(k)) mapA.set(k, { gene: r.gene, lfc: Number(r.predicted_lfc || 0) });
+          mapA.set(k, { gene: r.gene, lfc: Number(r.predicted_lfc || 0) });
         }
-        const shared = [];
-        const opposite = [];
-        const seenB = new Set();
+        const mapB = new Map();
         for (const r of (resB.all_rows || resB.rows || [])) {
           if (!r || !r.gene) continue;
           const k = String(r.gene).toUpperCase();
-          if (seenB.has(k)) continue;
-          seenB.add(k);
+          mapB.set(k, { gene: r.gene, lfc: Number(r.predicted_lfc || 0) });
+        }
+        const shared = [];
+        const opposite = [];
+        for (const [k, b] of mapB.entries()) {
           const a = mapA.get(k);
           if (!a) continue;
-          const lfcB = Number(r.predicted_lfc || 0);
+          const lfcB = b.lfc;
           if (a.lfc * lfcB > 0) {
             shared.push({ gene: a.gene, lfcA: a.lfc, lfcB, rankScore: Math.abs(a.lfc) + Math.abs(lfcB) });
           } else if (a.lfc * lfcB < 0) {
@@ -2671,8 +2672,8 @@ export function renderAtlasPage(
         const buildUnionGeneMask = () => {
           const mapA = new Map();
           const mapB = new Map();
-          const listA = (resA && Array.isArray(resA.genes)) ? resA.genes : [];
-          const listB = (resB && Array.isArray(resB.genes)) ? resB.genes : [];
+          const listA = (resA && (resA.all_rows || resA.rows || resA.genes)) || [];
+          const listB = (resB && (resB.all_rows || resB.rows || resB.genes)) || [];
           for (const g of listA) mapA.set(String(g.gene).toUpperCase(), Number(g.predicted_lfc));
           for (const g of listB) mapB.set(String(g.gene).toUpperCase(), Number(g.predicted_lfc));
           const classify = (val, inOtherDataset) => {
@@ -2839,7 +2840,12 @@ export function renderAtlasPage(
       el("btn-export-graph").addEventListener("click", () => {
         if (!currentTask || !currentDecoded.length) return;
         const cypherStr = (v) => String(v == null ? "" : v).replace(/\\\\/g, "\\\\\\\\").replace(/'/g, "\\\\'");
-        const topMovers = [...currentDecoded]
+        const graphByGene = new Map();
+        for (const r of currentDecoded) {
+          if (!r || !r.gene) continue;
+          graphByGene.set(String(r.gene).toUpperCase(), r);
+        }
+        const topMovers = Array.from(graphByGene.values())
           .sort((a, b) => Math.abs(Number(b.predicted_lfc || 0)) - Math.abs(Number(a.predicted_lfc || 0)))
           .slice(0, 80);
         const pertNode = {

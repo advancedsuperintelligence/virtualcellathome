@@ -317,9 +317,8 @@ def score_pathway_fingerprint(gene_scores: dict[str, float]) -> dict[str, Any]:
         if not math.isfinite(val):
             continue
         sym = str(raw_gene).strip().upper()
-        prev = by_gene.get(sym)
-        if prev is None or abs(val) > abs(prev):
-            by_gene[sym] = val
+        # Last-write-wins matching worker/src/pathways.ts & CellGemma residual_vec[idxs] = deltas
+        by_gene[sym] = val
 
     gauges: list[dict[str, Any]] = []
     for pw, gene_set in zip(CANONICAL_PATHWAYS, PATHWAY_GENE_SETS):

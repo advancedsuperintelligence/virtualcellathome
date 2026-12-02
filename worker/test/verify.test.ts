@@ -1361,6 +1361,20 @@ async function runTests() {
   const dupGrowthGauge = fpDup.gauges.find((g) => g.id === "growth_engine");
   assert.ok(dupGrowthGauge && dupGrowthGauge.mean_lfc < 0, "Growth Engine gauge must reflect last-write-wins (-0.4), NOT earlier max-abs (+2.5)");
 
+  // Exact browser (public/assets/pathways.js) vs. server (src/pathways.ts) parity on duplicate symbols
+  const browserPathwaysSrc = fs.readFileSync(
+    path.join(path.dirname(dataDir), "pathways.js"),
+    "utf8"
+  );
+  const fakeWindow: Record<string, any> = {};
+  new Function("window", browserPathwaysSrc)(fakeWindow);
+  const browserFpDup = fakeWindow.VCAHPathways.scorePathwayFingerprint(dupRows);
+  assert.deepEqual(
+    browserFpDup.vector,
+    fpDup.vector,
+    "Browser pathways.js must match server pathways.ts 100% identically on duplicate symbols"
+  );
+
   const assayUniverse = new Set(["MYC", "TP53", "CDKN1A"]);
   assert.equal(classifyGeneMissingness("MYC", resolved, assayUniverse), "measured");
   assert.equal(classifyGeneMissingness("TP53", resolved, assayUniverse), "zero");
