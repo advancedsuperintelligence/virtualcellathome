@@ -2876,6 +2876,25 @@ export default {
         response = htmlResponse(renderGuidePage(openboundsUrl), 200, "public, max-age=60");
       } else if (method === "GET" && path === "/findings") {
         response = htmlResponse(renderFindingsPage(openboundsUrl), 200, "public, max-age=60");
+      } else if (method === "GET" && path === "/api/findings") {
+        if (env.ASSETS) {
+          const assetResp = await env.ASSETS.fetch(new Request(new URL("/assets/data/cohort_findings.json", url.origin)));
+          if (assetResp.ok) {
+            const body = await assetResp.text();
+            response = new Response(body, {
+              status: 200,
+              headers: {
+                "Content-Type": "application/json; charset=utf-8",
+                "Cache-Control": "public, max-age=60",
+                ...SECURITY_HEADERS,
+              },
+            });
+          } else {
+            response = jsonResponse({ error: "Cohort findings asset not found" }, 404);
+          }
+        } else {
+          response = jsonResponse({ error: "Assets binding unavailable" }, 503);
+        }
       } else if (method === "GET" && path === "/feedback") {
         response = htmlResponse(renderFeedbackPage(openboundsUrl));
       } else if (method === "GET" && path === "/atlas") {

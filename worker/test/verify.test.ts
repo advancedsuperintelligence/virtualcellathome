@@ -1297,15 +1297,20 @@ async function runTests() {
     assert.ok(!wetlabIdx.tahoeDrugs.has(d.drug_name.toLowerCase()), `A549 block must exclude measured Tahoe drug ${d.drug_name}`);
   }
 
-  // 17c. /findings page renders cleanly, has valid inline JS, and zero stale 3/3 / blind until / quorum wording
+  // 17c. /findings page renders cleanly, has valid inline JS, Curveball null, local challenge, traceability, and zero stale 3/3 wording
   const findingsHtml = renderFindingsPage("https://openbounds.advancedsuperintelligence.workers.dev");
   assert.ok(findingsHtml.includes("/assets/data/cohort_findings.json"), "/findings must load cohort_findings.json");
   assert.ok(findingsHtml.includes("Oxcarbazepine") && findingsHtml.includes("Carbamazepine"), "/findings must highlight Oxcarbazepine & Carbamazepine");
   assert.ok(findingsHtml.includes("Memantine") && findingsHtml.includes("Baclofen"), "/findings must highlight Memantine & Baclofen");
-  assert.ok(findingsHtml.includes("Strongest Alternative Explanation") || findingsHtml.includes("STRONGEST ALTERNATIVE EXPLANATION"));
+  assert.ok(findingsHtml.includes("199-PANEL CURVEBALL NULL") && findingsHtml.includes('id="curveball-summary"'), "/findings must include 199-panel Curveball null card");
+  assert.ok(findingsHtml.includes("STRONGEST ALTERNATIVE EXPLANATION"), "/findings must include Strongest Alternative Explanation");
   assert.ok(findingsHtml.includes("RTX 4090"), "/findings must state follow-up GPU cost on RTX 4090");
   assert.ok(findingsHtml.includes("No new finding survived the checks."), "/findings must include honest null-cycle rule");
-  assert.ok(findingsHtml.includes("Exclude signed genes in"), "/findings must include background filter toggle");
+  assert.ok(findingsHtml.includes('id="bg-filter-toggle"'), "/findings must include >=50% background filter toggle");
+  assert.ok(findingsHtml.includes('id="exclude-cap-toggle"') && findingsHtml.includes("8,192-cap"), "/findings must include 8,192-cap confounder exclusion toggle");
+  assert.ok(findingsHtml.includes('id="btn-recompute-locally"') && findingsHtml.includes("vcah-finding-packet-v1"), "/findings must include 1-click Recompute Locally packet download");
+  assert.ok(findingsHtml.includes('id="contributing-runs-tbody"'), "/findings must include full contributing runs traceability table");
+  assert.ok(findingsHtml.includes('href="/api/findings"'), "/findings must link to GET /api/findings");
   assert.ok(!/3\/3|blind until|quorum/i.test(findingsHtml), "/findings must have zero 3/3, blind until, or quorum wording");
 
   const findingsScripts = [...findingsHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
@@ -1313,6 +1318,20 @@ async function runTests() {
   for (const m of findingsScripts) {
     new Function(m[1]);
   }
+
+  // 17d. /coverage fixes: MATCH_HIDDEN_BY_FILTERS, dose unit normalization (50 nM <-> 0.05 uM), URL filter sync, 100x dose badge
+  assert.ok(coverageHtml.includes("MATCH_HIDDEN_BY_FILTERS"), "/coverage must distinguish hidden matches from unmapped gaps");
+  assert.ok(coverageHtml.includes("normalizeConcQuery"), "/coverage must normalize concentration units (50 nM <-> 0.05 uM, 0.005 mM <-> 5 uM)");
+  assert.ok(coverageHtml.includes("syncCoverageUrl"), "/coverage must sync filters to URL query string");
+  assert.ok(coverageHtml.includes("0.05 uM (100x vs 5 uM)"), "/coverage must badge 100x dose mismatch on 0.05 uM Tahoe profiles");
+
+  // 17e. Validate generated cohort_findings.json contains Curveball null, cap counts, and runs traceability
+  const cohortJson = JSON.parse(fs.readFileSync(path.join(dataDir, "cohort_findings.json"), "utf8"));
+  const a549Cohort = (cohortJson.cohorts || []).find((c: any) => c.cohort_id === "a549-5um");
+  assert.ok(a549Cohort, "cohort_findings.json must contain a549-5um cohort");
+  assert.ok(a549Cohort.curveball_k20 && a549Cohort.curveball_k20.n_panels === 199, "a549-5um must include 199-panel Curveball null");
+  assert.ok(Array.isArray(a549Cohort.runs) && a549Cohort.runs.length === a549Cohort.n_runs, "a549-5um must include full runs traceability array");
+  assert.ok(typeof a549Cohort.n_capped_runs === "number" && a549Cohort.n_capped_runs > 0, "a549-5um must track 8,192-cap truncated runs");
 
   // Homepage teaser & nav link to /findings
   const homeHtmlCheck = renderHomePage(

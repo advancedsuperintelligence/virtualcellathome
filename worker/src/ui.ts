@@ -4911,11 +4911,45 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
             .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         }
 
+        function normalizeConcQuery(str) {
+          return String(str || "")
+            .toLowerCase()
+            .replace(/µ/g, "u")
+            .replace(/(\d+(?:\.\d+)?)\s*nm\b/g, function (_, num) {
+              const um = parseFloat(num) / 1000;
+              return String(Number(um.toFixed(6))) + " um";
+            })
+            .replace(/(\d+(?:\.\d+)?)\s*mm\b/g, function (_, num) {
+              const um = parseFloat(num) * 1000;
+              return String(Number(um.toFixed(6))) + " um";
+            })
+            .replace(/(\d+(?:\.\d+)?)\s*um\b/g, function (_, num) {
+              return String(Number(parseFloat(num).toFixed(6))) + " um";
+            })
+            .replace(/\s+/g, " ")
+            .trim();
+        }
+
         function buildHaystack(e) {
-          return [
+          const raw = [
             e.label, e.dataset, e.cell_context, e.modality, e.provenance,
             (e.drugs || []).join(" "), (e.genes || []).join(" "), e.id
           ].join(" ").toLowerCase();
+          return raw + " " + normalizeConcQuery(raw);
+        }
+
+        function syncCoverageUrl() {
+          try {
+            const params = new URLSearchParams();
+            const q = (searchEl.value || "").trim();
+            if (q) params.set("q", q);
+            if (activeStatus && activeStatus !== "all") params.set("status", activeStatus);
+            if (datasetEl.value && datasetEl.value !== "all") params.set("dataset", datasetEl.value);
+            if (modalityEl.value && modalityEl.value !== "all") params.set("modality", modalityEl.value);
+            const qs = params.toString();
+            const nextUrl = window.location.pathname + (qs ? "?" + qs : "");
+            window.history.replaceState(null, "", nextUrl);
+          } catch (_) {}
         }
 
         for (const e of ENTRIES) {
@@ -5162,12 +5196,23 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
         function renderRows() {
           const q = (searchEl.value || "").trim();
           const qLow = q.toLowerCase();
+          const qNorm = normalizeConcQuery(q);
           const ds = datasetEl.value;
           const mod = modalityEl.value;
+          const hasActiveFilters = activeStatus !== "all" || ds !== "all" || mod !== "all";
+          syncCoverageUrl();
 
+          function matchesSearch(e) {
+            if (!qLow) return true;
+            return e._hay.includes(qLow) || (qNorm && e._hay.includes(qNorm));
+          }
+
+          const unfilteredMatches = [];
           const filtered = [];
           for (let i = 0; i < ENTRIES.length; i++) {
             const e = ENTRIES[i];
+            if (!matchesSearch(e)) continue;
+            unfilteredMatches.push(e);
             if (activeStatus === "wetlab_profile") {
               if (!e.wetlab_profile_id) continue;
             } else if (activeStatus !== "all" && e.status !== activeStatus) {
@@ -5175,7 +5220,6 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
             }
             if (ds !== "all" && e.dataset.toLowerCase() !== ds.toLowerCase()) continue;
             if (mod !== "all" && e.modality !== mod) continue;
-            if (qLow && !e._hay.includes(qLow)) continue;
             filtered.push(e);
           }
 
@@ -5189,7 +5233,33 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
               "Showing " + filtered.length.toLocaleString() + " of " + ENTRIES.length.toLocaleString() + " entries";
           }
 
-          if (filtered.length === 0 && q) {
+          if (filtered.length === 0 && q && hasActiveFilters && unfilteredMatches.length > 0) {
+            gapBanner.style.display = "block";
+            gapBanner.innerHTML =
+              '<div class="card" data-state="MATCH_HIDDEN_BY_FILTERS" style="border-color:rgba(251,191,36,0.55);background:rgba(251,191,36,0.09);">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">' +
+                  '<div>' +
+                    '<span class="badge" style="margin-bottom:6px;border-color:rgba(251,191,36,0.6);color:var(--amber);">MATCH_HIDDEN_BY_FILTERS</span>' +
+                    '<div style="font-size:0.96rem;font-weight:600;color:var(--text);">Found <strong>' + unfilteredMatches.length.toLocaleString() + '</strong> match(es) for <code>' + esc(q) + '</code> hidden by your current status/dataset/modality filters.</div>' +
+                    '<div class="muted" style="font-size:0.82rem;margin-top:4px;">This perturbation is already in our catalog or atlas &mdash; reset filters to inspect it before queuing a duplicate GPU run.</div>' +
+                  '</div>' +
+                  '<button type="button" class="btn btn-primary" id="cov-unhide-btn">Reset Filters to Show ' + unfilteredMatches.length.toLocaleString() + ' Match(es)</button>' +
+                '</div>' +
+              '</div>';
+            const unhideBtn = document.getElementById("cov-unhide-btn");
+            if (unhideBtn) {
+              unhideBtn.addEventListener("click", () => {
+                datasetEl.value = "all";
+                modalityEl.value = "all";
+                activeStatus = "all";
+                renderLimit = PAGE_SIZE;
+                document.querySelectorAll("#cov-status-pills .filter-pill").forEach(b => {
+                  b.classList.toggle("active", b.getAttribute("data-status") === "all");
+                });
+                renderRows();
+              });
+            }
+          } else if (filtered.length === 0 && q) {
             const runUrl = "/run?q=" + encodeURIComponent(q);
             gapBanner.style.display = "block";
             gapBanner.innerHTML =
@@ -5228,9 +5298,12 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
             } else {
               actionHtml = '<a class="btn btn-sm" href="' + esc(e.action_url) + '" target="_blank" rel="noopener">Paper / Dataset &#8599;</a>';
             }
+            const doseNote = (e.wetlab_profile_id && /0\.05\s*(?:uM|µM)/i.test(String(e.label || "")))
+              ? ' <span class="badge" style="font-size:0.66rem;border-color:rgba(251,191,36,0.5);color:var(--amber);" title="Tahoe-100M A549 ground-truth profile is at 0.05 uM (50 nM) — 100x lower than the 5 uM in silico panel">0.05 uM (100x vs 5 uM)</span>'
+              : "";
             return '<tr>' +
               '<td><span class="badge ' + badgeCls + '">' + esc(e.status_label) + '</span></td>' +
-              '<td><strong>' + esc(e.label) + '</strong>' + (chips ? '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">' + chips + '</div>' : '') + '</td>' +
+              '<td><strong>' + esc(e.label) + '</strong>' + doseNote + (chips ? '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">' + chips + '</div>' : '') + '</td>' +
               '<td class="mono" style="font-size:0.80rem;"><div>' + esc(e.cell_context) + '</div><span class="badge" style="margin-top:4px;font-size:0.70rem;">' + esc(e.modality) + '</span></td>' +
               '<td style="font-size:0.82rem;"><div class="mono" style="color:var(--cyan);">' + esc(e.dataset) + '</div><div class="muted" style="font-size:0.78rem;">' + esc(e.provenance) + '</div></td>' +
               '<td style="white-space:nowrap;">' + actionHtml + '</td>' +
@@ -5288,9 +5361,21 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
           renderRows();
         });
 
-        const initialQuery = new URLSearchParams(window.location.search).get("q");
-        if (initialQuery && searchEl) {
-          searchEl.value = initialQuery;
+        const initParams = new URLSearchParams(window.location.search);
+        const initialQuery = initParams.get("q");
+        const initialStatus = initParams.get("status");
+        const initialDs = initParams.get("dataset");
+        const initialMod = initParams.get("modality");
+        if (initialQuery && searchEl) searchEl.value = initialQuery;
+        if (initialStatus) {
+          activeStatus = initialStatus;
+          document.querySelectorAll("#cov-status-pills .filter-pill").forEach(b => {
+            b.classList.toggle("active", b.getAttribute("data-status") === activeStatus);
+          });
+        }
+        if (initialDs && datasetEl) datasetEl.value = initialDs;
+        if (initialMod && modalityEl) modalityEl.value = initialMod;
+        if (initialQuery || initialStatus || initialDs || initialMod) {
           renderRows();
         }
         loadWetLabAssets();

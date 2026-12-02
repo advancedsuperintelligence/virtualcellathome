@@ -7,65 +7,76 @@
 export function renderFindingsContent(): string {
   return `
     <section class="hero" style="padding-bottom:18px;">
-      <div class="eyebrow">COHORT ANALYSIS &middot; WHAT WE LEARNED &middot; ZERO-EGRESS CLIENT EXPLORER</div>
+      <div class="eyebrow">COHORT ANALYSIS &middot; WHAT WE LEARNED &middot; REPRODUCIBLE EVIDENCE WORKBENCH</div>
       <h1>What We Learned From the Published Atlas.</h1>
       <p class="lead">
         Cross-drug overlap analysis computed deterministically from published CellGemma runs using
         <strong>Stage-1 signed residual tokens</strong> (<code>+GENE</code> / <code>-GENE</code>) relative to the dataset mean-shift baseline.
-        Explore how top-ranked drug pairs hold up across ranking depths (<code>K=10, 20, 40</code>) and after removing high-frequency panel background genes.
+        Inspect the A549 finding, stress-test it against ranking depth, background filtering, a 199-panel Curveball null, and
+        <code>8,192</code>-token output truncation, or download the self-contained packet to recompute locally.
       </p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="/atlas">Open Interactive Atlas &rarr;</a>
-        <a class="btn" href="/run">Run Follow-Up GPU Test</a>
-        <a class="btn" href="/assets/data/cohort_findings.json" target="_blank" rel="noopener">Raw Findings JSON &#8599;</a>
+        <a class="btn btn-primary" href="/coverage">Find a Comparable Condition &rarr;</a>
+        <a class="btn" href="/atlas">Open Interactive Atlas</a>
+        <button type="button" class="btn" id="btn-recompute-locally" style="border-color:rgba(56,189,248,0.55);color:var(--cyan);">Download &ldquo;Recompute Locally&rdquo; Packet (.json)</button>
+        <a class="btn" href="/api/findings" target="_blank" rel="noopener">GET /api/findings &#8599;</a>
       </div>
     </section>
 
     <section class="card" style="margin-bottom:20px;border-color:rgba(56,189,248,0.42);background:linear-gradient(145deg,rgba(10,22,38,0.95),rgba(6,12,24,0.94));">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <span class="badge badge-consensus">FEATURED COHORT FINDING &middot; STAGE-1 SIGNED RESIDUAL TOKENS</span>
+        <span class="badge badge-consensus">FEATURED COHORT FINDING &middot; STAGE-1 SIGNED RESIDUAL TOKENS (CELLGEMMA FIXED)</span>
         <span id="findings-generated-at" class="mono muted" style="font-size:0.76rem;">Loading /assets/data/cohort_findings.json...</span>
       </div>
       <h2 id="featured-headline" style="margin:0 0 10px;font-size:1.22rem;">
-        In 64 A549 5 uM runs (2,016 pairs), structural analogs Oxcarbazepine &amp; Carbamazepine rank #1 after background filtering.
+        In 64 A549 5 uM runs (2,016 pairs), Memantine &amp; Baclofen share 25/40 signed genes (24/40 filtered), while Oxcarbazepine &amp; Carbamazepine lead at K=40 (49/80).
       </h2>
-      <p id="featured-claim" style="margin:0 0 14px;color:#e2e8f0;font-size:0.93rem;line-height:1.58;">
-        In 64 A549 5 uM runs (2,016 pairs), Memantine &amp; Baclofen share 25 of 40 top signed residual genes (5&times; the panel median of 5);
-        after filtering &gt;=50% panel background genes, structural analogs Oxcarbazepine &amp; Carbamazepine rank #1 at K=20 (23/40 vs median 4)
-        and K=40 (49/80 vs median 8). All counts measure overlap of Stage-1 signed residual tokens (<code>+GENE / -GENE</code>) relative to the dataset mean-shift baseline.
+      <p id="featured-claim" style="margin:0 0 12px;color:#e2e8f0;font-size:0.93rem;line-height:1.58;">
+        Loading verified A549 cohort summary...
       </p>
       <div id="featured-active-note" class="mono" style="font-size:0.80rem;color:var(--cyan);padding:9px 12px;border-radius:9px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.24);">
         Loading active cohort sensitivity summary...
       </div>
     </section>
 
-    <section class="grid grid-2" style="margin-bottom:20px;">
+    <section class="grid grid-3" style="margin-bottom:20px;">
+      <div class="card" style="border-color:rgba(56,189,248,0.38);background:rgba(14,165,233,0.04);">
+        <span class="badge" style="margin-bottom:8px;border-color:rgba(56,189,248,0.5);color:var(--cyan);">199-PANEL CURVEBALL NULL (K=20)</span>
+        <h3 style="margin:0 0 8px;font-size:1.00rem;">Exceeds Degree-Preserving Chance</h3>
+        <div id="curveball-summary" class="mono" style="font-size:0.80rem;color:#e2e8f0;line-height:1.6;margin-bottom:8px;">
+          Loading 199-panel Curveball null...
+        </div>
+        <p id="curveball-caveat" style="margin:0;color:var(--muted);font-size:0.80rem;line-height:1.45;">
+          Curveball holds row/column degrees fixed but breaks correlated gene modules; it is NOT biological significance.
+        </p>
+      </div>
+
       <div class="card" style="border-color:rgba(251,191,36,0.40);background:rgba(251,191,36,0.04);">
         <span class="badge" style="margin-bottom:8px;border-color:rgba(251,191,36,0.5);color:var(--amber);">STRONGEST ALTERNATIVE EXPLANATION</span>
-        <h3 style="margin:0 0 8px;font-size:1.04rem;">Winner&rsquo;s Curse, Sampling Variance &amp; Shared Stress</h3>
-        <p style="margin:0 0 10px;color:#cbd5e1;font-size:0.88rem;line-height:1.55;">
-          Scanning <strong>2,016 drug pairs</strong> creates multiple-testing selection pressure (winner&rsquo;s curse).
-          Single-pass runs at <code>T=0.7</code> carry stochastic sampling variance, and unrelated compounds can co-activate generic
-          ribosomal, mitochondrial, or iron-handling stress programs in A549.
+        <h3 style="margin:0 0 8px;font-size:1.00rem;">8,192-Token Cap, Winner&rsquo;s Curse &amp; Shared Stress</h3>
+        <p id="confounder-summary" style="margin:0 0 8px;color:#cbd5e1;font-size:0.84rem;line-height:1.52;">
+          Scanning <strong>2,016 drug pairs</strong> creates winner&rsquo;s curse, single <code>T=0.7</code> draws carry sampling variance,
+          and both <strong>Baclofen</strong> and <strong>Memantine</strong> hit the <code>8,192</code>-token generation cap (vs. cohort median <code>1,636</code>).
+          Use the <strong>Exclude 8,192-cap runs</strong> toggle below to test this confounder live.
         </p>
-        <p style="margin:0;color:var(--amber);font-size:0.86rem;font-weight:600;">
+        <p style="margin:0;color:var(--amber);font-size:0.82rem;font-weight:600;">
           Predictions alone establish neither a shared mechanism nor a therapeutic effect.
         </p>
       </div>
 
       <div class="card" style="border-color:rgba(52,211,153,0.40);background:rgba(52,211,153,0.04);display:flex;flex-direction:column;justify-content:space-between;">
         <div>
-          <span class="badge badge-consensus" style="margin-bottom:8px;">PROPOSED FOLLOW-UP GPU TEST</span>
-          <h3 style="margin:0 0 8px;font-size:1.04rem;">Replicate Stability Check (~4&ndash;6 min on 1 RTX 4090)</h3>
-          <p style="margin:0 0 12px;color:#cbd5e1;font-size:0.88rem;line-height:1.55;">
-            <strong>~4&ndash;6 min on 1 RTX 4090:</strong> run independent <code>T=0.7</code> repeats of
-            <strong>Baclofen</strong>, <strong>Memantine</strong>, <strong>Oxcarbazepine</strong>, <strong>Carbamazepine</strong>
-            + <strong>1 median control pair</strong> to test whether overlap persists across draws.
+          <span class="badge badge-consensus" style="margin-bottom:8px;">REVISIT WITH NEW DATA (FIXED MODEL)</span>
+          <h3 style="margin:0 0 8px;font-size:1.00rem;">Replicate Test &amp; Local Reproduction</h3>
+          <p style="margin:0 0 10px;color:#cbd5e1;font-size:0.84rem;line-height:1.52;">
+            Keep CellGemma fixed and revisit findings as new runs land (~4&ndash;6 min on 1 RTX 4090 for independent
+            <code>T=0.7</code> repeats of candidate + median control pairs). Reproduce on CPU in &lt;3s:
           </p>
+          <pre style="margin:0 0 10px;padding:8px 10px;font-size:0.75rem;background:rgba(4,8,18,0.85);border:1px solid rgba(148,163,184,0.22);border-radius:8px;overflow-x:auto;"><code>python tools/verify_a549_curveball.py</code></pre>
         </div>
         <div class="btn-row">
-          <a class="btn btn-primary" href="/run">Queue Follow-Up Runs on /run &rarr;</a>
-          <a class="btn" href="/atlas?task=custom-tahoe-a549-oxcarbazepine-5-um&amp;compare=custom-tahoe-a549-carbamazepine-5-um">Compare #1 Pair</a>
+          <a class="btn btn-sm btn-primary" href="/run">Queue Repeats &rarr;</a>
+          <a class="btn btn-sm" href="/atlas?task=custom-tahoe-a549-memantine-5-um&amp;compare=custom-tahoe-a549-baclofen-5-um">Compare #1 Pair</a>
         </div>
       </div>
     </section>
@@ -81,12 +92,12 @@ export function renderFindingsContent(): string {
     </div>
 
     <div class="section-title">
-      <span>Interactive Sensitivity Workbench</span>
+      <span>Interactive Sensitivity &amp; Local Challenge Workbench</span>
       <span id="workbench-cohort-meta" class="mono muted" style="font-size:0.80rem;">Loading cohorts...</span>
     </div>
 
     <section class="card" style="margin-bottom:22px;">
-      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid rgba(148,163,184,0.16);">
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid rgba(148,163,184,0.16);">
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
           <span class="muted mono" style="font-size:0.78rem;">COHORT</span>
           <div class="btn-row" id="cohort-selector" style="margin:0;">
@@ -104,13 +115,25 @@ export function renderFindingsContent(): string {
           </div>
         </div>
 
-        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.86rem;color:#e2e8f0;user-select:none;">
-          <input id="bg-filter-toggle" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--emerald);cursor:pointer;" />
-          <span>Exclude signed genes in &ge; 50% of runs</span>
-        </label>
+        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;color:#e2e8f0;user-select:none;">
+            <input id="bg-filter-toggle" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--emerald);cursor:pointer;" />
+            <span>Exclude &ge;50% BG genes</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;color:var(--amber);user-select:none;" title="Try Another Explanation: remove runs that hit the 8,192-token generation cap and recompute all pairwise overlaps live in-browser">
+            <input id="exclude-cap-toggle" type="checkbox" style="width:16px;height:16px;accent-color:var(--amber);cursor:pointer;" />
+            <span>Exclude 8,192-cap truncated runs</span>
+          </label>
+        </div>
       </div>
 
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:18px;">
+      <div id="cap-challenge-banner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:10px;border:1px solid rgba(251,191,36,0.45);background:rgba(251,191,36,0.08);font-size:0.84rem;color:#fde68a;"></div>
+
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:18px;">
+        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+          <div class="stat-label">Runs / Pairs</div>
+          <div class="stat-val" id="stat-runs-pairs" style="font-size:1.08rem;">&mdash;</div>
+        </div>
         <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
           <div class="stat-label">Median</div>
           <div class="stat-val" id="stat-median" style="font-size:1.18rem;">&mdash;</div>
@@ -132,7 +155,7 @@ export function renderFindingsContent(): string {
           <div class="stat-val" id="stat-max" style="font-size:1.18rem;color:var(--emerald);">&mdash;</div>
         </div>
         <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
-          <div class="stat-label">BG Genes Removed</div>
+          <div class="stat-label">BG Removed</div>
           <div class="stat-val" id="stat-bg-removed" style="font-size:1.18rem;color:var(--rose);">&mdash;</div>
         </div>
       </div>
@@ -172,7 +195,7 @@ export function renderFindingsContent(): string {
         Signed residual genes appearing in top-20 up or top-20 down lists across a high fraction of runs in the selected cohort.
         Genes at <strong>&ge; 50%</strong> (such as <code>-FTH1</code> at 60.9% in A549 5 uM) are removed when the background filter toggle is enabled.
       </p>
-      <div style="overflow-x:auto;max-height:460px;overflow-y:auto;">
+      <div style="overflow-x:auto;max-height:420px;overflow-y:auto;">
         <table>
           <thead>
             <tr>
@@ -191,13 +214,46 @@ export function renderFindingsContent(): string {
       </div>
     </section>
 
+    <div class="section-title" id="contributing-runs">
+      <span>Contributing Runs Traceability</span>
+      <span id="runs-trace-meta" class="mono muted" style="font-size:0.80rem;">Every receipt in the cohort denominator</span>
+    </div>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <p class="muted" style="margin:0;font-size:0.85rem;">
+          Every published run included in the active cohort denominator. Click any receipt ID to inspect its full decoded profile in <code>/atlas</code>.
+        </p>
+        <input id="runs-filter-input" type="search" placeholder="Filter runs by drug or receipt ID..." style="max-width:280px;padding:7px 11px;font-size:0.84rem;" />
+      </div>
+      <div style="overflow-x:auto;max-height:420px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Drug</th>
+              <th>Dose</th>
+              <th>Receipt ID</th>
+              <th>Signed Genes (+Up / -Dn)</th>
+              <th>Emitted Tokens</th>
+              <th>Cap Status</th>
+            </tr>
+          </thead>
+          <tbody id="contributing-runs-tbody">
+            <tr><td colspan="6" class="muted mono" style="text-align:center;">Loading contributing runs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <script>
       (function () {
         let findingsData = null;
         let activeCohortId = "a549-5um";
         let activeK = 20;
         let activeFiltered = true;
+        let excludeCapped = false;
         let expandedPairIdx = 0;
+        let runsQuery = "";
 
         function el(id) { return document.getElementById(id); }
         function esc(s) {
@@ -218,20 +274,146 @@ export function renderFindingsContent(): string {
           return "k" + activeK + "_" + (activeFiltered ? "filtered" : "raw");
         }
 
+        function computeLiveSubsetCutoff(cohort, k, filtered, dropCapped) {
+          const allRuns = Array.isArray(cohort.runs) ? cohort.runs : [];
+          const runs = dropCapped ? allRuns.filter(function (r) { return !r.hit_8192_cap; }) : allRuns;
+          const n = runs.length;
+          if (n < 2) {
+            return {
+              n_runs: n,
+              n_pairs: 0,
+              k_per_direction: k,
+              filtered_bg_50pct: filtered,
+              bg_genes_removed: 0,
+              median: 0,
+              mean: 0,
+              p90: 0,
+              p99: 0,
+              max: 0,
+              top_pairs: [],
+            };
+          }
+
+          const counts = Object.create(null);
+          const rawSets = runs.map(function (r) {
+            const up = (r.top40_up || []).slice(0, k);
+            const dn = (r.top40_dn || []).slice(0, k);
+            const s = new Set();
+            for (let i = 0; i < up.length; i++) {
+              const sg = "+" + up[i];
+              if (!s.has(sg)) { s.add(sg); counts[sg] = (counts[sg] || 0) + 1; }
+            }
+            for (let i = 0; i < dn.length; i++) {
+              const sg = "-" + dn[i];
+              if (!s.has(sg)) { s.add(sg); counts[sg] = (counts[sg] || 0) + 1; }
+            }
+            return s;
+          });
+
+          const bgSet = new Set();
+          Object.keys(counts).forEach(function (sg) {
+            if (counts[sg] / n >= 0.5) bgSet.add(sg);
+          });
+
+          const sets = filtered
+            ? rawSets.map(function (s) {
+                const out = new Set();
+                s.forEach(function (sg) { if (!bgSet.has(sg)) out.add(sg); });
+                return out;
+              })
+            : rawSets;
+
+          const overlaps = [];
+          const pairRows = [];
+          for (let i = 0; i < n; i++) {
+            const si = sets[i];
+            for (let j = i + 1; j < n; j++) {
+              const sj = sets[j];
+              let cnt = 0;
+              const sharedUp = [];
+              const sharedDn = [];
+              si.forEach(function (sg) {
+                if (sj.has(sg)) {
+                  cnt++;
+                  if (sg.charAt(0) === "+") sharedUp.push(sg.slice(1));
+                  else sharedDn.push(sg.slice(1));
+                }
+              });
+              overlaps.push(cnt);
+              pairRows.push({ cnt: cnt, i: i, j: j, sharedUp: sharedUp, sharedDn: sharedDn });
+            }
+          }
+
+          overlaps.sort(function (a, b) { return a - b; });
+          const m = overlaps.length;
+          const mid = Math.floor(m / 2);
+          const med = m % 2 === 1 ? overlaps[mid] : (overlaps[mid - 1] + overlaps[mid]) / 2;
+          const sum = overlaps.reduce(function (acc, v) { return acc + v; }, 0);
+          const meanVal = Math.round((sum / m) * 100) / 100;
+          const p90 = overlaps[Math.floor(0.90 * (m - 1))];
+          const p99 = overlaps[Math.floor(0.99 * (m - 1))];
+          const maxVal = overlaps[m - 1];
+
+          pairRows.sort(function (a, b) {
+            if (b.cnt !== a.cnt) return b.cnt - a.cnt;
+            return runs[a.i].label.localeCompare(runs[b.i].label);
+          });
+
+          const topPairs = pairRows.slice(0, 15).map(function (pr) {
+            const ra = runs[pr.i];
+            const rb = runs[pr.j];
+            return {
+              task_a: ra.id,
+              label_a: ra.label,
+              drug_a: ra.drug,
+              total_tokens_a: ra.total_tokens,
+              hit_8192_cap_a: ra.hit_8192_cap,
+              task_b: rb.id,
+              label_b: rb.label,
+              drug_b: rb.drug,
+              total_tokens_b: rb.total_tokens,
+              hit_8192_cap_b: rb.hit_8192_cap,
+              shared_count: pr.cnt,
+              possible_max: 2 * k,
+              ratio_vs_median: Math.round((pr.cnt / Math.max(med, 0.5)) * 100) / 100,
+              shared_up: pr.sharedUp,
+              shared_down: pr.sharedDn,
+            };
+          });
+
+          return {
+            n_runs: n,
+            n_pairs: m,
+            k_per_direction: k,
+            filtered_bg_50pct: filtered,
+            bg_genes_removed: filtered ? bgSet.size : 0,
+            median: med,
+            mean: meanVal,
+            p90: p90,
+            p99: p99,
+            max: maxVal,
+            top_pairs: topPairs,
+          };
+        }
+
         function updateButtons() {
           document.querySelectorAll("#cohort-selector button").forEach(function (btn) {
             const isSel = btn.getAttribute("data-cohort") === activeCohortId;
             btn.classList.toggle("btn-primary", isSel);
+            btn.style.color = isSel ? "#04101c" : "";
           });
           document.querySelectorAll("#k-selector button").forEach(function (btn) {
             const isSel = Number(btn.getAttribute("data-k")) === activeK;
             btn.classList.toggle("btn-primary", isSel);
+            btn.style.color = isSel ? "#04101c" : "";
           });
           const cb = el("bg-filter-toggle");
           if (cb) cb.checked = activeFiltered;
+          const capCb = el("exclude-cap-toggle");
+          if (capCb) capCb.checked = excludeCapped;
         }
 
-        function renderFeaturedSummary(cohort, cutoff) {
+        function renderFeaturedSummary(cohort, cutoff, activeRunsCount, activePairsCount) {
           if (!cohort || !cutoff) return;
           const top = Array.isArray(cutoff.top_pairs) && cutoff.top_pairs.length ? cutoff.top_pairs[0] : null;
           const k20Raw = cohort.cutoffs && cohort.cutoffs.k20_raw;
@@ -245,38 +427,69 @@ export function renderFindingsContent(): string {
           if (rawTop && filt20Top && filt40Top) {
             el("featured-headline").textContent =
               "In " + cohort.n_runs + " " + cohortShort + " runs (" + Number(cohort.n_pairs).toLocaleString() + " pairs), " +
-              filt20Top.drug_a + " & " + filt20Top.drug_b + " rank #1 after background filtering.";
+              filt20Top.drug_a + " & " + filt20Top.drug_b + " lead at K=20 (" + rawTop.shared_count + "/40 raw, " + filt20Top.shared_count + "/40 filtered), " +
+              "while " + filt40Top.drug_a + " & " + filt40Top.drug_b + " lead at K=40 (" + filt40Top.shared_count + "/80).";
             el("featured-claim").innerHTML =
-              "In <strong>" + cohort.n_runs + " " + esc(cohortShort) + " runs</strong> (" + Number(cohort.n_pairs).toLocaleString() + " pairs), " +
+              "In <strong>" + cohort.n_runs + " " + esc(cohortShort) + " runs</strong> (" + Number(cohort.n_pairs).toLocaleString() + " pairs, " +
+              (cohort.n_capped_runs || 0) + " hitting the 8,192-token cap), " +
               "<strong>" + esc(rawTop.drug_a) + " &amp; " + esc(rawTop.drug_b) + "</strong> share <strong>" + rawTop.shared_count + " of " + rawTop.possible_max + "</strong> top signed residual genes " +
-              "(" + Number(rawTop.ratio_vs_median).toFixed(1).replace(/\\.0$/, "") + "&times; the panel median of " + k20Raw.median + "); " +
-              "after filtering &ge;50% panel background genes, <strong>" + esc(filt20Top.drug_a) + " &amp; " + esc(filt20Top.drug_b) + "</strong> rank #1 at K=20 " +
-              "(" + filt20Top.shared_count + "/" + filt20Top.possible_max + " vs median " + k20Filt.median + ") and K=40 " +
-              "(" + filt40Top.shared_count + "/" + filt40Top.possible_max + " vs median " + k40Filt.median + "). " +
-              "All comparisons use <strong>Stage-1 signed residual tokens</strong> (<code>+GENE / -GENE</code>) relative to the dataset mean-shift baseline.";
+              "(median <strong>" + k20Raw.median + "</strong>) and <strong>" + filt20Top.shared_count + "/" + filt20Top.possible_max + "</strong> after removing &ge;50% background genes (median <strong>" + k20Filt.median + "</strong>). " +
+              "At K=40 filtered, structural analogs <strong>" + esc(filt40Top.drug_a) + " &amp; " + esc(filt40Top.drug_b) + "</strong> rank #1 (" + filt40Top.shared_count + "/" + filt40Top.possible_max + " vs median " + k40Filt.median + ").";
+          }
+
+          const cb = cohort.curveball_k20;
+          if (cb && cb.raw && cb.filtered_50pct) {
+            el("curveball-summary").innerHTML =
+              "<div>Raw max <strong>" + cb.raw.observed_max + "</strong> vs null median <strong>" + cb.raw.null_median_max + "</strong> (largest " + cb.raw.null_largest_max + ", " + cb.raw.exceedances + "/" + cb.n_panels + ", p&plusmn;1=" + cb.raw.plus_one_p + ")</div>" +
+              "<div>&ge;50% Filtered max <strong>" + cb.filtered_50pct.observed_max + "</strong> vs null median <strong>" + cb.filtered_50pct.null_median_max + "</strong> (largest " + cb.filtered_50pct.null_largest_max + ", " + cb.filtered_50pct.exceedances + "/" + cb.n_panels + ", p&plusmn;1=" + cb.filtered_50pct.plus_one_p + ")</div>" +
+              "<div class='muted' style='font-size:0.74rem;margin-top:4px;'>Seed " + cb.seed + " &middot; " + cb.n_panels + " panels &middot; " + cb.elapsed_ms + " ms CPU</div>";
+            if (cb.caveat) el("curveball-caveat").textContent = cb.caveat;
           }
 
           if (top) {
-            const modeLabel = activeFiltered ? "Background-Filtered (>=50% removed)" : "Raw Unfiltered";
+            const modeLabel = activeFiltered ? "BG-Filtered (>=50% removed)" : "Raw Unfiltered";
+            const capLabel = excludeCapped ? " · 8,192-cap runs EXCLUDED" : " · All runs included";
             el("featured-active-note").textContent =
-              "Active view [" + cohortShort + " · K=" + activeK + " per direction · " + modeLabel + "]: #1 pair is " +
+              "Active view [" + cohortShort + " · " + activeRunsCount + " runs (" + Number(activePairsCount).toLocaleString() + " pairs) · K=" + activeK + " · " + modeLabel + capLabel + "]: #1 pair is " +
               top.drug_a + " + " + top.drug_b + " (" + top.shared_count + "/" + top.possible_max + " shared signed genes, " +
-              Number(top.ratio_vs_median).toFixed(2) + "x median " + cutoff.median + ", " + cutoff.bg_genes_removed + " BG genes removed).";
+              Number(top.ratio_vs_median).toFixed(2) + "x median " + cutoff.median + ", " + cutoff.bg_genes_removed + " BG removed).";
           }
         }
 
         function renderWorkbench() {
           const cohort = getActiveCohort();
           if (!cohort) return;
-          const cutoffKey = getCutoffKey();
-          const cutoff = cohort.cutoffs && cohort.cutoffs[cutoffKey];
+
+          let cutoff;
+          let activeRunsCount = cohort.n_runs;
+          let activePairsCount = cohort.n_pairs;
+          const capBanner = el("cap-challenge-banner");
+
+          if (excludeCapped && Array.isArray(cohort.runs) && cohort.runs.length) {
+            cutoff = computeLiveSubsetCutoff(cohort, activeK, activeFiltered, true);
+            activeRunsCount = cutoff.n_runs;
+            activePairsCount = cutoff.n_pairs;
+            const dropped = cohort.n_runs - activeRunsCount;
+            const top = cutoff.top_pairs && cutoff.top_pairs[0];
+            capBanner.style.display = "block";
+            capBanner.innerHTML =
+              "<strong>Local Confounder Challenge Active:</strong> Excluded <strong>" + dropped + "</strong> run(s) that hit the <code>8,192</code>-token generation cap " +
+              "(recomputed live in-browser across <strong>" + activeRunsCount + "</strong> uncapped runs / <strong>" + Number(activePairsCount).toLocaleString() + "</strong> pairs). " +
+              (top
+                ? "New #1 pair is <strong>" + esc(top.drug_a) + " + " + esc(top.drug_b) + "</strong> (" + top.shared_count + "/" + top.possible_max + " vs median " + cutoff.median + ")."
+                : "Not enough uncapped runs remain.");
+          } else {
+            cutoff = cohort.cutoffs && cohort.cutoffs[getCutoffKey()];
+            capBanner.style.display = "none";
+          }
           if (!cutoff) return;
 
           updateButtons();
-          renderFeaturedSummary(cohort, cutoff);
+          renderFeaturedSummary(cohort, cutoff, activeRunsCount, activePairsCount);
 
           el("workbench-cohort-meta").textContent =
-            cohort.title + " · " + Number(cohort.n_pairs).toLocaleString() + " pairs";
+            cohort.title + " · " + Number(activePairsCount).toLocaleString() + " active pairs";
+          el("stat-runs-pairs").textContent = activeRunsCount + " / " + Number(activePairsCount).toLocaleString();
           el("stat-median").textContent = String(cutoff.median);
           el("stat-mean").textContent = Number(cutoff.mean).toFixed(2);
           el("stat-p90").textContent = String(cutoff.p90);
@@ -296,11 +509,13 @@ export function renderFindingsContent(): string {
               const cmpUrl = "/atlas?task=" + encodeURIComponent(p.task_a) + "&compare=" + encodeURIComponent(p.task_b);
               const upGenes = Array.isArray(p.shared_up) ? p.shared_up : [];
               const dnGenes = Array.isArray(p.shared_down) ? p.shared_down : [];
+              const capPillA = p.hit_8192_cap_a ? ' <span class="badge" style="font-size:0.66rem;border-color:rgba(251,191,36,0.5);color:var(--amber);">8192-cap</span>' : '';
+              const capPillB = p.hit_8192_cap_b ? ' <span class="badge" style="font-size:0.66rem;border-color:rgba(251,191,36,0.5);color:var(--amber);">8192-cap</span>' : '';
               const rowHtml =
                 '<tr class="clickable-row pair-row" data-pair-idx="' + idx + '" style="' + (isOpen ? 'background:rgba(56,189,248,0.09);' : '') + '">' +
                   '<td class="mono">' + (idx + 1) + '</td>' +
-                  '<td><strong>' + esc(p.drug_a) + '</strong><div class="muted mono" style="font-size:0.72rem;">' + esc(p.label_a) + '</div></td>' +
-                  '<td><strong>' + esc(p.drug_b) + '</strong><div class="muted mono" style="font-size:0.72rem;">' + esc(p.label_b) + '</div></td>' +
+                  '<td><strong>' + esc(p.drug_a) + '</strong>' + capPillA + '<div class="muted mono" style="font-size:0.72rem;">' + esc(p.label_a) + '</div></td>' +
+                  '<td><strong>' + esc(p.drug_b) + '</strong>' + capPillB + '<div class="muted mono" style="font-size:0.72rem;">' + esc(p.label_b) + '</div></td>' +
                   '<td class="mono"><strong style="color:var(--emerald);">' + p.shared_count + '</strong> / ' + p.possible_max + '</td>' +
                   '<td class="mono" style="color:var(--cyan);">' + Number(p.ratio_vs_median).toFixed(2) + '&times;</td>' +
                   '<td class="mono"><span style="color:var(--emerald);">+' + upGenes.length + '</span> / <span style="color:var(--rose);">-' + dnGenes.length + '</span></td>' +
@@ -324,6 +539,12 @@ export function renderFindingsContent(): string {
                 '<tr style="background:rgba(4,8,18,0.82);">' +
                   '<td colspan="7" style="padding:14px 16px;">' +
                     '<div style="display:grid;gap:10px;">' +
+                      '<div class="mono muted" style="font-size:0.75rem;">' +
+                        'Receipts: <a href="/atlas?task=' + encodeURIComponent(p.task_a) + '">' + esc(p.task_a) + '</a>' +
+                        (p.total_tokens_a ? ' (' + p.total_tokens_a + ' tok)' : '') +
+                        ' &middot; <a href="/atlas?task=' + encodeURIComponent(p.task_b) + '">' + esc(p.task_b) + '</a>' +
+                        (p.total_tokens_b ? ' (' + p.total_tokens_b + ' tok)' : '') +
+                      '</div>' +
                       '<div>' +
                         '<div class="mono" style="font-size:0.75rem;color:var(--emerald);margin-bottom:6px;">CONTRIBUTING SHARED UP GENES (' + upGenes.length + ')</div>' +
                         '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + upLinks + '</div>' +
@@ -348,6 +569,7 @@ export function renderFindingsContent(): string {
           }
 
           renderBackgroundTable(cohort);
+          renderContributingRuns(cohort);
         }
 
         function renderBackgroundTable(cohort) {
@@ -385,6 +607,74 @@ export function renderFindingsContent(): string {
           }).join("");
         }
 
+        function renderContributingRuns(cohort) {
+          const allRuns = Array.isArray(cohort.runs) ? cohort.runs : [];
+          const q = runsQuery.trim().toLowerCase();
+          const shown = allRuns.filter(function (r) {
+            if (excludeCapped && r.hit_8192_cap) return false;
+            if (!q) return true;
+            return (String(r.drug || "") + " " + String(r.id || "") + " " + String(r.dose || "")).toLowerCase().includes(q);
+          });
+          el("runs-trace-meta").textContent =
+            shown.length + " of " + allRuns.length + " cohort runs shown" + (excludeCapped ? " (8,192-cap excluded)" : "");
+          const tbody = el("contributing-runs-tbody");
+          if (!shown.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="muted mono" style="text-align:center;">No matching runs.</td></tr>';
+            return;
+          }
+          tbody.innerHTML = shown.map(function (r) {
+            const capBadge = r.hit_8192_cap
+              ? '<span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">8,192-cap</span>'
+              : '<span class="badge badge-consensus">Uncapped</span>';
+            return (
+              '<tr>' +
+                '<td><strong>' + esc(r.drug) + '</strong></td>' +
+                '<td class="mono">' + esc(r.dose) + '</td>' +
+                '<td class="mono" style="font-size:0.78rem;"><a href="/atlas?task=' + encodeURIComponent(r.id) + '">' + esc(r.id) + '</a></td>' +
+                '<td class="mono"><span style="color:var(--emerald);">+' + r.n_up + '</span> / <span style="color:var(--rose);">-' + r.n_down + '</span></td>' +
+                '<td class="mono">' + Number(r.total_tokens || 0).toLocaleString() + '</td>' +
+                '<td>' + capBadge + '</td>' +
+              '</tr>'
+            );
+          }).join("");
+        }
+
+        function downloadRecomputePacket() {
+          const cohort = getActiveCohort();
+          if (!cohort || !findingsData) return;
+          const packet = {
+            schema: "vcah-finding-packet-v1",
+            generated_at: findingsData.generated_at,
+            source_api: findingsData.source_api,
+            reproduce_command: findingsData.reproduce_command || "python tools/verify_a549_curveball.py",
+            active_view: {
+              cohort_id: cohort.cohort_id,
+              k_per_direction: activeK,
+              filtered_bg_50pct: activeFiltered,
+              exclude_8192_cap_runs: excludeCapped,
+            },
+            cohort_summary: {
+              title: cohort.title,
+              n_runs: cohort.n_runs,
+              n_pairs: cohort.n_pairs,
+              n_capped_runs: cohort.n_capped_runs,
+              median_total_tokens: cohort.median_total_tokens,
+            },
+            curveball_k20: cohort.curveball_k20,
+            receipt_ids: cohort.receipt_ids,
+            runs: cohort.runs,
+          };
+          const blob = new Blob([JSON.stringify(packet, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "vcah-finding-packet-" + cohort.cohort_id + ".json";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }
+
         document.querySelectorAll("#cohort-selector button").forEach(function (btn) {
           btn.addEventListener("click", function () {
             activeCohortId = btn.getAttribute("data-cohort") || "a549-5um";
@@ -410,6 +700,29 @@ export function renderFindingsContent(): string {
           });
         }
 
+        const capToggle = el("exclude-cap-toggle");
+        if (capToggle) {
+          capToggle.addEventListener("change", function () {
+            excludeCapped = Boolean(capToggle.checked);
+            expandedPairIdx = 0;
+            renderWorkbench();
+          });
+        }
+
+        const runsFilter = el("runs-filter-input");
+        if (runsFilter) {
+          runsFilter.addEventListener("input", function () {
+            runsQuery = runsFilter.value || "";
+            const cohort = getActiveCohort();
+            if (cohort) renderContributingRuns(cohort);
+          });
+        }
+
+        const dlBtn = el("btn-recompute-locally");
+        if (dlBtn) {
+          dlBtn.addEventListener("click", downloadRecomputePacket);
+        }
+
         fetch("/assets/data/cohort_findings.json")
           .then(function (resp) {
             if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -426,6 +739,7 @@ export function renderFindingsContent(): string {
             el("findings-generated-at").textContent = "Failed to load cohort_findings.json: " + String(err);
             el("top-pairs-tbody").innerHTML = '<tr><td colspan="7" class="muted mono" style="text-align:center;">Unable to load /assets/data/cohort_findings.json.</td></tr>';
             el("bg-freq-tbody").innerHTML = '<tr><td colspan="6" class="muted mono" style="text-align:center;">Unable to load /assets/data/cohort_findings.json.</td></tr>';
+            el("contributing-runs-tbody").innerHTML = '<tr><td colspan="6" class="muted mono" style="text-align:center;">Unable to load /assets/data/cohort_findings.json.</td></tr>';
           });
       })();
     </script>
