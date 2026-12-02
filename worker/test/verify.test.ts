@@ -33,9 +33,22 @@ import {
   resolveCanonicalGene,
 } from "../src/validation";
 import {
+  buildLlmsTxt,
+  buildOpenApiSpec,
   buildWetlabCatalogIndex,
   checkWetlabCatalogExclusion,
 } from "../src/index";
+import {
+  BLOCK_COMPLETION_POINTS,
+  BlockRow,
+  INITIAL_SEED_BLOCKS,
+  LOGIT_SCREEN_SCHEMA,
+  buildScreenExpKey,
+  calculateBlockSubmitPoints,
+  resolveBlockLeasePlan,
+  selectDisjointBlocksForLease,
+  validateLogitScreenPayload,
+} from "../src/blocks";
 import {
   CANONICAL_PATHWAYS,
   cosineSimilarity,
@@ -862,6 +875,175 @@ async function runTests() {
     }
   }
   console.log(`[PASS] 6 SVG Badges, /run Builder, /feedback, /coverage, /guide & Zero Stale 3/3 Wording Across All 11 UI Pages`);
+
+  // 13. Block-Partitioned 2-Tier Fast Logit Screen System (disjoint 10m/1h/overnight leases, exp_key dedup, vcah-logit-screen-v1, /atlas & /llms.txt)
+  assert.equal(INITIAL_SEED_BLOCKS.length, 8, "Must seed 8 initial queued blocks (4 A549 + 4 K562)");
+  const a549Seed = INITIAL_SEED_BLOCKS.filter((b) => b.cell_depmap_id === "ACH-000681" && b.cell_name === "A549");
+  const k562Seed = INITIAL_SEED_BLOCKS.filter((b) => b.cell_depmap_id === "ACH-000551" && b.cell_name === "K562");
+  assert.equal(a549Seed.length, 4);
+  assert.equal(k562Seed.length, 4);
+  assert.equal(a549Seed.reduce((s, b) => s + b.drug_count, 0), 1000);
+  assert.equal(k562Seed.reduce((s, b) => s + b.drug_count, 0), 1000);
+
+  // Duration -> disjoint block count & TTL mapping
+  const plan10m = resolveBlockLeasePlan({ duration: "10m" });
+  assert.deepEqual({ count: plan10m.count, ttlMinutes: plan10m.ttlMinutes }, { count: 1, ttlMinutes: 30 });
+  const plan1h = resolveBlockLeasePlan({ duration: "1h" });
+  assert.deepEqual({ count: plan1h.count, ttlMinutes: plan1h.ttlMinutes }, { count: 8, ttlMinutes: 120 });
+  const planOvernight = resolveBlockLeasePlan({ duration: "overnight" });
+  assert.deepEqual({ count: planOvernight.count, ttlMinutes: planOvernight.ttlMinutes }, { count: 48, ttlMinutes: 840 });
+  assert.equal(resolveBlockLeasePlan({ count: 999 }).count, 64, "Explicit count must clamp to 64");
+  assert.equal(resolveBlockLeasePlan({ count: 0 }).count, 1, "Explicit count must clamp to >= 1");
+
+  // Disjoint assignment: 10m volunteer leases 1 block, overnight GPU gets strictly disjoint blocks, expired lease is reclaimed
+  const nowIso = "2026-12-02T22:00:00.000Z";
+  const mockBlocks: BlockRow[] = INITIAL_SEED_BLOCKS.map((b, idx) => ({
+    ...b,
+    status: idx === 1 ? "leased" : idx === 2 ? "leased" : idx === 3 ? "done" : "queued",
+    lease_id: idx === 1 ? "blk_active" : idx === 2 ? "blk_expired" : null,
+    leased_by: idx === 1 ? "quick-10m-gpu" : idx === 2 ? "stale-gpu" : null,
+    lease_expires_at: idx === 1 ? "2026-12-02T22:25:00.000Z" : idx === 2 ? "2026-12-02T21:30:00.000Z" : null,
+    entry_count: idx === 3 ? 250 : 0,
+    packed_bytes: 0,
+    source_credit: null,
+    source_license: "CC0-1.0",
+    completed_at: idx === 3 ? "2026-12-02T20:00:00.000Z" : null,
+    created_at: "2026-12-02T00:00:00.000Z",
+    updated_at: "2026-12-02T00:00:00.000Z",
+  }));
+
+  const shortClaim = selectDisjointBlocksForLease(mockBlocks, { nowIso, count: plan10m.count });
+  assert.equal(shortClaim.length, 1);
+  assert.equal(shortClaim[0].block_id, "logit-ACH-000551-b001");
+
+  const a549OnlyClaim = selectDisjointBlocksForLease(mockBlocks, { nowIso, count: 1, cellDepmapIds: ["ACH-000681"] });
+  assert.equal(a549OnlyClaim.length, 1);
+  assert.equal(a549OnlyClaim[0].block_id, "logit-ACH-000681-b001");
+
+  // Mark shortClaim block as actively leased by quick-10m-gpu, then overnight GPU leases remaining disjoint blocks
+  const afterShortClaim: BlockRow[] = mockBlocks.map((b) =>
+    b.block_id === shortClaim[0].block_id
+      ? { ...b, status: "leased", lease_id: "blk_short", leased_by: "quick-10m-gpu", lease_expires_at: "2026-12-02T22:30:00.000Z" }
+      : b
+  );
+  const overnightClaim = selectDisjointBlocksForLease(afterShortClaim, { nowIso, count: planOvernight.count });
+  const overnightIds = new Set(overnightClaim.map((b) => b.block_id));
+  assert.equal(overnightIds.has("logit-ACH-000551-b001"), false, "Overnight lease must NOT collide with active 10m lease");
+  assert.equal(overnightIds.has("logit-ACH-000681-b002"), false, "Overnight lease must NOT collide with other active lease");
+  assert.equal(overnightIds.has("logit-ACH-000681-b003"), true, "Expired lease b003 must be reclaimed automatically");
+  assert.equal(overnightIds.has("logit-ACH-000681-b004"), false, "Done block b004 must never be re-leased");
+  assert.equal(overnightClaim.length, 5, "Should claim b001 + reclaimed b003 + 3 remaining K562 queued blocks");
+
+  // Deterministic exp_key canonicalization
+  const k1 = buildScreenExpKey("logit_screen_v1", "ach-000681", 6918837, 0.5, "Panobinostat");
+  const k2 = buildScreenExpKey("LOGIT_SCREEN_V1", "ACH-000681", 6918837, 0.5000, "panobinostat");
+  const k3 = buildScreenExpKey("logit_screen_v1", "ACH-000681", 6918837, 5.0, "Panobinostat");
+  assert.equal(k1, "logit_screen_v1|ACH-000681|6918837|0.5");
+  assert.equal(k1, k2, "exp_key must be deterministic across casing and trailing dose zeros");
+  assert.notEqual(k1, k3, "Different dose_um must yield a distinct exp_key");
+
+  // vcah-logit-screen-v1 validation & intra-batch deduplication
+  const validSubmit = validateLogitScreenPayload({
+    schema: LOGIT_SCREEN_SCHEMA,
+    worker_handle: "rtx4090-screener",
+    block_id: "logit-ACH-000681-b001",
+    source_credit: "@advancedsuperintelligence",
+    source_license: "CC0-1.0",
+    entries: [
+      {
+        cell_depmap_id: "ACH-000681",
+        cell_name: "A549",
+        drug_name: "Panobinostat",
+        pubchem_cid: 6918837,
+        dose_um: 0.5,
+        pathway_12: [-72.5, 81.2, 44.0, 12.1, 18.4, 5.0, 22.3, -15.0, 61.5, -18.2, 3.1, 14.7],
+        top_up: [{ gene: "CDKN1A", score: 2.8 }, { gene: "GADD45A", score: 2.3 }],
+        top_down: [{ gene: "MYC", score: -2.5 }, { gene: "CCND1", score: -2.1 }],
+        pathway_markers: [{ gene: "BCL2L11", score: 1.4 }],
+      },
+      {
+        // Exact duplicate coordinate (0.50 == 0.5) must be deduplicated cleanly
+        cell_depmap_id: "ach-000681",
+        cell_name: "A549",
+        drug_name: "Panobinostat",
+        pubchem_cid: 6918837,
+        dose_um: 0.50,
+        pathway_12: { growth_engine: -72.5, cell_cycle_brakes: 81.2 },
+        top_up: [["CDKN1A", 2.8]],
+        top_down: [["MYC", -2.5]],
+      },
+    ],
+  });
+  assert.equal(validSubmit.ok, true, "Valid vcah-logit-screen-v1 payload must pass");
+  if (validSubmit.ok) {
+    assert.equal(validSubmit.entries.length, 1);
+    assert.equal(validSubmit.intra_batch_duplicates, 1);
+    assert.equal(validSubmit.entries[0].exp_key, "logit_screen_v1|ACH-000681|6918837|0.5");
+    assert.equal(validSubmit.entries[0].pathway_12.length, 12);
+    assert.equal(validSubmit.entries[0].compact_genes.pathway_markers?.length, 1);
+  }
+
+  const badSchema = validateLogitScreenPayload({
+    schema: "wrong-schema-v9",
+    worker_handle: "rtx4090-screener",
+    entries: [],
+  });
+  assert.equal(badSchema.ok, false, "Unsupported schema must be rejected");
+
+  const badPathway = validateLogitScreenPayload({
+    schema: LOGIT_SCREEN_SCHEMA,
+    worker_handle: "rtx4090-screener",
+    entries: [
+      {
+        cell_depmap_id: "ACH-000681",
+        cell_name: "A549",
+        drug_name: "Panobinostat",
+        pubchem_cid: 6918837,
+        dose_um: 0.5,
+        pathway_12: [1, 2, 3], // wrong length
+        top_up: [{ gene: "CDKN1A", score: 2.0 }],
+        top_down: [],
+      },
+    ],
+  });
+  assert.equal(badPathway.ok, false, "pathway_12 with length != 12 must be rejected");
+
+  assert.equal(
+    calculateBlockSubmitPoints({ hasBlockId: true, blockTransitionedToDone: true, insertedCount: 250 }),
+    BLOCK_COMPLETION_POINTS,
+    "Completed block must award +15 pts"
+  );
+  assert.equal(
+    calculateBlockSubmitPoints({ hasBlockId: false, blockTransitionedToDone: false, insertedCount: 250 }),
+    5,
+    "External import without block_id must award +1 pt per 50 inserted entries"
+  );
+  assert.equal(
+    calculateBlockSubmitPoints({ hasBlockId: false, blockTransitionedToDone: false, insertedCount: 5000 }),
+    50,
+    "External import points must be capped cleanly at 50 pts/batch"
+  );
+
+  // /atlas Fast Logit Screen tier integration + /llms.txt & /openapi.json documentation checks
+  assert.ok(atlasHtml.includes('value="fast_logit_screen"'), "/atlas #filter-source must include fast_logit_screen option");
+  assert.ok(atlasHtml.includes("Fast Logit Screen (2-Step)"), "/atlas must label Fast Logit Screen (2-Step)");
+  assert.ok(atlasHtml.includes("VirtualCellAtHome (Full Stage 1+2)"), "/atlas must label Full Stage 1+2 source option");
+  assert.ok(atlasHtml.includes("/api/screens?limit=100"), "/atlas must load /api/screens?limit=100 client-side");
+  assert.ok(atlasHtml.includes("Fast Logit Screen &middot; 2-Step"), "/atlas must render amber Fast Logit Screen · 2-Step badge");
+
+  const llmsTxt = buildLlmsTxt("https://virtualcellathome.advancedsuperintelligence.workers.dev");
+  assert.ok(llmsTxt.includes("/api/blocks/lease"), "/llms.txt must document /api/blocks/lease");
+  assert.ok(llmsTxt.includes("/api/blocks/submit"), "/llms.txt must document /api/blocks/submit");
+  assert.ok(llmsTxt.includes("vcah-logit-screen-v1"), "/llms.txt must document vcah-logit-screen-v1");
+  assert.ok(llmsTxt.includes("client/pack_screen_block.py"), "/llms.txt must document client/pack_screen_block.py");
+  assert.ok(llmsTxt.includes("/api/screens"), "/llms.txt must document /api/screens");
+
+  const openapi = buildOpenApiSpec("https://virtualcellathome.advancedsuperintelligence.workers.dev") as { paths: Record<string, unknown> };
+  assert.ok("/api/blocks" in openapi.paths, "/openapi.json must document /api/blocks");
+  assert.ok("/api/blocks/lease" in openapi.paths, "/openapi.json must document /api/blocks/lease");
+  assert.ok("/api/blocks/submit" in openapi.paths, "/openapi.json must document /api/blocks/submit");
+  assert.ok("/api/screens" in openapi.paths, "/openapi.json must document /api/screens");
+  console.log(`[PASS] Block-Partitioned 2-Tier Fast Logit Screen (disjoint 10m/overnight leases, exp_key dedup, vcah-logit-screen-v1, /atlas & /llms.txt)`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

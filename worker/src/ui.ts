@@ -1293,7 +1293,8 @@ export function renderAtlasPage(
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <span class="badge badge-wetlab">Wet-Lab Ground Truth &middot; Tahoe-100M (35)</span>
-        <span class="badge badge-consensus">${tip("In Silico Run", TIPS.IN_SILICO_RUN, true)} Live Atlas</span>
+        <span class="badge badge-baseline">Fast Logit Screen &middot; 2-Step</span>
+        <span class="badge badge-consensus">${tip("In Silico Run", TIPS.IN_SILICO_RUN, true)} Full Stage 1+2</span>
       </div>
     </div>
 
@@ -1301,14 +1302,15 @@ export function renderAtlasPage(
     <div class="card" style="margin-bottom:18px;border-color:rgba(52,211,153,0.32);">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <h2 style="font-size:1.05rem;margin:0;color:var(--emerald);">Search &amp; Rank Atlas by Biological Effect (12 Pathway Gauges)</h2>
-        <span id="pathway-index-status" class="mono muted" style="font-size:0.76rem;">Scoring published atlas &amp; loading Wet-Lab Ground Truth...</span>
+        <span id="pathway-index-status" class="mono muted" style="font-size:0.76rem;">Scoring published atlas, Fast Logit Screens &amp; Wet-Lab Ground Truth...</span>
       </div>
       <div class="grid grid-4" style="margin-bottom:12px;">
         <div>
           <label for="filter-source">Source</label>
           <select id="filter-source">
             <option value="">All Sources</option>
-            <option value="in_silico">VirtualCellAtHome (In Silico)</option>
+            <option value="in_silico">VirtualCellAtHome (Full Stage 1+2)</option>
+            <option value="fast_logit_screen">Fast Logit Screen (2-Step)</option>
             <option value="wet_lab_ground_truth">Wet-Lab Ground Truth (Measured)</option>
           </select>
         </div>
@@ -1584,6 +1586,74 @@ export function renderAtlasPage(
           }
           return res;
         }
+        if (task.source_tier === "fast_logit_screen") {
+          const t0 = performance.now();
+          const cg = task.compact_genes || {};
+          const rows = [];
+          const seenGenes = new Set();
+          const pushList = (arr, dir) => {
+            if (!Array.isArray(arr)) return;
+            for (const g of arr) {
+              if (!g || !g.gene) continue;
+              const sym = String(g.gene).toUpperCase();
+              if (seenGenes.has(sym)) continue;
+              seenGenes.add(sym);
+              const rawScore = Number(g.score != null ? g.score : (g.predicted_lfc || 0));
+              const signedScore = dir === "down" ? -Math.abs(rawScore) : Math.abs(rawScore);
+              rows.push({
+                rank: rows.length + 1,
+                gene: sym,
+                direction: dir,
+                raw_score: rawScore,
+                ctrl_expr: null,
+                predicted_expr: null,
+                predicted_lfc: signedScore,
+                padj: null,
+              });
+            }
+          };
+          pushList(cg.top_up, "up");
+          pushList(cg.top_down, "down");
+          const extraMarkers = [];
+          if (Array.isArray(cg.pathway_markers)) {
+            for (const mg of cg.pathway_markers) {
+              if (!mg || !mg.gene) continue;
+              const sym = String(mg.gene).toUpperCase();
+              if (seenGenes.has(sym)) continue;
+              seenGenes.add(sym);
+              const sc = Number(mg.score != null ? mg.score : (mg.predicted_lfc || 0));
+              extraMarkers.push({
+                rank: rows.length + extraMarkers.length + 1,
+                gene: sym,
+                direction: sc >= 0 ? "up" : "down",
+                raw_score: sc,
+                ctrl_expr: null,
+                predicted_expr: null,
+                predicted_lfc: sc,
+                padj: null,
+              });
+            }
+          }
+          const scoringRows = extraMarkers.length ? rows.concat(extraMarkers) : rows;
+          const res = {
+            rows,
+            all_rows: scoringRows,
+            decode_ms: Number((performance.now() - t0).toFixed(2)),
+            packed_bytes: 0,
+            is_fast_screen: true,
+          };
+          decodedCache.set(task.id, res);
+          if (window.VCAHPathways) {
+            const fp = window.VCAHPathways.scorePathwayFingerprint(scoringRows);
+            if (Array.isArray(task.pathway_12) && task.pathway_12.length === fp.gauges.length) {
+              const vec = task.pathway_12.map(v => Number(v || 0));
+              fp.vector = vec;
+              fp.gauges = fp.gauges.map((g, i) => Object.assign({}, g, { score: vec[i] }));
+            }
+            fingerprintCache.set(task.id, fp);
+          }
+          return res;
+        }
         if (!task.stage1_b64 || !window.VCAHDecoder) {
           const empty = { rows: [], all_rows: [], decode_ms: 0, packed_bytes: 0 };
           decodedCache.set(task.id, empty);
@@ -1643,16 +1713,62 @@ export function renderAtlasPage(
         }
       }
 
+      async function loadFastLogitScreens() {
+        try {
+          const resp = await fetch("/api/screens?limit=100");
+          if (!resp.ok) return 0;
+          const data = await resp.json();
+          const entries = Array.isArray(data && data.entries) ? data.entries : [];
+          const existingIds = new Set(ATLAS_TASKS.map(t => t.id));
+          let added = 0;
+          for (const e of entries) {
+            if (!e || !e.exp_key) continue;
+            const id = "screen:" + e.exp_key;
+            if (existingIds.has(id)) continue;
+            existingIds.add(id);
+            const doseLabel = e.dose_um != null ? (e.dose_um + " uM") : "0.5 uM";
+            ATLAS_TASKS.push({
+              id,
+              exp_key: e.exp_key,
+              block_id: e.block_id || null,
+              source_tier: "fast_logit_screen",
+              campaign_id: "fast-logit-screen",
+              dataset: e.mode || "logit_screen_v1",
+              cell_context: e.cell_name || e.cell_depmap_id || "A549",
+              cell_depmap_id: e.cell_depmap_id || "",
+              perturbation_type: "drug",
+              label: (e.drug_name || e.exp_key) + " (" + doseLabel + ")",
+              drugs: e.drug_name ? [e.drug_name] : [],
+              drug: e.drug_name || "",
+              pubchem_cid: e.pubchem_cid ?? null,
+              dose_um: e.dose_um ?? 0.5,
+              pathway_12: Array.isArray(e.pathway_12) ? e.pathway_12 : [],
+              compact_genes: e.compact_genes || { top_up: [], top_down: [] },
+              worker_handle: e.worker_handle || "community",
+              source_credit: e.source_credit || null,
+              source_license: e.source_license || "CC0-1.0",
+              stage1_b64: null,
+              consensus_at: e.created_at || null,
+            });
+            added++;
+          }
+          return added;
+        } catch (_) {
+          return 0;
+        }
+      }
+
       async function indexAllFingerprints() {
         const t0 = performance.now();
         for (const t of ATLAS_TASKS) {
           try { await ensureTaskDecoded(t); } catch (_) {}
         }
         const ms = (performance.now() - t0).toFixed(1);
-        const nInSilico = ATLAS_TASKS.filter(t => t.source_tier !== "wet_lab_ground_truth").length;
+        const nInSilico = ATLAS_TASKS.filter(t => t.source_tier === "in_silico").length;
+        const nFastScreen = ATLAS_TASKS.filter(t => t.source_tier === "fast_logit_screen").length;
         const nWetLab = ATLAS_TASKS.filter(t => t.source_tier === "wet_lab_ground_truth").length;
         el("pathway-index-status").textContent =
-          nInSilico + " In Silico + " + nWetLab + " Wet-Lab Ground Truth indexed in " + ms + " ms";
+          nInSilico + " Full Stage 1+2 + " + nFastScreen + " Fast Logit Screen + " + nWetLab + " Wet-Lab Ground Truth indexed in " + ms + " ms";
         if (currentTask) {
           renderDrugTwins(currentTask);
         }
@@ -1708,7 +1824,9 @@ export function renderAtlasPage(
           const activeCls = currentTask && currentTask.id === t.id ? " active" : "";
           const tierTag = t.source_tier === "wet_lab_ground_truth"
             ? '<span class="badge badge-wetlab" style="font-size:0.64rem;padding:1px 6px;margin-left:6px;">Wet-Lab</span>'
-            : '<span class="badge badge-consensus" style="font-size:0.64rem;padding:1px 6px;margin-left:6px;">In Silico</span>';
+            : (t.source_tier === "fast_logit_screen"
+              ? '<span class="badge badge-baseline" style="font-size:0.64rem;padding:1px 6px;margin-left:6px;">Fast Screen</span>'
+              : '<span class="badge badge-consensus" style="font-size:0.64rem;padding:1px 6px;margin-left:6px;">Full Stage 1+2</span>');
           return '<div class="rank-item' + activeCls + '" data-task-id="' + esc(t.id) + '">' +
             '<div><div style="font-weight:600;font-size:0.86rem;">#' + (i + 1) + ' ' + esc(t.label) + tierTag + '</div>' +
             '<div class="mono muted" style="font-size:0.74rem;">' + esc(t.dataset) + ' / ' + esc(t.cell_context) + '</div></div>' +
@@ -1738,7 +1856,8 @@ export function renderAtlasPage(
           ? window.VCAHPathways.CANONICAL_PATHWAYS.findIndex(p => p.id === effectKey.split(":")[0])
           : -1;
 
-        const inSilicoList = filtered.filter(t => t.source_tier !== "wet_lab_ground_truth");
+        const inSilicoList = filtered.filter(t => t.source_tier === "in_silico");
+        const fastScreenList = filtered.filter(t => t.source_tier === "fast_logit_screen");
         const wetLabList = filtered.filter(t => t.source_tier === "wet_lab_ground_truth");
 
         const makeOpt = (t) => {
@@ -1749,16 +1868,24 @@ export function renderAtlasPage(
             const sc = fingerprintCache.get(t.id).vector[pwIdx];
             suffix = " | Gauge " + (sc > 0 ? "+" : "") + sc.toFixed(1);
           }
-          const extra = t.source_tier === "wet_lab_ground_truth" && t.moa ? (" · " + t.moa) : "";
+          const extra = t.source_tier === "wet_lab_ground_truth" && t.moa
+            ? (" · " + t.moa)
+            : (t.source_tier === "fast_logit_screen" && t.source_credit ? (" · " + t.source_credit) : "");
           opt.textContent = t.label + " [" + t.dataset + " / " + t.cell_context + "]" + extra + suffix;
           return opt;
         };
 
         if (inSilicoList.length) {
           const og1 = document.createElement("optgroup");
-          og1.label = "VirtualCellAtHome · In Silico Predictions (CellGemma) (" + inSilicoList.length + ")";
+          og1.label = "VirtualCellAtHome · Full Stage 1+2 (CellGemma) (" + inSilicoList.length + ")";
           for (const t of inSilicoList) og1.appendChild(makeOpt(t));
           sel.appendChild(og1);
+        }
+        if (fastScreenList.length) {
+          const ogFast = document.createElement("optgroup");
+          ogFast.label = "Fast Logit Screen · 2-Step (" + fastScreenList.length + ")";
+          for (const t of fastScreenList) ogFast.appendChild(makeOpt(t));
+          sel.appendChild(ogFast);
         }
         if (wetLabList.length) {
           const og2 = document.createElement("optgroup");
@@ -1799,6 +1926,7 @@ export function renderAtlasPage(
       async function renderTask(task) {
         currentTask = task;
         const isWetLab = task.source_tier === "wet_lab_ground_truth";
+        const isFastScreen = task.source_tier === "fast_logit_screen";
         el("detail-title").textContent = task.label;
 
         if (isWetLab) {
@@ -1806,9 +1934,18 @@ export function renderAtlasPage(
           el("detail-source-badge").innerHTML =
             '<span class="badge badge-wetlab" style="font-size:0.78rem;padding:4px 10px;">Wet-Lab Ground Truth &middot; Tahoe-100M Measured</span>' +
             '<a class="btn btn-sm" style="border-color:rgba(56,189,248,0.45);color:var(--cyan);" href="' + esc(srcUrl) + '" target="_blank" rel="noopener">Tahoe-100M Dataset (HuggingFace) &#8599;</a>';
+        } else if (isFastScreen) {
+          const creditPill = task.source_credit
+            ? '<span class="badge" style="font-size:0.74rem;padding:3px 9px;border-color:rgba(251,191,36,0.35);color:#fde68a;">Credit: ' + esc(task.source_credit) + '</span>'
+            : '';
+          const licensePill = '<span class="badge" style="font-size:0.74rem;padding:3px 9px;">License: ' + esc(task.source_license || "CC0-1.0") + '</span>';
+          el("detail-source-badge").innerHTML =
+            '<span class="badge badge-baseline" style="font-size:0.78rem;padding:4px 10px;">Fast Logit Screen &middot; 2-Step</span>' +
+            creditPill +
+            licensePill;
         } else {
           el("detail-source-badge").innerHTML =
-            '<span class="badge badge-consensus" style="font-size:0.78rem;padding:4px 10px;">VirtualCellAtHome &middot; In Silico Prediction (CellGemma)</span>';
+            '<span class="badge badge-consensus" style="font-size:0.78rem;padding:4px 10px;">VirtualCellAtHome &middot; Full Stage 1+2 (CellGemma)</span>';
         }
 
         el("detail-drugs").innerHTML = (task.drugs || []).map(d =>
@@ -1842,6 +1979,29 @@ export function renderAtlasPage(
           el("table-heading").textContent = "Measured Differential Expression Table (Top 40 Up + Top 40 Down)";
           el("decoded-thead").innerHTML =
             "<tr><th>Rank</th><th>Gene</th><th>Dir</th><th>Source</th><th>Adjusted p-value (padj)</th><th>Measured LFC</th></tr>";
+        } else if (isFastScreen) {
+          el("detail-meta").textContent =
+            (task.exp_key || task.id) +
+            (task.block_id ? " · block " + task.block_id : "") +
+            " · " + (task.cell_depmap_id ? task.cell_depmap_id + " / " : "") + task.cell_context +
+            " · worker @" + (task.worker_handle || "community") +
+            (task.source_credit ? " · credit: " + task.source_credit : "") +
+            " · " + (task.source_license || "CC0-1.0");
+          el("m-label-1").textContent = "Screen Tier";
+          el("m-rbo").style.color = "var(--amber)";
+          el("m-rbo").textContent = "Fast Logit Screen (2-Step)";
+          el("m-label-2").textContent = "Source Credit";
+          el("m-pearson").style.color = "var(--cyan)";
+          el("m-pearson").textContent = task.source_credit || ("@" + (task.worker_handle || "community"));
+          el("m-label-3").textContent = "License";
+          el("m-decode-ms").textContent = task.source_license || "CC0-1.0";
+          el("m-label-4").textContent = "Cell DepMap ID";
+          el("m-bytes").textContent = task.cell_depmap_id || task.cell_context;
+          el("chart-up-metric").textContent = "Logit Score";
+          el("chart-down-metric").textContent = "Logit Score";
+          el("table-heading").textContent = "Compact Fast Logit Screen Table (Top 50 Up + Top 50 Down)";
+          el("decoded-thead").innerHTML =
+            "<tr><th>Rank</th><th>Gene</th><th>Dir</th><th>Screen Mode</th><th>Block</th><th>Logit Score</th></tr>";
         } else {
           el("detail-meta").textContent = task.id + " · " + task.dataset + " / " + task.cell_context + " · " + task.perturbation_type + " · published " + (task.consensus_at || "");
           el("m-label-1").innerHTML = IN_SILICO_LABELS.l1;
@@ -1861,7 +2021,7 @@ export function renderAtlasPage(
         try {
           const res = await ensureTaskDecoded(task);
           currentDecoded = res.rows || [];
-          if (!isWetLab) {
+          if (!isWetLab && !isFastScreen) {
             el("m-decode-ms").textContent = res.decode_ms != null ? res.decode_ms + " ms" : "—";
             el("m-bytes").textContent = res.packed_bytes ? res.packed_bytes + " B" : "—";
           }
@@ -1871,7 +2031,7 @@ export function renderAtlasPage(
           renderTable();
           renderComparisonPanel();
         } catch (err) {
-          if (!isWetLab) el("m-decode-ms").textContent = "Error";
+          if (!isWetLab && !isFastScreen) el("m-decode-ms").textContent = "Error";
           el("pathway-summary").textContent = "Failed to decode payload: " + String(err);
         }
       }
@@ -1882,22 +2042,31 @@ export function renderAtlasPage(
         const prev = preferredId !== undefined ? preferredId : sel.value;
         sel.innerHTML = '<option value="">None (Single View)</option>';
 
-        const inSilicoList = ATLAS_TASKS.filter(t => t.source_tier !== "wet_lab_ground_truth");
+        const inSilicoList = ATLAS_TASKS.filter(t => t.source_tier === "in_silico");
+        const fastScreenList = ATLAS_TASKS.filter(t => t.source_tier === "fast_logit_screen");
         const wetLabList = ATLAS_TASKS.filter(t => t.source_tier === "wet_lab_ground_truth");
 
         const makeOpt = (t) => {
           const opt = document.createElement("option");
           opt.value = t.id;
-          const tag = t.source_tier === "wet_lab_ground_truth" ? "Wet-Lab" : "In Silico";
+          const tag = t.source_tier === "wet_lab_ground_truth"
+            ? "Wet-Lab"
+            : (t.source_tier === "fast_logit_screen" ? "Fast Screen" : "Full Stage 1+2");
           opt.textContent = "[" + tag + "] " + t.label + " (" + t.dataset + " / " + t.cell_context + ")";
           return opt;
         };
 
         if (inSilicoList.length) {
           const og1 = document.createElement("optgroup");
-          og1.label = "VirtualCellAtHome · In Silico Predictions (CellGemma) (" + inSilicoList.length + ")";
+          og1.label = "VirtualCellAtHome · Full Stage 1+2 (CellGemma) (" + inSilicoList.length + ")";
           for (const t of inSilicoList) og1.appendChild(makeOpt(t));
           sel.appendChild(og1);
+        }
+        if (fastScreenList.length) {
+          const ogFast = document.createElement("optgroup");
+          ogFast.label = "Fast Logit Screen · 2-Step (" + fastScreenList.length + ")";
+          for (const t of fastScreenList) ogFast.appendChild(makeOpt(t));
+          sel.appendChild(ogFast);
         }
         if (wetLabList.length) {
           const og2 = document.createElement("optgroup");
@@ -1929,7 +2098,10 @@ export function renderAtlasPage(
         }
 
         panel.style.display = "block";
-        const tierLabel = (t) => t.source_tier === "wet_lab_ground_truth" ? "Wet-Lab Ground Truth" : "In Silico CellGemma";
+        const tierLabel = (t) =>
+          t.source_tier === "wet_lab_ground_truth"
+            ? "Wet-Lab Ground Truth"
+            : (t.source_tier === "fast_logit_screen" ? "Fast Logit Screen · 2-Step" : "Full Stage 1+2 CellGemma");
         el("cmp-title").innerHTML =
           '<span style="color:var(--cyan);">A: ' + esc(currentTask.label) + '</span>' +
           ' <span class="muted" style="font-weight:400;">vs.</span> ' +
@@ -2108,10 +2280,12 @@ export function renderAtlasPage(
         grid.innerHTML = twins.map(tw => {
           const pct = Math.round(tw.similarity * 100);
           const color = tw.similarity >= 0.5 ? "var(--emerald)" : (tw.similarity < 0 ? "var(--rose)" : "var(--cyan)");
-          const isTwWet = tierById.get(tw.id) === "wet_lab_ground_truth";
-          const tierBadge = isTwWet
+          const twTier = tierById.get(tw.id);
+          const tierBadge = twTier === "wet_lab_ground_truth"
             ? '<span class="badge badge-wetlab" style="font-size:0.66rem;padding:1px 6px;">Wet-Lab</span>'
-            : '<span class="badge badge-consensus" style="font-size:0.66rem;padding:1px 6px;">In Silico</span>';
+            : (twTier === "fast_logit_screen"
+              ? '<span class="badge badge-baseline" style="font-size:0.66rem;padding:1px 6px;">Fast Screen</span>'
+              : '<span class="badge badge-consensus" style="font-size:0.66rem;padding:1px 6px;">Full Stage 1+2</span>');
           return '<div class="twin-card" data-twin-id="' + esc(tw.id) + '">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">' +
               '<strong>' + esc(tw.label) + '</strong>' +
@@ -2222,6 +2396,7 @@ export function renderAtlasPage(
         const q = (el("gene-search").value || "").trim().toUpperCase();
         const filtered = q ? currentDecoded.filter(r => r.gene.toUpperCase().includes(q)) : currentDecoded;
         const isWetLab = currentTask && currentTask.source_tier === "wet_lab_ground_truth";
+        const isFastScreen = currentTask && currentTask.source_tier === "fast_logit_screen";
         // Cap initial DOM render to 400 rows for instant responsiveness on 4,096-gene outputs; search filters all rows!
         const rows = filtered.slice(0, 400);
         el("decoded-tbody").innerHTML = rows.map(r =>
@@ -2231,7 +2406,9 @@ export function renderAtlasPage(
             '<td><span class="badge ' + (r.direction === "up" ? "badge-consensus" : "badge-down") + '">' + r.direction.toUpperCase() + '</span></td>' +
             (isWetLab
               ? '<td class="mono" style="color:var(--cyan);">Tahoe-100M</td><td class="mono">' + fmtPadj(r.padj) + '</td>'
-              : '<td class="mono">' + (r.ctrl_expr != null ? r.ctrl_expr.toFixed(3) : "—") + '</td><td class="mono">' + (r.predicted_expr != null ? r.predicted_expr.toFixed(3) : "—") + '</td>') +
+              : (isFastScreen
+                ? '<td class="mono" style="color:var(--amber);">2-Step Logit</td><td class="mono">' + esc(currentTask.block_id || "import") + '</td>'
+                : '<td class="mono">' + (r.ctrl_expr != null ? r.ctrl_expr.toFixed(3) : "—") + '</td><td class="mono">' + (r.predicted_expr != null ? r.predicted_expr.toFixed(3) : "—") + '</td>')) +
             '<td class="mono" style="color:' + (r.predicted_lfc >= 0 ? "var(--emerald)" : "var(--rose)") + ';">' + (r.predicted_lfc >= 0 ? "+" : "") + r.predicted_lfc.toFixed(3) + '</td>' +
           '</tr>'
         ).join("") + (filtered.length > 400
@@ -2316,7 +2493,11 @@ export function renderAtlasPage(
       (async function bootAtlas() {
         populateTaskSelect(INITIAL_TASK_ID);
         populateCompareSelect(INITIAL_COMPARE_ID);
-        const added = await loadWetLabProfiles();
+        const [addedWet, addedScreens] = await Promise.all([
+          loadWetLabProfiles(),
+          loadFastLogitScreens(),
+        ]);
+        const added = addedWet + addedScreens;
         await indexAllFingerprints();
         if (added > 0) {
           populateTaskSelect(REQUESTED_TASK_ID || (currentTask ? currentTask.id : INITIAL_TASK_ID));

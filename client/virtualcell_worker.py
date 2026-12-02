@@ -35,10 +35,21 @@ import torch.nn.functional as F
 from huggingface_hub import hf_hub_download
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+try:
+    import pack_screen_block
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import pack_screen_block
+
 CLIENT_VERSION = "1.0"
 USER_AGENT = f"VirtualCellAtHome-Worker/{CLIENT_VERSION}"
 DEFAULT_API_URL = "https://virtualcellathome.advancedsuperintelligence.workers.dev"
 DEFAULT_MODEL_ID = "google/cellgemma-e4b"
+DURATION_BUDGET_SECONDS: dict[str, int] = {
+    "10m": 600,
+    "1h": 3600,
+    "overnight": 28800,
+}
 
 PREAMBLE = (
     "Examine how the single-cell sample, captured in 'Source:', responds "
@@ -749,6 +760,147 @@ def generate_standard_batch(
 
 
 # ---------------------------------------------------------------------------
+# Fast 2-Step Logit-Screen Scorer (1 prefill + 2 single-token forward passes)
+# ---------------------------------------------------------------------------
+
+def resolve_gene_token_ids(
+    tokenizer: AutoTokenizer,
+    genes: list[str],
+) -> tuple[list[str], list[int]]:
+    """Map gene symbols to exact single-token vocabulary IDs for 2-step logit scoring."""
+    unk_id = getattr(tokenizer, "unk_token_id", None)
+    valid_genes: list[str] = []
+    valid_ids: list[int] = []
+    for g in genes:
+        sym = str(g).strip().upper()
+        if not sym:
+            continue
+        tid = None
+        if hasattr(tokenizer, "convert_tokens_to_ids"):
+            cand = tokenizer.convert_tokens_to_ids(sym)
+            if isinstance(cand, int) and cand >= 0 and cand != unk_id:
+                tid = cand
+        if tid is None:
+            enc = tokenizer.encode(sym, add_special_tokens=False)
+            if len(enc) == 1 and enc[0] != unk_id:
+                tid = int(enc[0])
+        if tid is not None:
+            valid_genes.append(sym)
+            valid_ids.append(tid)
+    return valid_genes, valid_ids
+
+
+@torch.no_grad()
+def score_logit_screen_single_or_batch(
+    model: AutoModelForCausalLM,
+    tokenizer: AutoTokenizer,
+    prompt_token_lists: list[list[int]],
+    gene_names: list[str],
+    gene_token_ids: list[int],
+) -> tuple[list[dict[str, float]], dict[str, Any]]:
+    """Fast 2-step logit-screen scorer: prefill once + 2 single-token steps (`+` and `-`).
+
+    Reuses the prefilled KV cache via `past.crop(-1)` (with safe fallback to an
+    independent `-` pass if the cache object does not support cropping), computes
+    `log_softmax` over the vocabulary logits, and returns per-gene signed scores:
+        `score(G) = log P(+G | prompt) - log P(-G | prompt)`
+    """
+    B = len(prompt_token_lists)
+    if B == 0:
+        return [], {"forward_calls": 0, "n_genes": len(gene_names), "kv_reused": False}
+    if len(gene_names) != len(gene_token_ids):
+        raise ValueError(f"gene_names ({len(gene_names)}) != gene_token_ids ({len(gene_token_ids)})")
+
+    device = model.device
+    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
+    tok_plus = tokenizer.encode("+", add_special_tokens=False)
+    tok_minus = tokenizer.encode("-", add_special_tokens=False)
+    if not tok_plus or not tok_minus:
+        raise RuntimeError(f"Could not encode sign tokens: '+'={tok_plus}, '-'={tok_minus}")
+    id_plus = int(tok_plus[0])
+    id_minus = int(tok_minus[0])
+
+    input_ids, attention_mask = _left_pad_batch(prompt_token_lists, pad_id, device)
+    gene_id_tensor = torch.tensor(gene_token_ids, dtype=torch.long, device=device)
+    ones_1 = torch.ones((B, 1), dtype=torch.long, device=device)
+    step_mask = torch.cat([attention_mask, ones_1], dim=1) if attention_mask is not None else None
+
+    # 1) Prompt prefill (once)
+    prefill_kwargs: dict[str, Any] = {"input_ids": input_ids, "use_cache": True}
+    if attention_mask is not None:
+        prefill_kwargs["attention_mask"] = attention_mask
+    out_prefill = model(**prefill_kwargs)
+    past = out_prefill.past_key_values
+    if hasattr(past, "activate_past_recording"):
+        past.activate_past_recording()
+    forward_calls = 1
+
+    # 2) Single-token forward pass for '+'
+    plus_in = torch.full((B, 1), id_plus, dtype=torch.long, device=device)
+    plus_kwargs: dict[str, Any] = {
+        "input_ids": plus_in,
+        "past_key_values": past,
+        "use_cache": True,
+    }
+    if step_mask is not None:
+        plus_kwargs["attention_mask"] = step_mask
+    out_plus = model(**plus_kwargs)
+    forward_calls += 1
+    log_probs_up = F.log_softmax(out_plus.logits[:, -1, :].float(), dim=-1)
+    gene_log_p_up = log_probs_up.index_select(dim=-1, index=gene_id_tensor)
+
+    # 3) Roll back KV cache by 1 token and run single-token forward pass for '-'
+    minus_in = torch.full((B, 1), id_minus, dtype=torch.long, device=device)
+    kv_reused = False
+    past_after_plus = out_plus.past_key_values
+    if past_after_plus is not None and hasattr(past_after_plus, "crop"):
+        try:
+            past_after_plus.crop(-1)
+            minus_kwargs: dict[str, Any] = {
+                "input_ids": minus_in,
+                "past_key_values": past_after_plus,
+                "use_cache": False,
+            }
+            if step_mask is not None:
+                minus_kwargs["attention_mask"] = step_mask
+            out_minus = model(**minus_kwargs)
+            kv_reused = True
+        except Exception:
+            full_minus_in = torch.cat([input_ids, minus_in], dim=1)
+            fallback_kwargs: dict[str, Any] = {"input_ids": full_minus_in, "use_cache": False}
+            if step_mask is not None:
+                fallback_kwargs["attention_mask"] = step_mask
+            out_minus = model(**fallback_kwargs)
+    else:
+        full_minus_in = torch.cat([input_ids, minus_in], dim=1)
+        fallback_kwargs = {"input_ids": full_minus_in, "use_cache": False}
+        if step_mask is not None:
+            fallback_kwargs["attention_mask"] = step_mask
+        out_minus = model(**fallback_kwargs)
+    forward_calls += 1
+
+    log_probs_down = F.log_softmax(out_minus.logits[:, -1, :].float(), dim=-1)
+    gene_log_p_down = log_probs_down.index_select(dim=-1, index=gene_id_tensor)
+
+    diff_np = (gene_log_p_up - gene_log_p_down).detach().cpu().numpy()
+    batch_scores: list[dict[str, float]] = [
+        {g: float(diff_np[b, i]) for i, g in enumerate(gene_names)}
+        for b in range(B)
+    ]
+
+    del out_prefill, out_plus, out_minus, past, past_after_plus
+    del input_ids, attention_mask, step_mask, gene_id_tensor, log_probs_up, log_probs_down
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+    return batch_scores, {
+        "forward_calls": forward_calls,
+        "n_genes": len(gene_names),
+        "kv_reused": kv_reused,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Control Plane HTTP Client
 # ---------------------------------------------------------------------------
 
@@ -844,6 +996,68 @@ class VirtualCellClient:
         }
         return self._post_json("/api/submit", payload)
 
+    def lease_block(
+        self,
+        worker_handle: str,
+        duration: str,
+        gpu_model: str,
+        model_id: str,
+        model_sha: str,
+        supported_contexts: list[str] | None = None,
+        supported_datasets: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Lease disjoint 250-drug logit-screen block(s) via `POST /api/blocks/lease`."""
+        payload: dict[str, Any] = {
+            "worker_handle": pack_screen_block.sanitize_worker_handle(worker_handle),
+            "duration": duration,
+            "gpu_model": gpu_model,
+            "model_id": model_id,
+            "model_sha": model_sha,
+            "client_version": CLIENT_VERSION,
+        }
+        if supported_contexts:
+            payload["supported_contexts"] = supported_contexts
+            payload["cell_depmap_ids"] = [
+                pack_screen_block.resolve_cell_depmap_id(c) for c in supported_contexts
+            ]
+        if supported_datasets:
+            payload["supported_datasets"] = supported_datasets
+        return self._post_json("/api/blocks/lease", payload)
+
+    def submit_block(
+        self,
+        gz_bytes: bytes,
+        records: list[dict[str, Any]],
+        block_id: str,
+        lease_id: str | None,
+        worker_handle: str,
+        gpu_model: str,
+        model_id: str,
+        model_sha: str,
+        source_credit: str = "",
+        source_license: str = "CC-BY-4.0",
+        elapsed_sec: float = 0.0,
+        duration: str = "",
+    ) -> dict[str, Any]:
+        """Upload a user-side compressed `vcah-logit-screen-v1` block to `POST /api/blocks/submit`."""
+        sha256_hex = hashlib.sha256(gz_bytes).hexdigest()
+        payload = pack_screen_block.build_submit_payload(
+            records,
+            block_id=block_id,
+            lease_id=lease_id,
+            worker_handle=worker_handle,
+            gpu_model=gpu_model,
+            model_id=model_id,
+            model_sha=model_sha,
+            source_credit=source_credit,
+            source_license=source_license,
+            packed_bytes=len(gz_bytes),
+            sha256_hex=sha256_hex,
+            elapsed_sec=elapsed_sec,
+            duration=duration,
+        )
+        return self._post_json("/api/blocks/submit", payload)
+
 
 # ---------------------------------------------------------------------------
 # Worker orchestration
@@ -905,6 +1119,7 @@ def run_worker_loop(args: argparse.Namespace) -> None:
         device_map="auto",
         dtype=torch.bfloat16,
         attn_implementation="sdpa",
+        use_kernels=False,
     ).eval()
     vram_gb = torch.cuda.memory_allocated() / 1e9
     print(f"Model loaded in {time.time() - t_load:.1f}s | Allocated VRAM={vram_gb:.2f} GB", flush=True)
@@ -1102,12 +1317,300 @@ def run_worker_loop(args: argparse.Namespace) -> None:
     )
 
 
+def _extract_block_items(resp: dict[str, Any]) -> tuple[str | None, str, str, str, list[dict[str, Any]]]:
+    """Normalize a `POST /api/blocks/lease` response into `(lease_id, block_id, dataset, cell_context, items)`."""
+    block_obj = resp.get("block") if isinstance(resp.get("block"), dict) else resp
+    lease_id = resp.get("lease_id") or block_obj.get("lease_id")
+    block_id = str(block_obj.get("block_id") or block_obj.get("id") or lease_id or f"block-{int(time.time())}")
+    dataset = str(block_obj.get("dataset") or resp.get("dataset") or "tahoe").lower()
+    cell_context = str(block_obj.get("cell_context") or resp.get("cell_context") or "A549")
+    items = (
+        block_obj.get("drugs")
+        or block_obj.get("tasks")
+        or block_obj.get("items")
+        or resp.get("drugs")
+        or resp.get("tasks")
+        or []
+    )
+    if not isinstance(items, list):
+        items = []
+    return lease_id, block_id, dataset, cell_context, items
+
+
+def _normalize_drug_task(item: dict[str, Any], default_dataset: str, default_context: str) -> dict[str, Any]:
+    """Ensure a block drug entry has the shape expected by `DatasetAssetCache.build_task_turn`."""
+    if item.get("perturbation_json") or item.get("perturbation") or item.get("perturbation_text") or item.get("prompt"):
+        task = dict(item)
+        task.setdefault("dataset", default_dataset)
+        task.setdefault("cell_context", default_context)
+        return task
+
+    name = str(item.get("drug") or item.get("drug_name") or item.get("name") or "").strip()
+    pert: dict[str, Any] = {
+        "drug": name,
+        "smiles": str(item.get("smiles") or item.get("canonical_smiles") or item.get("drug_smiles") or "").strip(),
+        "concentration": str(item.get("dose") or item.get("concentration") or "0.5 uM").strip(),
+    }
+    return {
+        "id": item.get("drug_id") or item.get("task_id") or item.get("id") or name,
+        "dataset": str(item.get("dataset") or default_dataset).lower(),
+        "cell_context": str(item.get("cell_context") or default_context),
+        "cell_index": int(item.get("cell_index", 0)),
+        "drug": name,
+        "smiles": pert["smiles"],
+        "dose": pert["concentration"],
+        "perturbation": pert,
+    }
+
+
+def run_logit_screen_loop(args: argparse.Namespace) -> None:
+    """Fast Logit-Screen Mode (`--mode logit-screen`): 1 prefill + 2 single-token passes per drug.
+
+    Leases disjoint 250-drug blocks via `POST /api/blocks/lease`, scores all ~19,720 genes
+    in 2 steps (`log P(+G) - log P(-G)`), compresses user-side via `pack_screen_block.py`
+    (`vcah-logit-screen-v1`, ~600-900 B/drug), and uploads to `POST /api/blocks/submit`.
+    """
+    if not torch.cuda.is_available():
+        raise RuntimeError(
+            "CUDA GPU not detected. VirtualCellAtHome logit-screen mode requires a CUDA GPU with >= 16 GB VRAM."
+        )
+
+    gpu_model = torch.cuda.get_device_name(0)
+    total_vram_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
+    model_sha = detect_model_sha(args.model_id)
+    duration_budget_sec = DURATION_BUDGET_SECONDS.get(args.duration, 600)
+    infer_batch_size = max(1, int(args.batch_size))
+
+    print(
+        f"VirtualCellAtHome Worker v{CLIENT_VERSION} [LOGIT-SCREEN] | handle={args.handle} | "
+        f"GPU={gpu_model} ({total_vram_gb:.1f} GB VRAM)",
+        flush=True,
+    )
+    print(
+        f"API={args.api_url} | model={args.model_id}@{model_sha} | "
+        f"duration={args.duration} ({duration_budget_sec}s) | batch_size={infer_batch_size}",
+        flush=True,
+    )
+
+    t_load = time.time()
+    tokenizer = AutoTokenizer.from_pretrained(args.model_id)
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model_id,
+        device_map="auto",
+        dtype=torch.bfloat16,
+        attn_implementation="sdpa",
+        use_kernels=False,
+    ).eval()
+    vram_gb = torch.cuda.memory_allocated() / 1e9
+    print(f"Model loaded in {time.time() - t_load:.1f}s | Allocated VRAM={vram_gb:.2f} GB", flush=True)
+
+    assets = DatasetAssetCache(args.model_id)
+    supported_contexts = assets.get_supported_contexts()
+    client = VirtualCellClient(args.api_url)
+    gene_tok_cache: dict[str, tuple[list[str], list[int]]] = {}
+
+    save_dir = Path(args.save_blocks_dir) if args.save_blocks_dir else None
+    if save_dir is not None:
+        save_dir.mkdir(parents=True, exist_ok=True)
+
+    stop_requested = False
+
+    def _handle_sigint(signum: int, _frame: Any) -> None:
+        nonlocal stop_requested
+        if stop_requested:
+            print("\nSecond interrupt received; exiting immediately.", flush=True)
+            sys.exit(130)
+        stop_requested = True
+        print("\nGraceful shutdown requested (Ctrl-C) — finishing current block before exiting...", flush=True)
+
+    signal.signal(signal.SIGINT, _handle_sigint)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_sigint)
+
+    session_start = time.time()
+    blocks_done = 0
+    drugs_done = 0
+    total_packed_bytes = 0
+
+    while not stop_requested:
+        elapsed_so_far = time.time() - session_start
+        if args.max_batches > 0 and blocks_done >= args.max_batches:
+            print(f"Reached --max-batches={args.max_batches} block(s); exiting cleanly.", flush=True)
+            break
+        if blocks_done > 0 and elapsed_so_far >= duration_budget_sec:
+            print(f"Reached --duration={args.duration} ({duration_budget_sec}s) budget; exiting cleanly.", flush=True)
+            break
+
+        try:
+            lease_resp = client.lease_block(
+                worker_handle=args.handle,
+                duration=args.duration,
+                gpu_model=gpu_model,
+                model_id=args.model_id,
+                model_sha=model_sha,
+                supported_contexts=supported_contexts,
+            )
+        except Exception as e:
+            print(f"[error] Block lease failed: {e}. Retrying in {args.poll_interval}s...", flush=True)
+            time.sleep(args.poll_interval)
+            continue
+
+        lease_id, block_id, default_ds, default_ctx, raw_items = _extract_block_items(lease_resp)
+        if not raw_items:
+            print(f"[idle] No logit-screen blocks available; sleeping {args.poll_interval}s...", flush=True)
+            for _ in range(args.poll_interval):
+                if stop_requested:
+                    break
+                time.sleep(1)
+            continue
+
+        # Prepare prompts for all drugs in the block
+        prepared: list[dict[str, Any]] = []
+        for raw_item in raw_items:
+            task = _normalize_drug_task(raw_item, default_ds, default_ctx)
+            tid = str(task.get("id") or task.get("task_id") or task.get("drug") or "unknown")
+            try:
+                full_turn, genes, _ = assets.build_task_turn(task)
+            except (MissingSmilesError, ValueError, KeyError) as exc:
+                print(f"[warn] Skipping drug {tid} in block {block_id}: {exc}", flush=True)
+                continue
+            ds_key = str(task.get("dataset") or default_ds).lower()
+            if ds_key not in gene_tok_cache:
+                gene_tok_cache[ds_key] = resolve_gene_token_ids(tokenizer, genes)
+            tok_ids = tokenizer.encode(full_turn, add_special_tokens=False)
+            prepared.append({
+                "task": task,
+                "dataset": ds_key,
+                "cell_context": str(task.get("cell_context") or default_ctx),
+                "drug": str(task.get("drug") or raw_item.get("drug") or raw_item.get("name") or tid),
+                "drug_id": str(raw_item.get("drug_id") or raw_item.get("id") or ""),
+                "smiles": str(task.get("smiles") or raw_item.get("smiles") or ""),
+                "dose": str(task.get("dose") or raw_item.get("dose") or ""),
+                "tok_ids": tok_ids,
+            })
+
+        if not prepared:
+            print(f"[warn] All {len(raw_items)} drugs in block {block_id} were skipped; continuing.", flush=True)
+            continue
+
+        # Group by dataset so each chunk shares the same gene token ID list, sorted by prompt length
+        prepared.sort(key=lambda item: (item["dataset"], len(item["tok_ids"])))
+
+        torch.cuda.synchronize()
+        tb0 = time.time()
+        packed_records: list[dict[str, Any]] = []
+
+        idx = 0
+        while idx < len(prepared):
+            ds_cur = prepared[idx]["dataset"]
+            chunk: list[dict[str, Any]] = []
+            while idx < len(prepared) and prepared[idx]["dataset"] == ds_cur and len(chunk) < infer_batch_size:
+                chunk.append(prepared[idx])
+                idx += 1
+
+            valid_genes, valid_gene_ids = gene_tok_cache[ds_cur]
+            chunk_scores, _ = score_logit_screen_single_or_batch(
+                model=model,
+                tokenizer=tokenizer,
+                prompt_token_lists=[c["tok_ids"] for c in chunk],
+                gene_names=valid_genes,
+                gene_token_ids=valid_gene_ids,
+            )
+
+            # Compress each drug user-side immediately on CPU (strip ~19,400 background genes)
+            for item, g_scores in zip(chunk, chunk_scores):
+                packed_records.append(
+                    pack_screen_block.pack_drug_record(
+                        drug=item["drug"],
+                        gene_scores=g_scores,
+                        smiles=item["smiles"],
+                        dose=item["dose"],
+                        cell_context=item["cell_context"],
+                        cell_depmap_id=str(item["task"].get("cell_depmap_id") or ""),
+                        pubchem_cid=item["task"].get("pubchem_cid"),
+                        dataset=item["dataset"],
+                        drug_id=item["drug_id"],
+                    )
+                )
+
+        torch.cuda.synchronize()
+        block_sec = time.time() - tb0
+
+        gz_bytes = pack_screen_block.pack_block_jsonl_gz(
+            packed_records,
+            block_id=block_id,
+            dataset=default_ds,
+            cell_context=default_ctx,
+            model_id=args.model_id,
+            worker_handle=args.handle,
+            source_credit=args.source_credit or args.handle,
+            source_license=args.source_license,
+            duration=args.duration,
+        )
+
+        if save_dir is not None:
+            out_file = save_dir / f"{block_id}.vcah-block.jsonl.gz"
+            out_file.write_bytes(gz_bytes)
+
+        try:
+            sub_resp = client.submit_block(
+                gz_bytes=gz_bytes,
+                records=packed_records,
+                block_id=block_id,
+                lease_id=lease_id,
+                worker_handle=args.handle,
+                gpu_model=gpu_model,
+                model_id=args.model_id,
+                model_sha=model_sha,
+                source_credit=args.source_credit or args.handle,
+                source_license=args.source_license,
+                elapsed_sec=block_sec,
+                duration=args.duration,
+            )
+        except Exception as e:
+            print(f"[error] Block submit failed for {block_id} (lease={lease_id}): {e}", flush=True)
+            continue
+
+        blocks_done += 1
+        drugs_done += len(packed_records)
+        total_packed_bytes += len(gz_bytes)
+        b_per_drug = len(gz_bytes) / max(1, len(packed_records))
+        drugs_per_sec = len(packed_records) / max(block_sec, 1e-6)
+        accepted_msg = sub_resp.get("accepted", len(packed_records))
+
+        print(
+            f"[block {blocks_done}] id={block_id} | {len(packed_records)} drugs in {block_sec:.1f}s "
+            f"({drugs_per_sec:.2f} drugs/s | {drugs_per_sec * 3600:.0f} drugs/hr) | "
+            f"packed={len(gz_bytes):,} B ({b_per_drug:.0f} B/drug) | accepted={accepted_msg}",
+            flush=True,
+        )
+
+    elapsed_total = time.time() - session_start
+    print(
+        f"Logit-screen session complete: {blocks_done} blocks, {drugs_done} drugs, "
+        f"{total_packed_bytes:,} B uploaded in {elapsed_total:.1f}s.",
+        flush=True,
+    )
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="VirtualCellAtHome Volunteer GPU Worker (CellGemma-e4b + lossless sign-token speculation)."
+        description="VirtualCellAtHome Volunteer GPU Worker (CellGemma-e4b full Stage 1+2 & fast logit-screen)."
     )
     parser.add_argument("--api-url", default=DEFAULT_API_URL, help="VirtualCellAtHome control-plane API base URL.")
     parser.add_argument("--handle", default="anonymous", help="Public volunteer handle for leaderboard credit.")
+    parser.add_argument(
+        "--mode",
+        choices=["full", "logit-screen"],
+        default="full",
+        help="Execution mode: 'full' (8,192-token Stage 1+2, default) or 'logit-screen' (fast 2-step block screening).",
+    )
+    parser.add_argument(
+        "--duration",
+        choices=["10m", "1h", "overnight"],
+        default="10m",
+        help="Session duration budget for --mode logit-screen (default: 10m).",
+    )
     parser.add_argument("--batch-size", type=int, default=4, help="Concurrent tasks per GPU batch (default: 4).")
     parser.add_argument(
         "--task-id",
@@ -1118,7 +1621,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--max-batches",
         type=int,
         default=0,
-        help="Stop after N batches (0 = run continuously until Ctrl-C).",
+        help="Stop after N batches/blocks (0 = run continuously until Ctrl-C or --duration).",
     )
     parser.add_argument(
         "--no-spec",
@@ -1129,12 +1632,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-new-tokens", type=int, default=8192, help="Max output tokens per task (default: 8192).")
     parser.add_argument("--model-id", default=DEFAULT_MODEL_ID, help="HuggingFace model ID (default: google/cellgemma-e4b).")
     parser.add_argument("--poll-interval", type=int, default=15, help="Seconds to wait when queue is empty (default: 15).")
+    parser.add_argument("--source-credit", default="", help="Optional source credit for logit-screen blocks.")
+    parser.add_argument("--source-license", default="CC-BY-4.0", help="License tag for logit-screen blocks (default: CC-BY-4.0).")
+    parser.add_argument(
+        "--save-blocks-dir",
+        default="",
+        help="Optional directory to save local *.vcah-block.jsonl.gz copies in --mode logit-screen.",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    run_worker_loop(args)
+    if args.mode == "logit-screen":
+        run_logit_screen_loop(args)
+    else:
+        run_worker_loop(args)
 
 
 if __name__ == "__main__":

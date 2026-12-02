@@ -17,6 +17,16 @@ import {
   selectTasksForLease,
 } from "./consensus";
 import {
+  BLOCK_COMPLETION_POINTS,
+  BlockRow,
+  INITIAL_SEED_BLOCKS,
+  LOGIT_SCREEN_SCHEMA,
+  ScreenEntryRow,
+  calculateBlockSubmitPoints,
+  resolveBlockLeasePlan,
+  validateLogitScreenPayload,
+} from "./blocks";
+import {
   CELLGEMMA_CONTEXTS,
   GENE_SYMBOL_RE,
   fetchGeneInfo,
@@ -156,8 +166,9 @@ let schemaUpgradePromise: Promise<void> | null = null;
 /**
  * Gracefully upgrades existing remote/local D1 schemas without requiring manual migration:
  * - Adds `submissions.ip_hash` if missing
- * - Creates `feedback` table if missing
- * - Updates legacy campaign descriptions to remove stale 3/3 quorum wording
+ * - Creates `feedback`, `blocks`, and `screen_entries` tables if missing
+ * - Seeds 8 initial queued fast-logit-screen blocks if `blocks` is empty
+ * - Cleans up legacy campaign descriptions
  */
 async function ensureSchemaUpgrades(db: D1Database): Promise<void> {
   if (schemaUpgradePromise) return schemaUpgradePromise;
@@ -199,6 +210,76 @@ async function ensureSchemaUpgrades(db: D1Database): Promise<void> {
         .run();
       await db.prepare("CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at DESC)").run();
       await db.prepare("CREATE INDEX IF NOT EXISTS idx_feedback_ip_created ON feedback(ip_hash, created_at DESC)").run();
+    } catch {
+      schemaUpgradePromise = null;
+    }
+    try {
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS blocks (
+             block_id TEXT PRIMARY KEY,
+             mode TEXT NOT NULL DEFAULT 'logit_screen_v1',
+             cell_depmap_id TEXT NOT NULL,
+             cell_name TEXT NOT NULL,
+             drug_start_idx INTEGER NOT NULL,
+             drug_count INTEGER NOT NULL,
+             status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'leased', 'done')),
+             lease_id TEXT,
+             leased_by TEXT,
+             lease_expires_at TEXT,
+             entry_count INTEGER NOT NULL DEFAULT 0,
+             packed_bytes INTEGER NOT NULL DEFAULT 0,
+             source_credit TEXT,
+             source_license TEXT DEFAULT 'CC0-1.0',
+             completed_at TEXT,
+             created_at TEXT NOT NULL,
+             updated_at TEXT NOT NULL
+           )`
+        )
+        .run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_blocks_status_cell ON blocks(status, cell_depmap_id, block_id)").run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_blocks_lease_expires ON blocks(status, lease_expires_at)").run();
+
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS screen_entries (
+             exp_key TEXT PRIMARY KEY,
+             block_id TEXT,
+             mode TEXT NOT NULL DEFAULT 'logit_screen_v1',
+             cell_depmap_id TEXT NOT NULL,
+             cell_name TEXT NOT NULL,
+             drug_name TEXT NOT NULL,
+             pubchem_cid INTEGER,
+             dose_um REAL NOT NULL DEFAULT 0.5,
+             pathway_12_json TEXT NOT NULL,
+             compact_genes_json TEXT NOT NULL,
+             worker_handle TEXT NOT NULL,
+             source_credit TEXT,
+             source_license TEXT NOT NULL DEFAULT 'CC0-1.0',
+             created_at TEXT NOT NULL
+           )`
+        )
+        .run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_screen_entries_cell ON screen_entries(cell_name, created_at DESC)").run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_screen_entries_drug ON screen_entries(drug_name, created_at DESC)").run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_screen_entries_block ON screen_entries(block_id)").run();
+
+      const blockCountRow = await db.prepare("SELECT COUNT(*) AS cnt FROM blocks").first<{ cnt: number }>();
+      if (Number(blockCountRow?.cnt ?? 0) === 0) {
+        const nowIso = new Date().toISOString();
+        const seedStmts = INITIAL_SEED_BLOCKS.map((b) =>
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO blocks
+               (block_id, mode, cell_depmap_id, cell_name, drug_start_idx, drug_count, status,
+                lease_id, leased_by, lease_expires_at, entry_count, packed_bytes, source_credit,
+                source_license, completed_at, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, 'queued', NULL, NULL, NULL, 0, 0, NULL, 'CC0-1.0', NULL, ?, ?)`
+            )
+            .bind(b.block_id, b.mode, b.cell_depmap_id, b.cell_name, b.drug_start_idx, b.drug_count, nowIso, nowIso)
+        );
+        await db.batch(seedStmts);
+      }
     } catch {
       schemaUpgradePromise = null;
     }
@@ -1455,7 +1536,417 @@ async function handleFeedback(
   };
 }
 
-function buildLlmsTxt(origin: string): string {
+async function reclaimExpiredBlockLeases(db: D1Database, nowIso: string): Promise<number> {
+  const res = await db
+    .prepare(
+      `UPDATE blocks
+       SET status = 'queued',
+           lease_id = NULL,
+           leased_by = NULL,
+           lease_expires_at = NULL,
+           updated_at = ?
+       WHERE status = 'leased'
+         AND lease_expires_at IS NOT NULL
+         AND lease_expires_at < ?`
+    )
+    .bind(nowIso, nowIso)
+    .run();
+  return Number(res.meta.changes ?? 0);
+}
+
+async function handleGetBlocks(db: D1Database): Promise<Response> {
+  const nowIso = new Date().toISOString();
+  await reclaimExpiredBlockLeases(db, nowIso);
+
+  const [agg, screenCnt, rowsRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued,
+           SUM(CASE WHEN status = 'leased' THEN 1 ELSE 0 END) AS leased,
+           SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done,
+           COUNT(*) AS total_blocks
+         FROM blocks`
+      )
+      .first<{ queued: number; leased: number; done: number; total_blocks: number }>(),
+    db.prepare("SELECT COUNT(*) AS cnt FROM screen_entries").first<{ cnt: number }>(),
+    db.prepare("SELECT * FROM blocks ORDER BY block_id ASC LIMIT 500").all<BlockRow>(),
+  ]);
+
+  return jsonResponse(
+    {
+      summary: {
+        queued: Number(agg?.queued ?? 0),
+        leased: Number(agg?.leased ?? 0),
+        done: Number(agg?.done ?? 0),
+        total_blocks: Number(agg?.total_blocks ?? 0),
+        total_screen_entries: Number(screenCnt?.cnt ?? 0),
+      },
+      blocks: rowsRes.results ?? [],
+    },
+    200,
+    { "Cache-Control": "public, max-age=10" }
+  );
+}
+
+async function handleLeaseBlocks(
+  db: D1Database,
+  body: Record<string, unknown>
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const handle = typeof body.worker_handle === "string" ? body.worker_handle.trim() : "";
+  if (!HANDLE_RE.test(handle)) {
+    return { status: 400, payload: { error: "Invalid worker_handle (alphanumeric, -, _, max 39 chars)" } };
+  }
+
+  const plan = resolveBlockLeasePlan(body);
+  const cellDepmapIds = parseStringFilterList(body.cell_depmap_ids);
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + plan.ttlMs).toISOString();
+  const leaseId = randomId("blklease");
+
+  // 1. Atomically reclaim expired block leases
+  await reclaimExpiredBlockLeases(db, nowIso);
+
+  // 2. Select ONLY disjoint queued blocks (optionally filtered by cell_depmap_ids)
+  let candidates: BlockRow[] = [];
+  if (cellDepmapIds && cellDepmapIds.length > 0) {
+    const upperCells = Array.from(new Set(cellDepmapIds.map((c) => c.toUpperCase())));
+    const placeholders = upperCells.map(() => "?").join(", ");
+    const res = await db
+      .prepare(
+        `SELECT * FROM blocks
+         WHERE status = 'queued'
+           AND UPPER(cell_depmap_id) IN (${placeholders})
+         ORDER BY block_id ASC
+         LIMIT ?`
+      )
+      .bind(...upperCells, plan.count)
+      .all<BlockRow>();
+    candidates = res.results ?? [];
+  } else {
+    const res = await db
+      .prepare(
+        `SELECT * FROM blocks
+         WHERE status = 'queued'
+         ORDER BY block_id ASC
+         LIMIT ?`
+      )
+      .bind(plan.count)
+      .all<BlockRow>();
+    candidates = res.results ?? [];
+  }
+
+  if (candidates.length === 0) {
+    return {
+      status: 200,
+      payload: {
+        ok: true,
+        lease_id: leaseId,
+        worker_handle: handle,
+        duration: plan.duration,
+        ttl_minutes: plan.ttlMinutes,
+        lease_expires_at: expiresAt,
+        count: 0,
+        blocks: [],
+      },
+    };
+  }
+
+  // 3. Atomically claim each block guarded by `status = 'queued'` so concurrent leases never collide
+  const claimStmts = candidates.map((b) =>
+    db
+      .prepare(
+        `UPDATE blocks
+         SET status = 'leased',
+             lease_id = ?,
+             leased_by = ?,
+             lease_expires_at = ?,
+             updated_at = ?
+         WHERE block_id = ?
+           AND status = 'queued'`
+      )
+      .bind(leaseId, handle, expiresAt, nowIso, b.block_id)
+  );
+  const claimResults = await db.batch(claimStmts);
+
+  const claimedBlocks: BlockRow[] = [];
+  for (let i = 0; i < candidates.length; i++) {
+    if (Number(claimResults[i]?.meta?.changes ?? 0) > 0) {
+      claimedBlocks.push({
+        ...candidates[i],
+        status: "leased",
+        lease_id: leaseId,
+        leased_by: handle,
+        lease_expires_at: expiresAt,
+        updated_at: nowIso,
+      });
+    }
+  }
+
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      lease_id: leaseId,
+      worker_handle: handle,
+      duration: plan.duration,
+      ttl_minutes: plan.ttlMinutes,
+      lease_expires_at: expiresAt,
+      count: claimedBlocks.length,
+      blocks: claimedBlocks,
+    },
+  };
+}
+
+async function handleSubmitBlocks(
+  db: D1Database,
+  body: Record<string, unknown>,
+  rawByteLength: number
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const validated = validateLogitScreenPayload(body);
+  if (!validated.ok) {
+    return { status: 400, payload: { ok: false, error: validated.error } };
+  }
+
+  const nowIso = new Date().toISOString();
+  const packedBytes = rawByteLength > 0 ? rawByteLength : JSON.stringify(body).length;
+
+  // Ensure contributor row exists
+  await db
+    .prepare(
+      `INSERT INTO contributors (handle, gpu_model, tasks_submitted, consensus_matches, points, medallion_tier, last_seen_at)
+       VALUES (?, ?, 0, 0, 0, 'Bronze', ?)
+       ON CONFLICT(handle) DO UPDATE SET gpu_model = excluded.gpu_model, last_seen_at = excluded.last_seen_at`
+    )
+    .bind(validated.worker_handle, validated.gpu_model, nowIso)
+    .run();
+
+  // Deduplicated batch insert via INSERT OR IGNORE on deterministic exp_key
+  let inserted = 0;
+  let skippedDuplicates = validated.intra_batch_duplicates;
+  const CHUNK_SIZE = 50;
+
+  for (let offset = 0; offset < validated.entries.length; offset += CHUNK_SIZE) {
+    const chunk = validated.entries.slice(offset, offset + CHUNK_SIZE);
+    const stmts = chunk.map((e) =>
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO screen_entries
+           (exp_key, block_id, mode, cell_depmap_id, cell_name, drug_name, pubchem_cid, dose_um,
+            pathway_12_json, compact_genes_json, worker_handle, source_credit, source_license, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          e.exp_key,
+          validated.block_id,
+          e.mode,
+          e.cell_depmap_id,
+          e.cell_name,
+          e.drug_name,
+          e.pubchem_cid,
+          e.dose_um,
+          JSON.stringify(e.pathway_12),
+          JSON.stringify(e.compact_genes),
+          validated.worker_handle,
+          validated.source_credit,
+          validated.source_license,
+          nowIso
+        )
+    );
+    const batchRes = await db.batch(stmts);
+    for (const r of batchRes) {
+      if (Number(r.meta.changes ?? 0) > 0) inserted++;
+      else skippedDuplicates++;
+    }
+  }
+
+  // Mark block done if block_id was provided and exists
+  let blockStatus: string | null = null;
+  let blockTransitionedToDone = false;
+
+  if (validated.block_id) {
+    const existingBlock = await db
+      .prepare("SELECT block_id, status FROM blocks WHERE block_id = ?")
+      .bind(validated.block_id)
+      .first<{ block_id: string; status: string }>();
+
+    if (existingBlock) {
+      if (existingBlock.status !== "done") {
+        await db
+          .prepare(
+            `UPDATE blocks
+             SET status = 'done',
+                 lease_id = NULL,
+                 leased_by = ?,
+                 lease_expires_at = NULL,
+                 entry_count = entry_count + ?,
+                 packed_bytes = packed_bytes + ?,
+                 source_credit = COALESCE(?, source_credit),
+                 source_license = ?,
+                 completed_at = ?,
+                 updated_at = ?
+             WHERE block_id = ?`
+          )
+          .bind(
+            validated.worker_handle,
+            inserted,
+            packedBytes,
+            validated.source_credit,
+            validated.source_license,
+            nowIso,
+            nowIso,
+            validated.block_id
+          )
+          .run();
+        blockTransitionedToDone = true;
+      } else if (inserted > 0) {
+        await db
+          .prepare(
+            `UPDATE blocks
+             SET entry_count = entry_count + ?,
+                 packed_bytes = packed_bytes + ?,
+                 updated_at = ?
+             WHERE block_id = ?`
+          )
+          .bind(inserted, packedBytes, nowIso, validated.block_id)
+          .run();
+      }
+      blockStatus = "done";
+    } else {
+      blockStatus = "external_import";
+    }
+  }
+
+  const rewardPoints = calculateBlockSubmitPoints({
+    hasBlockId: Boolean(validated.block_id),
+    blockTransitionedToDone,
+    insertedCount: inserted,
+  });
+
+  if (rewardPoints > 0 || inserted > 0) {
+    const cur = await db
+      .prepare("SELECT points FROM contributors WHERE handle = ?")
+      .bind(validated.worker_handle)
+      .first<{ points: number }>();
+    const nextPts = Number(cur?.points ?? 0) + rewardPoints;
+    const tier = computeMedallionTier(nextPts);
+    await db
+      .prepare(
+        `UPDATE contributors
+         SET tasks_submitted = tasks_submitted + ?,
+             consensus_matches = consensus_matches + ?,
+             points = ?,
+             medallion_tier = ?,
+             last_seen_at = ?
+         WHERE handle = ?`
+      )
+      .bind(
+        blockTransitionedToDone ? 1 : inserted > 0 ? 1 : 0,
+        blockTransitionedToDone ? 1 : 0,
+        nextPts,
+        tier,
+        nowIso,
+        validated.worker_handle
+      )
+      .run();
+  }
+
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      schema: LOGIT_SCREEN_SCHEMA,
+      worker_handle: validated.worker_handle,
+      block_id: validated.block_id,
+      block_status: blockStatus,
+      inserted,
+      skipped_duplicates: skippedDuplicates,
+      reward_points: rewardPoints,
+    },
+  };
+}
+
+async function handleGetScreens(db: D1Database, url: URL): Promise<Response> {
+  const cellFilter = (url.searchParams.get("cell") || "").trim();
+  const drugFilter = (url.searchParams.get("drug") || "").trim();
+  const blockFilter = (url.searchParams.get("block_id") || "").trim();
+  const rawLimit = Number(url.searchParams.get("limit") ?? 100);
+  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(500, Math.floor(rawLimit))) : 100;
+
+  const clauses: string[] = [];
+  const binds: unknown[] = [];
+
+  if (cellFilter) {
+    clauses.push("(LOWER(cell_name) = LOWER(?) OR LOWER(cell_depmap_id) = LOWER(?))");
+    binds.push(cellFilter, cellFilter);
+  }
+  if (drugFilter) {
+    clauses.push("LOWER(drug_name) LIKE LOWER(?)");
+    binds.push(`%${drugFilter}%`);
+  }
+  if (blockFilter) {
+    clauses.push("block_id = ?");
+    binds.push(blockFilter);
+  }
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+  const rows = (
+    await db
+      .prepare(
+        `SELECT * FROM screen_entries
+         ${whereSql}
+         ORDER BY created_at DESC
+         LIMIT ?`
+      )
+      .bind(...binds, limit)
+      .all<ScreenEntryRow>()
+  ).results ?? [];
+
+  const entries = rows.map((r) => {
+    let pathway12: number[] = [];
+    let compactGenes: Record<string, unknown> = { top_up: [], top_down: [] };
+    try {
+      pathway12 = JSON.parse(r.pathway_12_json);
+    } catch {
+      pathway12 = [];
+    }
+    try {
+      compactGenes = JSON.parse(r.compact_genes_json);
+    } catch {
+      compactGenes = { top_up: [], top_down: [] };
+    }
+    return {
+      exp_key: r.exp_key,
+      block_id: r.block_id,
+      mode: r.mode,
+      cell_depmap_id: r.cell_depmap_id,
+      cell_name: r.cell_name,
+      drug_name: r.drug_name,
+      pubchem_cid: r.pubchem_cid,
+      dose_um: r.dose_um,
+      pathway_12: pathway12,
+      compact_genes: compactGenes,
+      worker_handle: r.worker_handle,
+      source_credit: r.source_credit,
+      source_license: r.source_license,
+      created_at: r.created_at,
+    };
+  });
+
+  return jsonResponse(
+    {
+      count: entries.length,
+      epistemic_notice: "In Silico Research Prediction Only — Not Medical Advice",
+      entries,
+    },
+    200,
+    { "Cache-Control": "public, max-age=15" }
+  );
+}
+
+export function buildLlmsTxt(origin: string): string {
   return `# VirtualCellAtHome
 > Distributed volunteer GPU compute for open-science single-cell perturbation prediction (@advancedsuperintelligence).
 > Code License: 0BSD | Data License: CC0-1.0 | Epistemic Notice: In Silico Research Prediction Only — Not Medical Advice.
@@ -1477,16 +1968,24 @@ function buildLlmsTxt(origin: string): string {
 
 ## API Summary
 - GET /api/coverage — Unified catalog merging 10 canonical wet-lab literature datasets + exclusion_index + published VirtualCellAtHome predictions + queued unmapped gaps.
-- GET /api/atlas — List published in silico perturbation predictions.
+- GET /api/atlas — List published Full Stage 1+2 in silico perturbation predictions.
 - GET /api/atlas/{task_id} — Fetch a published prediction + packed Stage-1 int16 payload + 12-gauge pathway fingerprint.
+- GET /api/screens — List published Fast Logit Screen (2-Step) entries (filterable by cell, drug, block_id, limit).
+- GET /api/blocks — List Block-Partitioned Fast Logit Screen shards (1 Cell Line x 250 Drugs per block) with queued/leased/done summary.
+- POST /api/blocks/lease — Atomically lease disjoint Fast Logit Screen blocks by duration ("10m" = 1 block / 30m TTL, "1h" = 8 blocks / 2h TTL, "overnight" = 48 blocks / 14h TTL, or explicit count 1..64) with automatic expired-lease reclamation.
+- POST /api/blocks/submit — Upload user-compressed Fast Logit Screen payloads (schema: "${LOGIT_SCREEN_SCHEMA}") packed via client/pack_screen_block.py. Deduplicates deterministically via exp_key (mode|cell_depmap_id|cid|dose_um), marks block done, and awards +${BLOCK_COMPLETION_POINTS} pts per completed block (or +1 pt per 50 imported entries).
 - GET /api/gene/{symbol} — Reverse-gene lookup across all published perturbations.
 - GET /api/info/gene/{symbol} — Edge-cached (30d) NIH/MyGene.info human gene summary (0 bytes D1 storage).
 - GET /api/info/drug/{name} — Edge-cached (30d) NIH PubChem drug description & molecular properties (0 bytes D1 storage).
 - GET /api/bounties | POST /api/bounties — List or nominate panels (checked against 10-dataset wet-lab exclusion_index).
 - POST /api/custom-task — Strictly validates canonical drug + CanonicalSMILES (FDA catalog / NIH PubChem) and HGNC gene symbols (auto-resolving aliases like P53 -> TP53), checks 10 wet-lab datasets + Published Atlas, and queues unmeasured custom experiments (+5 pts on publish vs +25 pts for Frontier Priority Queue).
 - POST /api/feedback — Submit bug report, feature request, dataset/decoder request, or biological anomaly (rate-limited).
-- POST /api/lease — Lease up to 50 queued tasks (Frontier Priority Queue first, then custom-* tasks). Already-published tasks are skipped so GPUs focus 100% on unmapped biology.
+- POST /api/lease — Lease up to 50 queued Full Stage 1+2 tasks (Frontier Priority Queue first, then custom-* tasks). Already-published tasks are skipped so GPUs focus 100% on unmapped biology.
 - POST /api/submit — Batch upload of packed Stage-1 receipts. Every valid single GPU run is immediately published live to /atlas and awards +25 pts (Frontier) or +5 pts (custom-*) immediately — no multi-GPU wait.
+
+## 2-Tier Fast Logit Screen & User-Side Packing
+- Tier A (Fast Logit Screen, 2-Step): Lease disjoint 250-drug cell-line blocks via POST /api/blocks/lease, pack Top 50 UP + Top 50 DOWN + pathway markers + 12-gauge pathway scores locally with client/pack_screen_block.py (schema: ${LOGIT_SCREEN_SCHEMA}), and upload via POST /api/blocks/submit.
+- Tier B (Full 8,192-Token Stage 1+2): Lease single tasks via POST /api/lease and upload ~8 KB packed signed-int16 gzip receipts via POST /api/submit.
 
 ## Empirically Proven RTX 4090 Speedup & Reliability Rules (google/cellgemma-e4b)
 1. Run Batch=4 (~18.2 GB VRAM, ~4x speedup) or Batch=8 (~20.9 GB VRAM, ~7.4x speedup) instead of Batch=1 (~15.5 GB, 15 tok/s).
@@ -1502,14 +2001,14 @@ function buildLlmsTxt(origin: string): string {
 `;
 }
 
-function buildOpenApiSpec(origin: string): Record<string, unknown> {
+export function buildOpenApiSpec(origin: string): Record<string, unknown> {
   return {
     openapi: "3.1.0",
     info: {
       title: "VirtualCellAtHome API",
-      version: "0.3.0",
+      version: "0.4.0",
       description:
-        "Distributed volunteer GPU control plane and open in silico virtual cell perturbation atlas (@advancedsuperintelligence). Every valid single GPU run publishes immediately to /atlas. In Silico Research Prediction Only — Not Medical Advice.",
+        "Distributed volunteer GPU control plane and open in silico virtual cell perturbation atlas (@advancedsuperintelligence). Supports both Full 8,192-Token Stage 1+2 runs and Block-Partitioned 2-Step Fast Logit Screens (vcah-logit-screen-v1). In Silico Research Prediction Only — Not Medical Advice.",
       license: { name: "0BSD (code) / CC0-1.0 (data)" },
     },
     servers: [{ url: origin }],
@@ -1530,6 +2029,42 @@ function buildOpenApiSpec(origin: string): Record<string, unknown> {
             "200": { description: "Published task + Stage-1 payload" },
             "404": { description: "Not found or not yet published" },
           },
+        },
+      },
+      "/api/blocks": {
+        get: {
+          summary: "List Block-Partitioned Fast Logit Screen shards (1 Cell Line x 250 Drugs) and summary counts",
+          responses: { "200": { description: "Block summary and shard list" } },
+        },
+      },
+      "/api/blocks/lease": {
+        post: {
+          summary: "Atomically lease disjoint queued Fast Logit Screen blocks by duration (10m | 1h | overnight) or explicit count (1..64)",
+          responses: {
+            "200": { description: "Disjoint leased blocks" },
+            "400": { description: "Invalid worker_handle" },
+          },
+        },
+      },
+      "/api/blocks/submit": {
+        post: {
+          summary: "Upload user-compressed Fast Logit Screen entries (vcah-logit-screen-v1, packed via client/pack_screen_block.py) with deterministic exp_key deduplication (+15 pts/block or +1 pt/50 imported entries)",
+          responses: {
+            "200": { description: "Deduplicated upload receipt" },
+            "400": { description: "Schema validation error" },
+          },
+        },
+      },
+      "/api/screens": {
+        get: {
+          summary: "List published Fast Logit Screen (2-Step) entries filterable by cell, drug, block_id, and limit",
+          parameters: [
+            { name: "cell", in: "query", required: false, schema: { type: "string" } },
+            { name: "drug", in: "query", required: false, schema: { type: "string" } },
+            { name: "block_id", in: "query", required: false, schema: { type: "string" } },
+            { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 500 } },
+          ],
+          responses: { "200": { description: "Published screen_entries list" } },
         },
       },
       "/api/gene/{symbol}": {
@@ -1804,14 +2339,16 @@ async function runHourlyCron(env: Env): Promise<{ expired_leases: number; requeu
     await env.DB.batch(stmts);
   }
 
+  const reclaimedBlocks = await reclaimExpiredBlockLeases(env.DB, nowIso);
+
   const durationMs = Date.now() - t0;
   await env.DB.prepare(
     "INSERT INTO cron_runs (ran_at, expired_leases, requeued_tasks, duration_ms, notes) VALUES (?, ?, ?, ?, ?)"
   )
-    .bind(nowIso, rows.length, requeuedTasks, durationMs, "Hourly bounded lease reaper & stats check")
+    .bind(nowIso, rows.length + reclaimedBlocks, requeuedTasks, durationMs, "Hourly bounded lease reaper (tasks + blocks)")
     .run();
 
-  return { expired_leases: rows.length, requeued_tasks: requeuedTasks, duration_ms: durationMs };
+  return { expired_leases: rows.length + reclaimedBlocks, requeued_tasks: requeuedTasks, duration_ms: durationMs };
 }
 
 async function loadCoverageCatalog(db: D1Database) {
@@ -1903,7 +2440,25 @@ export default {
         response = await handleMcpRequest(env, request);
       }
       // ---------- REST API ----------
-      else if (method === "POST" && path === "/api/lease") {
+      else if (method === "GET" && path === "/api/blocks") {
+        response = await handleGetBlocks(env.DB);
+      } else if (method === "POST" && path === "/api/blocks/lease") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleLeaseBlocks(env.DB, body);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/blocks/submit") {
+        const rawText = await request.text();
+        let body: Record<string, unknown> = {};
+        try {
+          body = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          body = {};
+        }
+        const res = await handleSubmitBlocks(env.DB, body, new TextEncoder().encode(rawText).byteLength);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "GET" && path === "/api/screens") {
+        response = await handleGetScreens(env.DB, url);
+      } else if (method === "POST" && path === "/api/lease") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const res = await handleLease(env.DB, body);
         response = jsonResponse(res.payload, res.status);

@@ -458,6 +458,11 @@ export function renderGuideContent(): string {
         </div>
       </div>
 
+      <div class="callout-box callout-amber" style="margin:14px 0 18px;">
+        <strong>2-Tier Compute: Full Stage 1+2 vs. Block-Partitioned Fast Logit Screen (2-Step):</strong>
+        Alongside full 8,192-token Stage 1+2 runs, volunteers can lease disjoint <strong>250-drug cell-line blocks</strong> via <code class="mono">POST /api/blocks/lease</code> (<code class="mono">10m</code> = 1 block, <code class="mono">1h</code> = 8 blocks, <code class="mono">overnight</code> = 48 blocks &mdash; zero collisions between short and overnight GPUs), pack precomputed 12-gauge pathway scores + Top 50 UP/DOWN genes locally with <code class="mono">client/pack_screen_block.py</code> (<code class="mono">vcah-logit-screen-v1</code>), and upload via <code class="mono">POST /api/blocks/submit</code> (<strong>+15 pts/block</strong>, deduplicated by canonical coordinate). Fast Logit Screen hits appear live on <a href="/atlas">/atlas</a> with an amber <strong>Fast Logit Screen &middot; 2-Step</strong> badge and credit/license attribution.
+      </div>
+
       <h3 style="margin-top:18px;">Our 4 Empirical RTX 4090 Speedup Lessons (~7&times; Throughput, 100% Lossless)</h3>
       <p class="muted" style="font-size:0.88rem;margin:0 0 10px;">
         Naive Hugging Face generation of 4,096 gene tokens per experiment runs far below hardware limits. By profiling <code class="mono">google/cellgemma-e4b</code> on a real consumer RTX 4090, our open volunteer worker combines four strictly lossless optimizations:

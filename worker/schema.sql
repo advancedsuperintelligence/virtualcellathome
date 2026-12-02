@@ -147,6 +147,52 @@ CREATE TABLE IF NOT EXISTS feedback (
 CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_feedback_ip_created ON feedback(ip_hash, created_at DESC);
 
+-- 10. Block-Partitioned Fast Logit Screen Shards (1 row per 1 Cell Line x 250 Drugs)
+CREATE TABLE IF NOT EXISTS blocks (
+  block_id TEXT PRIMARY KEY,
+  mode TEXT NOT NULL DEFAULT 'logit_screen_v1',
+  cell_depmap_id TEXT NOT NULL,
+  cell_name TEXT NOT NULL,
+  drug_start_idx INTEGER NOT NULL,
+  drug_count INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'leased', 'done')),
+  lease_id TEXT,
+  leased_by TEXT,
+  lease_expires_at TEXT,
+  entry_count INTEGER NOT NULL DEFAULT 0,
+  packed_bytes INTEGER NOT NULL DEFAULT 0,
+  source_credit TEXT,
+  source_license TEXT DEFAULT 'CC0-1.0',
+  completed_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_blocks_status_cell ON blocks(status, cell_depmap_id, block_id);
+CREATE INDEX IF NOT EXISTS idx_blocks_lease_expires ON blocks(status, lease_expires_at);
+
+-- 11. Compact Fast Logit Screen Entries (Indexed by canonical exp_key for zero duplicates)
+CREATE TABLE IF NOT EXISTS screen_entries (
+  exp_key TEXT PRIMARY KEY,
+  block_id TEXT,
+  mode TEXT NOT NULL DEFAULT 'logit_screen_v1',
+  cell_depmap_id TEXT NOT NULL,
+  cell_name TEXT NOT NULL,
+  drug_name TEXT NOT NULL,
+  pubchem_cid INTEGER,
+  dose_um REAL NOT NULL DEFAULT 0.5,
+  pathway_12_json TEXT NOT NULL,
+  compact_genes_json TEXT NOT NULL,
+  worker_handle TEXT NOT NULL,
+  source_credit TEXT,
+  source_license TEXT NOT NULL DEFAULT 'CC0-1.0',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_screen_entries_cell ON screen_entries(cell_name, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_screen_entries_drug ON screen_entries(drug_name, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_screen_entries_block ON screen_entries(block_id);
+
 -- Seed 3 Frontier Campaigns
 INSERT OR IGNORE INTO campaigns (id, slug, title, subtitle, description, dataset, perturbation_type, target_tasks, priority, status, created_at)
 VALUES
