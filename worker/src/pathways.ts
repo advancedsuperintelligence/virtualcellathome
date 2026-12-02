@@ -223,19 +223,54 @@ const PATHWAY_GENE_SETS: Set<string>[] = CANONICAL_PATHWAYS.map(
   (p) => new Set(p.genes.map((g) => g.toUpperCase()))
 );
 
+export type GeneMissingnessState = "measured" | "zero" | "unreported" | "unavailable";
+
 /**
- * Score a decoded gene list against all 12 canonical biological pathways.
- * Works seamlessly for both full 4,096-gene CellGemma outputs and compact top-N lists.
+ * Reference-compatible duplicate-gene resolution matching Google DeepMind's
+ * CellGemma ExpressionDecoder (`residual_vec[idxs] = deltas`): last-write-wins.
  */
-export function scorePathwayFingerprint(rows: PathwayGeneInput[]): PathwayFingerprint {
+export function resolveDuplicateGenesLastWriteWins(
+  rows: PathwayGeneInput[]
+): Map<string, PathwayGeneInput> {
   const byGene = new Map<string, PathwayGeneInput>();
   for (const r of rows) {
     const sym = r.gene.toUpperCase();
-    const existing = byGene.get(sym);
-    if (!existing || Math.abs(r.predicted_lfc) > Math.abs(existing.predicted_lfc)) {
-      byGene.set(sym, r);
-    }
+    byGene.set(sym, r);
   }
+  return byGene;
+}
+
+/**
+ * Explicit 3-way missingness classifier (+ "measured" for non-zero observed/decoded values):
+ * - "unavailable": gene is outside the assay / dataset baseline universe
+ * - "unreported": gene is in the assay universe but was not emitted in the Stage-1 top-K stream
+ * - "zero": gene was explicitly emitted/measured with value 0
+ * - "measured": gene was emitted/measured with a non-zero value
+ */
+export function classifyGeneMissingness(
+  gene: string,
+  byGene: ReadonlyMap<string, PathwayGeneInput>,
+  assayUniverse?: ReadonlySet<string> | null
+): GeneMissingnessState {
+  const sym = gene.toUpperCase();
+  if (assayUniverse && !assayUniverse.has(sym)) {
+    return "unavailable";
+  }
+  const hit = byGene.get(sym);
+  if (!hit) {
+    return "unreported";
+  }
+  const val = Number.isFinite(hit.predicted_lfc) ? hit.predicted_lfc : 0;
+  return Math.abs(val) < 1e-12 ? "zero" : "measured";
+}
+
+/**
+ * Score a decoded gene list against all 12 canonical biological pathways.
+ * Uses reference-compatible last-write-wins duplicate resolution (`residual_vec[idxs] = deltas`).
+ * Works seamlessly for both full 4,096-gene CellGemma outputs and compact top-N lists.
+ */
+export function scorePathwayFingerprint(rows: PathwayGeneInput[]): PathwayFingerprint {
+  const byGene = resolveDuplicateGenesLastWriteWins(rows);
 
   const gauges: PathwayGaugeScore[] = CANONICAL_PATHWAYS.map((pw, idx) => {
     const geneSet = PATHWAY_GENE_SETS[idx];

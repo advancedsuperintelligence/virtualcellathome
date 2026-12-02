@@ -1057,6 +1057,14 @@ class VirtualCellClient:
         results: list[dict[str, Any]],
         runtime_precision: str = DEFAULT_RUNTIME_PRECISION,
     ) -> dict[str, Any]:
+        enriched_results: list[dict[str, Any]] = []
+        for item in results:
+            copy = dict(item)
+            if not copy.get("attempt_id"):
+                tid = str(copy.get("task_id") or "")
+                b64 = str(copy.get("stage1_b64") or copy.get("stage1_int16_gz_b64") or copy.get("receipt_b64") or "")
+                copy["attempt_id"] = f"att_{hashlib.sha256(f'{worker_handle}:{tid}:{b64}'.encode('utf-8')).hexdigest()[:24]}"
+            enriched_results.append(copy)
         payload: dict[str, Any] = {
             "lease_id": lease_id,
             "worker_handle": worker_handle,
@@ -1064,7 +1072,7 @@ class VirtualCellClient:
             "model_sha": model_sha,
             "runtime_precision": runtime_precision or DEFAULT_RUNTIME_PRECISION,
             "client_version": CLIENT_VERSION,
-            "submissions": results,
+            "submissions": enriched_results,
         }
         return self._post_json("/api/submit", payload)
 
@@ -1394,24 +1402,87 @@ def run_worker_loop(args: argparse.Namespace) -> None:
     )
 
 
+def make_attempt_id(worker_handle: str, task_id: str, stage1_b64: str) -> str:
+    """Deterministic idempotency key for a worker submission receipt."""
+    h = hashlib.sha256(f"{worker_handle}:{task_id}:{stage1_b64}".encode("utf-8")).hexdigest()
+    return f"att_{h[:24]}"
+
+
+class LocalOutbox:
+    """Durable JSONL outbox so interrupted uploads replay idempotently without losing GPU work."""
+
+    def __init__(self, path: Path | str | None = None) -> None:
+        self.path = Path(path) if path is not None else (Path.home() / ".vcah_outbox.jsonl")
+
+    def pending(self) -> list[dict[str, Any]]:
+        if not self.path.exists():
+            return []
+        rows: list[dict[str, Any]] = []
+        for line in self.path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except Exception:
+                continue
+        return rows
+
+    def enqueue(self, record: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        existing = self.pending()
+        att_id = record.get("attempt_id")
+        if att_id and any(r.get("attempt_id") == att_id for r in existing):
+            return
+        with self.path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, separators=(",", ":")) + "\n")
+
+    def mark_sent(self, attempt_ids: set[str]) -> None:
+        if not self.path.exists() or not attempt_ids:
+            return
+        kept = [r for r in self.pending() if r.get("attempt_id") not in attempt_ids]
+        if not kept:
+            self.path.unlink(missing_ok=True)
+            return
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text("\n".join(json.dumps(r, separators=(",", ":")) for r in kept) + "\n", encoding="utf-8")
+        tmp.replace(self.path)
+
+
+def _extract_all_leased_blocks(resp: dict[str, Any]) -> list[tuple[str | None, str, str, str, list[dict[str, Any]]]]:
+    """Normalize a `POST /api/blocks/lease` response (plural `blocks[]` or singular `block`) into a list of tuples."""
+    raw_blocks: list[dict[str, Any]] = []
+    if isinstance(resp.get("blocks"), list) and resp["blocks"]:
+        raw_blocks = [b for b in resp["blocks"] if isinstance(b, dict)]
+    elif isinstance(resp.get("block"), dict):
+        raw_blocks = [resp["block"]]
+    else:
+        raw_blocks = [resp]
+
+    out: list[tuple[str | None, str, str, str, list[dict[str, Any]]]] = []
+    for block_obj in raw_blocks:
+        lease_id = resp.get("lease_id") or block_obj.get("lease_id")
+        block_id = str(block_obj.get("block_id") or block_obj.get("id") or lease_id or f"block-{int(time.time())}")
+        dataset = str(block_obj.get("dataset") or resp.get("dataset") or "tahoe").lower()
+        cell_context = str(block_obj.get("cell_context") or block_obj.get("cell_name") or resp.get("cell_context") or "A549")
+        items = (
+            block_obj.get("drugs")
+            or block_obj.get("tasks")
+            or block_obj.get("items")
+            or resp.get("drugs")
+            or resp.get("tasks")
+            or []
+        )
+        if not isinstance(items, list):
+            items = []
+        out.append((lease_id, block_id, dataset, cell_context, items))
+    return out
+
+
 def _extract_block_items(resp: dict[str, Any]) -> tuple[str | None, str, str, str, list[dict[str, Any]]]:
     """Normalize a `POST /api/blocks/lease` response into `(lease_id, block_id, dataset, cell_context, items)`."""
-    block_obj = resp.get("block") if isinstance(resp.get("block"), dict) else resp
-    lease_id = resp.get("lease_id") or block_obj.get("lease_id")
-    block_id = str(block_obj.get("block_id") or block_obj.get("id") or lease_id or f"block-{int(time.time())}")
-    dataset = str(block_obj.get("dataset") or resp.get("dataset") or "tahoe").lower()
-    cell_context = str(block_obj.get("cell_context") or resp.get("cell_context") or "A549")
-    items = (
-        block_obj.get("drugs")
-        or block_obj.get("tasks")
-        or block_obj.get("items")
-        or resp.get("drugs")
-        or resp.get("tasks")
-        or []
-    )
-    if not isinstance(items, list):
-        items = []
-    return lease_id, block_id, dataset, cell_context, items
+    blocks = _extract_all_leased_blocks(resp)
+    return blocks[0]
 
 
 def _normalize_drug_task(item: dict[str, Any], default_dataset: str, default_context: str) -> dict[str, Any]:
@@ -1423,10 +1494,13 @@ def _normalize_drug_task(item: dict[str, Any], default_dataset: str, default_con
         return task
 
     name = str(item.get("drug") or item.get("drug_name") or item.get("name") or "").strip()
+    dose_raw = item.get("dose") or item.get("concentration")
+    if not dose_raw and item.get("dose_um") is not None:
+        dose_raw = f"{item['dose_um']} uM"
     pert: dict[str, Any] = {
         "drug": name,
         "smiles": str(item.get("smiles") or item.get("canonical_smiles") or item.get("drug_smiles") or "").strip(),
-        "concentration": str(item.get("dose") or item.get("concentration") or "0.5 uM").strip(),
+        "concentration": str(dose_raw or "0.5 uM").strip(),
     }
     return {
         "id": item.get("drug_id") or item.get("task_id") or item.get("id") or name,

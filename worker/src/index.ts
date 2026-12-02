@@ -212,6 +212,39 @@ async function ensureSchemaUpgrades(db: D1Database): Promise<void> {
       // Column already exists or tasks table not created yet
     }
     try {
+      await db.prepare("ALTER TABLE submissions ADD COLUMN attempt_id TEXT").run();
+    } catch {
+      // Column already exists or submissions table not created yet
+    }
+    try {
+      await db
+        .prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_submissions_attempt_id ON submissions(attempt_id) WHERE attempt_id IS NOT NULL")
+        .run();
+    } catch {
+      // Ignore if table not ready
+    }
+    try {
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS gene_postings (
+             gene TEXT NOT NULL,
+             direction TEXT NOT NULL CHECK (direction IN ('up', 'down')),
+             task_id TEXT NOT NULL,
+             rank INTEGER NOT NULL,
+             predicted_lfc REAL NOT NULL,
+             predicted_expr REAL NOT NULL,
+             ctrl_expr REAL NOT NULL,
+             PRIMARY KEY (gene, direction, task_id)
+           )`
+        )
+        .run();
+      await db
+        .prepare("CREATE INDEX IF NOT EXISTS idx_gene_postings_lookup ON gene_postings(gene, rank, task_id)")
+        .run();
+    } catch {
+      schemaUpgradePromise = null;
+    }
+    try {
       await db.prepare("CREATE INDEX IF NOT EXISTS idx_submissions_task_ip ON submissions(task_id, ip_hash)").run();
     } catch {
       // Ignore if table not ready
@@ -726,6 +759,76 @@ async function handleDrugInfo(
   });
 }
 
+export interface GenePostingRow {
+  gene: string;
+  direction: "up" | "down";
+  task_id: string;
+  rank: number;
+  predicted_lfc: number;
+  predicted_expr: number;
+  ctrl_expr: number;
+}
+
+/**
+ * Extract compact top-N per-direction gene postings for the indexed D1 `gene_postings` table
+ * so reverse-gene lookups (`GET /gene/:symbol`, `GET /api/genes/:symbol`) never hit a 500-task scan ceiling.
+ */
+export function extractGenePostingsFromDecoded(
+  taskId: string,
+  decoded: Array<{
+    gene: string;
+    direction: "up" | "down";
+    rank: number;
+    predicted_lfc: number;
+    predicted_expr: number;
+    ctrl_expr: number;
+  }>,
+  maxPerDirection = 200
+): GenePostingRow[] {
+  const upSeen = new Set<string>();
+  const dnSeen = new Set<string>();
+  const out: GenePostingRow[] = [];
+  for (const row of decoded) {
+    const sym = String(row.gene || "").trim().toUpperCase();
+    if (!sym) continue;
+    if (row.direction === "up") {
+      if (upSeen.size >= maxPerDirection || upSeen.has(sym)) continue;
+      upSeen.add(sym);
+    } else {
+      if (dnSeen.size >= maxPerDirection || dnSeen.has(sym)) continue;
+      dnSeen.add(sym);
+    }
+    out.push({
+      gene: sym,
+      direction: row.direction,
+      task_id: taskId,
+      rank: row.rank,
+      predicted_lfc: row.predicted_lfc,
+      predicted_expr: row.predicted_expr,
+      ctrl_expr: row.ctrl_expr,
+    });
+  }
+  return out;
+}
+
+async function upsertGenePostings(db: D1Database, postings: GenePostingRow[]): Promise<void> {
+  if (postings.length === 0) return;
+  const CHUNK = 80;
+  for (let i = 0; i < postings.length; i += CHUNK) {
+    const slice = postings.slice(i, i + CHUNK);
+    const stmts = slice.map((p) =>
+      db
+        .prepare(
+          `INSERT OR REPLACE INTO gene_postings
+           (gene, direction, task_id, rank, predicted_lfc, predicted_expr, ctrl_expr)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(p.gene, p.direction, p.task_id, p.rank, p.predicted_lfc, p.predicted_expr, p.ctrl_expr)
+    );
+    await db.batch(stmts);
+  }
+}
+
 async function searchReverseGene(
   env: Env,
   origin: string,
@@ -734,6 +837,61 @@ async function searchReverseGene(
   const target = rawSymbol.trim().toUpperCase();
   if (!target) return [];
 
+  // 1. Primary path: indexed D1 `gene_postings` JOIN `tasks` (zero 500-receipt ceiling)
+  try {
+    const idxCount = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM gene_postings").first<{ cnt: number }>();
+    if (Number(idxCount?.cnt ?? 0) > 0) {
+      const joined = await env.DB.prepare(
+        `SELECT gp.task_id, gp.direction, gp.rank, gp.predicted_lfc, gp.predicted_expr, gp.ctrl_expr,
+                t.campaign_id, t.dataset, t.cell_context, t.perturbation_type, t.perturbation_json,
+                t.mean_rbo, t.consensus_at
+         FROM gene_postings gp
+         JOIN tasks t ON t.id = gp.task_id
+         WHERE gp.gene = ? AND t.${PUBLISHED_STATUS_SQL}
+         ORDER BY ABS(gp.predicted_lfc) DESC, gp.rank ASC`
+      )
+        .bind(target)
+        .all<{
+          task_id: string;
+          direction: "up" | "down";
+          rank: number;
+          predicted_lfc: number;
+          predicted_expr: number;
+          ctrl_expr: number;
+          campaign_id: string;
+          dataset: string;
+          cell_context: string;
+          perturbation_type: string;
+          perturbation_json: string;
+          mean_rbo: number | null;
+          consensus_at: string | null;
+        }>();
+
+      const indexedHits: ReverseGeneHit[] = (joined.results ?? []).map((r) => ({
+        task_id: r.task_id,
+        campaign_id: r.campaign_id,
+        dataset: r.dataset,
+        cell_context: r.cell_context,
+        perturbation_label: perturbationLabel(r.perturbation_json, r.task_id),
+        perturbation_type: r.perturbation_type,
+        perturbation_json: r.perturbation_json,
+        direction: r.direction,
+        rank: r.rank,
+        predicted_lfc: r.predicted_lfc,
+        predicted_expr: r.predicted_expr,
+        ctrl_expr: r.ctrl_expr,
+        mean_rbo: r.mean_rbo,
+        consensus_at: r.consensus_at,
+      }));
+      if (indexedHits.length > 0) {
+        return indexedHits;
+      }
+    }
+  } catch {
+    // Fall through to legacy scan if gene_postings not yet initialized
+  }
+
+  // 2. Cold-start fallback before postings backfill completes
   const res = await env.DB.prepare(
     `SELECT id, campaign_id, dataset, cell_context, perturbation_type, perturbation_json,
             mean_rbo, consensus_stage1_b64, consensus_at
@@ -1050,32 +1208,65 @@ async function handleSubmit(
       }
     }
 
+    const attemptIdRaw =
+      typeof item.attempt_id === "string" && item.attempt_id.trim()
+        ? item.attempt_id.trim().slice(0, 64)
+        : typeof body.attempt_id === "string" && body.attempt_id.trim()
+          ? `${body.attempt_id.trim().slice(0, 48)}:${taskId.slice(0, 15)}`
+          : null;
+
+    if (attemptIdRaw) {
+      const existingAttempt = await env.DB.prepare(
+        "SELECT task_id, worker_handle FROM submissions WHERE attempt_id = ? LIMIT 1"
+      )
+        .bind(attemptIdRaw)
+        .first<{ task_id: string; worker_handle: string }>();
+      if (existingAttempt) {
+        results.push({
+          task_id: taskId,
+          ok: true,
+          idempotent_replay: true,
+          attempt_id: attemptIdRaw,
+          status: "published",
+          public_visible: true,
+          reward_points: 0,
+          atlas_url: `/atlas?task=${encodeURIComponent(taskId)}`,
+          reason: "Idempotent replay: attempt_id already committed (zero duplicate credit).",
+        });
+        continue;
+      }
+    }
+
     const alreadyPublished = isPublishedStatus(task.status);
 
-    // Record submission (gracefully allow replicate submissions on already-published tasks)
-    try {
-      await env.DB.prepare(
-        `INSERT INTO submissions
-         (task_id, worker_handle, gpu_model, model_sha, r2_receipt_key, n_up, n_down, packed_bytes, stage1_b64, ip_hash, runtime_precision, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-        .bind(
-          taskId,
-          handle,
-          gpuModel,
-          modelSha,
-          r2Key,
-          nUp,
-          nDown,
-          packedBytes,
-          stage1B64,
-          ipHash,
-          runtimePrecision,
-          nowIso
-        )
-        .run();
-    } catch {
-      if (alreadyPublished) {
+    if (alreadyPublished) {
+      // Record replicate submission on already-published task (0 duplicate publish credit)
+      try {
+        await env.DB.batch([
+          env.DB.prepare(
+            `INSERT INTO submissions
+             (task_id, worker_handle, gpu_model, model_sha, r2_receipt_key, n_up, n_down, packed_bytes, stage1_b64, ip_hash, runtime_precision, attempt_id, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(
+            taskId,
+            handle,
+            gpuModel,
+            modelSha,
+            r2Key,
+            nUp,
+            nDown,
+            packedBytes,
+            stage1B64,
+            ipHash,
+            runtimePrecision,
+            attemptIdRaw,
+            nowIso
+          ),
+          env.DB.prepare(
+            "UPDATE contributors SET tasks_submitted = tasks_submitted + 1, last_seen_at = ? WHERE handle = ?"
+          ).bind(nowIso, handle),
+        ]);
+      } catch {
         results.push({
           task_id: taskId,
           ok: true,
@@ -1088,16 +1279,6 @@ async function handleSubmit(
         });
         continue;
       }
-      results.push({ task_id: taskId, ok: false, error: "Duplicate submission by this handle for task" });
-      continue;
-    }
-
-    if (alreadyPublished) {
-      await env.DB.prepare(
-        "UPDATE contributors SET tasks_submitted = tasks_submitted + 1, last_seen_at = ? WHERE handle = ?"
-      )
-        .bind(nowIso, handle)
-        .run();
       results.push({
         task_id: taskId,
         ok: true,
@@ -1135,7 +1316,27 @@ async function handleSubmit(
     const nextPts = Number(cur?.points ?? 0) + rewardPoints;
     const tier = computeMedallionTier(nextPts);
 
+    // Single atomic D1 batch: submission insert + task publish + contributor credit ledger
     const buildPublishBatch = (targetStatus: "published" | "consensus_3"): D1PreparedStatement[] => [
+      env.DB.prepare(
+        `INSERT INTO submissions
+         (task_id, worker_handle, gpu_model, model_sha, r2_receipt_key, n_up, n_down, packed_bytes, stage1_b64, ip_hash, runtime_precision, attempt_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        taskId,
+        handle,
+        gpuModel,
+        modelSha,
+        r2Key,
+        nUp,
+        nDown,
+        packedBytes,
+        stage1B64,
+        ipHash,
+        runtimePrecision,
+        attemptIdRaw,
+        nowIso
+      ),
       env.DB.prepare(
         `UPDATE tasks
          SET status = ?,
@@ -1174,17 +1375,39 @@ async function handleSubmit(
     try {
       await env.DB.batch(buildPublishBatch("published"));
     } catch (err) {
-      // Fallback for legacy remote D1 tables whose CHECK constraint predates 'published'
       if (String(err).includes("CHECK constraint")) {
         await env.DB.batch(buildPublishBatch("consensus_3"));
+      } else if (String(err).includes("UNIQUE constraint")) {
+        results.push({
+          task_id: taskId,
+          ok: true,
+          idempotent_replay: true,
+          attempt_id: attemptIdRaw,
+          status: "published",
+          public_visible: true,
+          reward_points: 0,
+          atlas_url: `/atlas?task=${encodeURIComponent(taskId)}`,
+          reason: "Duplicate submission or attempt_id ignored atomically.",
+        });
+        continue;
       } else {
         throw err;
       }
     }
 
+    // Index top-200 up/down genes into `gene_postings` for O(log N) reverse-gene queries
+    try {
+      const decodedForIndex = decodeStage1Entries(entries);
+      const postings = extractGenePostingsFromDecoded(taskId, decodedForIndex, 200);
+      await upsertGenePostings(env.DB, postings);
+    } catch {
+      // Non-fatal: fallback scan still serves the task
+    }
+
     results.push({
       task_id: taskId,
       ok: true,
+      attempt_id: attemptIdRaw,
       status: "published",
       public_visible: true,
       runtime_precision: runtimePrecision,
@@ -1880,6 +2103,11 @@ async function handleLeaseBlocks(
     }
   }
 
+  const catalogFingerprint = claimedBlocks
+    .map((b) => `${b.block_id}:${b.drugs.map((d) => `${d.drug_name}=${d.smiles}`).join(",")}`)
+    .join("|");
+  const catalogSha256 = (await sha256Hex(catalogFingerprint)).slice(0, 16);
+
   return {
     status: 200,
     payload: {
@@ -1890,6 +2118,7 @@ async function handleLeaseBlocks(
       ttl_minutes: plan.ttlMinutes,
       lease_expires_at: expiresAt,
       count: claimedBlocks.length,
+      catalog_sha256: catalogSha256,
       ...(claimedBlocks.length > 0 ? { block: claimedBlocks[0] } : {}),
       blocks: claimedBlocks,
     },

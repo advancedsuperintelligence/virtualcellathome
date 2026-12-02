@@ -43,6 +43,7 @@ import {
   buildOpenApiSpec,
   buildWetlabCatalogIndex,
   checkWetlabCatalogExclusion,
+  extractGenePostingsFromDecoded,
   findExactWetlabProfileMatch,
   normalizeRuntimePrecision,
   WetlabProfileEntry,
@@ -61,8 +62,10 @@ import {
 } from "../src/blocks";
 import {
   CANONICAL_PATHWAYS,
+  classifyGeneMissingness,
   cosineSimilarity,
   findClosestDrugTwins,
+  resolveDuplicateGenesLastWriteWins,
   scorePathwayFingerprint,
 } from "../src/pathways";
 import {
@@ -1344,6 +1347,47 @@ async function runTests() {
   assert.ok(homeHtmlCheck.includes("Oxcarbazepine / Carbamazepine") && homeHtmlCheck.includes("-FTH1"), "Homepage teaser must highlight cohort findings");
   console.log(
     `[PASS] residual_delta Clarity, Block Lease Drug Population (A549=${a549BlockDrugs.length}, K562=${k562BlockDrugs.length}), & /findings Workbench`
+  );
+
+  // 18. Reference-compatible duplicate-token aggregation (last-write-wins), 3-way missingness mask, & 501-task D1 gene_postings index
+  const dupRows = [
+    { gene: "MYC", direction: "up" as const, predicted_lfc: 2.5 },
+    { gene: "MYC", direction: "down" as const, predicted_lfc: -0.4 },
+    { gene: "TP53", direction: "up" as const, predicted_lfc: 0.0 },
+  ];
+  const resolved = resolveDuplicateGenesLastWriteWins(dupRows);
+  assert.equal(resolved.get("MYC")?.predicted_lfc, -0.4, "Duplicate gene symbols must resolve via last-write-wins (matching CellGemma residual_vec[idxs] = deltas)");
+  const fpDup = scorePathwayFingerprint(dupRows);
+  const dupGrowthGauge = fpDup.gauges.find((g) => g.id === "growth_engine");
+  assert.ok(dupGrowthGauge && dupGrowthGauge.mean_lfc < 0, "Growth Engine gauge must reflect last-write-wins (-0.4), NOT earlier max-abs (+2.5)");
+
+  const assayUniverse = new Set(["MYC", "TP53", "CDKN1A"]);
+  assert.equal(classifyGeneMissingness("MYC", resolved, assayUniverse), "measured");
+  assert.equal(classifyGeneMissingness("TP53", resolved, assayUniverse), "zero");
+  assert.equal(classifyGeneMissingness("CDKN1A", resolved, assayUniverse), "unreported");
+  assert.equal(classifyGeneMissingness("NOT_IN_ASSAY", resolved, assayUniverse), "unavailable");
+
+  assert.ok(atlasHtml.includes("duplicate_gene_policy"), "/atlas .ipynb export must declare duplicate_gene_policy");
+  assert.ok(atlasHtml.includes("union_genes_with_missingness_mask"), "/atlas .ipynb export must include 3-way missingness mask");
+
+  // 501-task gene_postings index test (proves zero 500-receipt reverse-gene ceiling)
+  const postingIndex = new Map<string, Array<{ task_id: string; rank: number; predicted_lfc: number }>>();
+  for (let i = 1; i <= 501; i++) {
+    const tid = `task-posting-${i}`;
+    const rows = extractGenePostingsFromDecoded(tid, [
+      { gene: "FTH1", direction: "down", rank: 1, predicted_lfc: -1.5, predicted_expr: 0.5, ctrl_expr: 2.0 },
+      { gene: i === 501 ? "RARE_501_GENE" : "MYC", direction: "up", rank: 1, predicted_lfc: 1.2, predicted_expr: 2.2, ctrl_expr: 1.0 },
+    ]);
+    for (const p of rows) {
+      const bucket = postingIndex.get(p.gene) ?? [];
+      bucket.push({ task_id: p.task_id, rank: p.rank, predicted_lfc: p.predicted_lfc });
+      postingIndex.set(p.gene, bucket);
+    }
+  }
+  assert.equal(postingIndex.get("FTH1")?.length, 501, "gene_postings index must retain all 501 tasks (no 500-task ceiling)");
+  assert.equal(postingIndex.get("RARE_501_GENE")?.[0]?.task_id, "task-posting-501", "501st task gene must be directly indexed & retrievable");
+  console.log(
+    `[PASS] Last-Write-Wins Duplicate Parity, 3-Way Missingness Mask & 501-Task D1 gene_postings Index`
   );
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");

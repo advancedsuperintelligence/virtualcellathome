@@ -2668,14 +2668,42 @@ export function renderAtlasPage(
               };
             })
           : [];
+        const buildUnionGeneMask = () => {
+          const mapA = new Map();
+          const mapB = new Map();
+          const listA = (resA && Array.isArray(resA.genes)) ? resA.genes : [];
+          const listB = (resB && Array.isArray(resB.genes)) ? resB.genes : [];
+          for (const g of listA) mapA.set(String(g.gene).toUpperCase(), Number(g.predicted_lfc));
+          for (const g of listB) mapB.set(String(g.gene).toUpperCase(), Number(g.predicted_lfc));
+          const classify = (val, inOtherDataset) => {
+            if (val == null || !Number.isFinite(val)) return inOtherDataset ? "unavailable" : "unreported";
+            return Math.abs(val) < 1e-12 ? "zero" : "measured";
+          };
+          const sameDs = String(taskA.dataset || "").toLowerCase() === String(taskB.dataset || "").toLowerCase();
+          const unionGenes = Array.from(new Set([...mapA.keys(), ...mapB.keys()])).slice(0, 120);
+          return unionGenes.map((sym) => {
+            const vA = mapA.has(sym) ? mapA.get(sym) : null;
+            const vB = mapB.has(sym) ? mapB.get(sym) : null;
+            return {
+              gene: sym,
+              lfc_a: vA != null ? Number(vA.toFixed(4)) : null,
+              status_a: classify(vA, !sameDs && vA == null),
+              lfc_b: vB != null ? Number(vB.toFixed(4)) : null,
+              status_b: classify(vB, !sameDs && vB == null),
+            };
+          });
+        };
         const embeddedPayload = {
           epistemic_notice: "In Silico Research Only — Not Medical Advice",
+          duplicate_gene_policy: "last_write_wins (matching CellGemma residual_vec[idxs] = deltas)",
+          missingness_mask_policy: "3-way: unavailable (outside assay) | unreported (not emitted in top-K) | zero (explicit 0) | measured",
           pathway_cosine_similarity: cosine,
           run_a: metaA,
           run_b: metaB,
           pathway_table_12: pathwayRows,
           shared_top_genes: (shared || []).slice(0, 40).map(m => ({ gene: m.gene, lfc_a: Number(m.lfcA.toFixed(4)), lfc_b: Number(m.lfcB.toFixed(4)) })),
           opposite_top_genes: (opposite || []).slice(0, 40).map(m => ({ gene: m.gene, lfc_a: Number(m.lfcA.toFixed(4)), lfc_b: Number(m.lfcB.toFixed(4)) })),
+          union_genes_with_missingness_mask: buildUnionGeneMask(),
         };
         const bt = String.fromCharCode(96);
         const mdLines = [
