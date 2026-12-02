@@ -4915,18 +4915,18 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
           return String(str || "")
             .toLowerCase()
             .replace(/µ/g, "u")
-            .replace(/(\d+(?:\.\d+)?)\s*nm\b/g, function (_, num) {
+            .replace(/(\\d+(?:\\.\\d+)?)\\s*nm\\b/g, function (_, num) {
               const um = parseFloat(num) / 1000;
               return String(Number(um.toFixed(6))) + " um";
             })
-            .replace(/(\d+(?:\.\d+)?)\s*mm\b/g, function (_, num) {
+            .replace(/(\\d+(?:\\.\\d+)?)\\s*mm\\b/g, function (_, num) {
               const um = parseFloat(num) * 1000;
               return String(Number(um.toFixed(6))) + " um";
             })
-            .replace(/(\d+(?:\.\d+)?)\s*um\b/g, function (_, num) {
+            .replace(/(\\d+(?:\\.\\d+)?)\\s*um\\b/g, function (_, num) {
               return String(Number(parseFloat(num).toFixed(6))) + " um";
             })
-            .replace(/\s+/g, " ")
+            .replace(/\\s+/g, " ")
             .trim();
         }
 
@@ -5298,7 +5298,7 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
             } else {
               actionHtml = '<a class="btn btn-sm" href="' + esc(e.action_url) + '" target="_blank" rel="noopener">Paper / Dataset &#8599;</a>';
             }
-            const doseNote = (e.wetlab_profile_id && /0\.05\s*(?:uM|µM)/i.test(String(e.label || "")))
+            const doseNote = (e.wetlab_profile_id && /0\\.05\\s*(?:uM|µM)/i.test(String(e.label || "")))
               ? ' <span class="badge" style="font-size:0.66rem;border-color:rgba(251,191,36,0.5);color:var(--amber);" title="Tahoe-100M A549 ground-truth profile is at 0.05 uM (50 nM) — 100x lower than the 5 uM in silico panel">0.05 uM (100x vs 5 uM)</span>'
               : "";
             return '<tr>' +
