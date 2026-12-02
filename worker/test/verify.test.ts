@@ -54,6 +54,7 @@ import {
   LOGIT_SCREEN_SCHEMA,
   buildScreenExpKey,
   calculateBlockSubmitPoints,
+  populateBlockDrugs,
   resolveBlockLeasePlan,
   selectDisjointBlocksForLease,
   validateLogitScreenPayload,
@@ -76,6 +77,7 @@ import {
   renderCoveragePage,
   renderDrugPage,
   renderFeedbackPage,
+  renderFindingsPage,
   renderGenePage,
   renderGuidePage,
   renderHomePage,
@@ -1250,6 +1252,80 @@ async function runTests() {
   assert.ok(atlasHtml.includes("Export Matched Pair (.ipynb)"), "/atlas must label Export Matched Pair (.ipynb)");
   assert.ok(atlasHtml.includes("nbformat") && atlasHtml.includes("expression_units") && atlasHtml.includes("In Silico Research Only — Not Medical Advice"));
   console.log(`[PASS] Specific Wet-Lab Match Tiers, /coverage Summary Clarity & 1-Click Matched Pair (.ipynb) Export`);
+
+  // 17. residual_delta vs predicted_lfc + Block Lease Drug Population + /findings Page
+  // 17a. residual_delta returned alongside predicted_lfc & matches Stage 1 sign
+  assert.equal(rawPfk.residual_delta, rawPfk.delta, "runOfficialExpressionDecoder must return residual_delta === delta");
+  assert.ok(rawPfk.residual_delta > 0, `Expected positive residual_delta for +PFKFB3, got ${rawPfk.residual_delta}`);
+  for (const row of [...decA, ...decB]) {
+    assert.ok(Number.isFinite(row.residual_delta), `${row.gene} residual_delta must be finite`);
+    assert.ok(Number.isFinite(row.predicted_lfc), `${row.gene} predicted_lfc must be finite`);
+    if (row.direction === "up") {
+      assert.ok(row.residual_delta > 0, `Stage-1 +${row.gene} must have positive residual_delta, got ${row.residual_delta}`);
+    } else {
+      assert.ok(row.residual_delta < 0, `Stage-1 -${row.gene} must have negative residual_delta, got ${row.residual_delta}`);
+    }
+  }
+  assert.ok(atlasHtml.includes("Residual Δ"), "/atlas must render Residual Δ column header");
+  assert.ok(atlasHtml.includes("Net Δ (vs Ctrl)"), "/atlas must render Net Δ (vs Ctrl) column header");
+  assert.ok(atlasHtml.includes("/assets/data/cohort_findings.json"), "/atlas must fetch cohort_findings.json for A549 background pills");
+  assert.ok(atlasHtml.includes("Common in "), "/atlas must include A549 background-gene pill markup");
+
+  // 17b. POST /api/blocks/lease helper populates non-empty runnable drugs with smiles & pubchem_cid
+  const wetlabCatalogRaw = JSON.parse(
+    fs.readFileSync(path.join(dataDir, "wetlab_catalog.json"), "utf8")
+  );
+  const wetlabIdx = buildWetlabCatalogIndex(wetlabCatalogRaw);
+  const a549BlockDrugs = populateBlockDrugs(INITIAL_SEED_BLOCKS[0], {
+    tahoeMeasuredDrugs: wetlabIdx.tahoeDrugs,
+  });
+  const a549Block2Drugs = populateBlockDrugs(INITIAL_SEED_BLOCKS[1], {
+    tahoeMeasuredDrugs: wetlabIdx.tahoeDrugs,
+  });
+  const k562BlockDrugs = populateBlockDrugs(INITIAL_SEED_BLOCKS[4], {
+    tahoeMeasuredDrugs: wetlabIdx.tahoeDrugs,
+  });
+  assert.ok(a549BlockDrugs.length > 0, "A549 block 1 must populate non-empty drugs");
+  assert.ok(a549Block2Drugs.length > 0, "A549 block 2 (drug_start_idx=250) must populate non-empty drugs");
+  assert.ok(k562BlockDrugs.length === CURATED_FDA_DRUGS.length, "K562 block must keep full CURATED_FDA_DRUGS pool");
+  assert.ok(a549BlockDrugs.length < k562BlockDrugs.length, "A549 block must exclude already-measured Tahoe drugs");
+  for (const d of a549BlockDrugs) {
+    assert.ok(typeof d.drug_name === "string" && d.drug_name.length > 0);
+    assert.ok(typeof d.smiles === "string" && d.smiles.length > 0, `${d.drug_name} must have non-empty SMILES`);
+    assert.ok(Number.isInteger(d.pubchem_cid) && d.pubchem_cid > 0, `${d.drug_name} must have positive pubchem_cid`);
+    assert.ok(Number.isFinite(d.dose_um) && d.dose_um > 0);
+    assert.ok(!wetlabIdx.tahoeDrugs.has(d.drug_name.toLowerCase()), `A549 block must exclude measured Tahoe drug ${d.drug_name}`);
+  }
+
+  // 17c. /findings page renders cleanly, has valid inline JS, and zero stale 3/3 / blind until / quorum wording
+  const findingsHtml = renderFindingsPage("https://openbounds.advancedsuperintelligence.workers.dev");
+  assert.ok(findingsHtml.includes("/assets/data/cohort_findings.json"), "/findings must load cohort_findings.json");
+  assert.ok(findingsHtml.includes("Oxcarbazepine") && findingsHtml.includes("Carbamazepine"), "/findings must highlight Oxcarbazepine & Carbamazepine");
+  assert.ok(findingsHtml.includes("Memantine") && findingsHtml.includes("Baclofen"), "/findings must highlight Memantine & Baclofen");
+  assert.ok(findingsHtml.includes("Strongest Alternative Explanation") || findingsHtml.includes("STRONGEST ALTERNATIVE EXPLANATION"));
+  assert.ok(findingsHtml.includes("RTX 4090"), "/findings must state follow-up GPU cost on RTX 4090");
+  assert.ok(findingsHtml.includes("No new finding survived the checks."), "/findings must include honest null-cycle rule");
+  assert.ok(findingsHtml.includes("Exclude signed genes in"), "/findings must include background filter toggle");
+  assert.ok(!/3\/3|blind until|quorum/i.test(findingsHtml), "/findings must have zero 3/3, blind until, or quorum wording");
+
+  const findingsScripts = [...findingsHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(findingsScripts.length >= 1, "/findings must include inline workbench script");
+  for (const m of findingsScripts) {
+    new Function(m[1]);
+  }
+
+  // Homepage teaser & nav link to /findings
+  const homeHtmlCheck = renderHomePage(
+    { published_tasks: 71, queued_tasks: 12, volunteers: 3, exclusion_entries: 10 },
+    [],
+    [],
+    "https://openbounds.advancedsuperintelligence.workers.dev"
+  );
+  assert.ok(homeHtmlCheck.includes('href="/findings"'), "Homepage and top nav must link to /findings");
+  assert.ok(homeHtmlCheck.includes("Oxcarbazepine / Carbamazepine") && homeHtmlCheck.includes("-FTH1"), "Homepage teaser must highlight cohort findings");
+  console.log(
+    `[PASS] residual_delta Clarity, Block Lease Drug Population (A549=${a549BlockDrugs.length}, K562=${k562BlockDrugs.length}), & /findings Workbench`
+  );
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

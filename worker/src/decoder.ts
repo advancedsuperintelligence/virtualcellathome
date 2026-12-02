@@ -68,6 +68,8 @@ export interface Stage1GeneEntry {
   ctrl_expr: number;
   /** Optional pre-decoded values when the official ExpressionDecoder MLP ran during unpack */
   predicted_expr?: number;
+  /** Stage 1+2 residual delta relative to the dataset mean-shift baseline (sign always matches Stage 1 +/- token) */
+  residual_delta?: number;
   predicted_lfc?: number;
 }
 
@@ -78,8 +80,13 @@ export interface DecodedGenePrediction {
   raw_score: number;
   ctrl_expr: number;
   predicted_expr: number;
+  /** Stage 1+2 residual delta relative to dataset mean-shift baseline (sign matches Stage 1 +GENE/-GENE token) */
+  residual_delta: number;
+  /** Net change relative to untreated control (predicted_expr - ctrl_expr) */
   predicted_lfc: number;
 }
+
+export type DecodedGeneRow = DecodedGenePrediction;
 
 export interface Stage1PackedMeta {
   version: number;
@@ -190,7 +197,7 @@ export function runOfficialExpressionDecoder(
   baselineVal: number,
   ctrlExprVal: number,
   decoder: OfficialExpressionDecoderJson
-): { rawOut: number; delta: number; predictedExpr: number; predictedLfc: number } {
+): { rawOut: number; delta: number; residual_delta: number; predictedExpr: number; predictedLfc: number } {
   const bnEps = decoder.config?.bn_eps ?? 1e-5;
   const eps = decoder.config?.eps ?? 1e-6;
   const maxExpArg = decoder.config?.max_exp_arg ?? 88.0;
@@ -232,7 +239,7 @@ export function runOfficialExpressionDecoder(
   const delta = (x > 0 ? x : negDelta) + eps;
   const predictedExpr = Math.max(0.0, baselineVal + delta);
   const predictedLfc = predictedExpr - ctrlExprVal;
-  return { rawOut: x, delta, predictedExpr, predictedLfc };
+  return { rawOut: x, delta, residual_delta: delta, predictedExpr, predictedLfc };
 }
 
 /**
@@ -285,14 +292,17 @@ export function decodeStage1Entries(
     const e = entries[i];
     const signedScore = e.direction === "down" ? -Math.abs(e.score) : Math.abs(e.score);
     let predictedExpr: number;
+    let residualDelta: number;
     let predictedLfc: number;
     if (weights) {
       const decay = 1.0 / (1.0 + i * 0.05);
       const out = runExpressionDecoderMLP([signedScore, e.ctrl_expr, decay], e.ctrl_expr, weights);
       predictedExpr = out.predictedExpr;
+      residualDelta = out.delta;
       predictedLfc = out.predictedLfc;
     } else if (e.predicted_expr !== undefined && e.predicted_lfc !== undefined) {
       predictedExpr = e.predicted_expr;
+      residualDelta = e.residual_delta !== undefined ? e.residual_delta : e.predicted_lfc;
       predictedLfc = e.predicted_lfc;
     } else {
       // Direct positive-preserving activation on calibrated delta x = signedScore * ctrl_safe
@@ -300,6 +310,7 @@ export function decodeStage1Entries(
       const x = signedScore >= 0 ? ctrlSafe * (Math.pow(2, signedScore) - 1) : signedScore * ctrlSafe * Math.LN2;
       const act = positivePreservingActivation(x, ctrlSafe);
       predictedExpr = act.predictedExpr;
+      residualDelta = act.delta;
       predictedLfc = act.predictedLfc;
     }
     results[i] = {
@@ -309,6 +320,7 @@ export function decodeStage1Entries(
       raw_score: Number(signedScore.toFixed(4)),
       ctrl_expr: Number(e.ctrl_expr.toFixed(4)),
       predicted_expr: Number(predictedExpr.toFixed(4)),
+      residual_delta: Number(residualDelta.toFixed(4)),
       predicted_lfc: Number(predictedLfc.toFixed(4)),
     };
   }
@@ -574,6 +586,7 @@ export async function unpackMinimalStage1Int16Gzip(
           score: Number(Math.abs(res.predictedLfc).toFixed(4)),
           ctrl_expr: Number(cVal.toFixed(4)),
           predicted_expr: Number(res.predictedExpr.toFixed(4)),
+          residual_delta: Number(res.residual_delta.toFixed(4)),
           predicted_lfc: Number(res.predictedLfc.toFixed(4)),
         });
       }

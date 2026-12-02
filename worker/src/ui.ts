@@ -7,6 +7,7 @@ import { PathwayFingerprint } from "./pathways";
 import { CELLGEMMA_CONTEXTS, CURATED_FDA_DRUGS, GENE_ALIAS_MAP } from "./validation";
 import { BADGE_CSS, renderBadgeGalleryHtml } from "./badges";
 import { renderGuideContent } from "./guide";
+import { renderFindingsContent } from "./findings";
 
 export interface CampaignRow {
   id: string;
@@ -981,7 +982,7 @@ export function buildDefaultAgentPrompt(apiUrl = PUBLIC_API_URL): string {
 export function renderPage(opts: {
   title: string;
   exactTitle?: boolean;
-  activeNav: "home" | "run" | "atlas" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
+  activeNav: "home" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
   openboundsUrl: string;
   bodyHtml: string;
   extraHead?: string;
@@ -1022,6 +1023,7 @@ export function renderPage(opts: {
       <nav class="nav">
         ${navItem("/", "Home", "home")}
         ${navItem("/atlas", "Atlas", "atlas")}
+        ${navItem("/findings", "Findings", "findings")}
         ${navItem("/coverage", "Coverage", "coverage")}
         ${navItem("/gene", "Genes", "gene")}
         ${navItem("/run", "Run", "run", "nav-cta")}
@@ -1182,6 +1184,22 @@ export function renderHomePage(
         <div class="stat-label">Wet-Lab Exclusions</div>
         <div class="stat-val" style="color:var(--amber);">${telemetry.exclusion_entries}</div>
         <div class="muted" style="font-size:0.80rem;">10-dataset dedup guard</div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:24px;border-color:rgba(251,191,36,0.38);background:linear-gradient(135deg,rgba(15,23,42,0.94),rgba(10,18,34,0.92));">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+        <div style="flex:1;min-width:260px;">
+          <span class="badge" style="margin-bottom:8px;border-color:rgba(251,191,36,0.5);color:var(--amber);background:rgba(251,191,36,0.10);">WHAT WE LEARNED &middot; LIVE COHORT FINDINGS</span>
+          <h2 style="margin:0 0 6px;font-size:1.14rem;">Cross-Drug Overlap Across 2,016+ A549 Pairs</h2>
+          <p class="muted" style="margin:0;font-size:0.87rem;line-height:1.52;">
+            In 64 A549 5 uM runs, <strong>Memantine / Baclofen</strong> share 25/40 top signed residual genes before filtering, while structural analogs
+            <strong>Oxcarbazepine / Carbamazepine</strong> rank #1 after removing &ge;50% panel background genes like <code>-FTH1</code> (60.9% of runs).
+          </p>
+        </div>
+        <div class="btn-row" style="margin:0;">
+          <a class="btn btn-primary" href="/findings">Explore Cohort Findings &rarr;</a>
+        </div>
       </div>
     </section>
 
@@ -1499,7 +1517,8 @@ export function renderAtlasPage(
               <th>Dir</th>
               <th>${tip("Baseline Expr", TIPS.BASELINE_EXPR, true)}</th>
               <th>${tip("Predicted Expr", TIPS.PREDICTED_EXPR, true)}</th>
-              <th>${tip("Predicted LFC", TIPS.LFC, true)}</th>
+              <th><span class="tip" title="Stage 1+2 residual relative to dataset mean-shift baseline. Its sign matches CellGemma's +GENE/-GENE token; Net Δ from untreated control can differ when the dataset mean-shift baseline is strongly opposite.">Residual Δ</span></th>
+              <th>${tip("Net Δ (vs Ctrl)", TIPS.LFC, true)}</th>
             </tr>
           </thead>
           <tbody id="decoded-tbody"></tbody>
@@ -1519,6 +1538,21 @@ export function renderAtlasPage(
       const decodedCache = new Map();
       const fingerprintCache = new Map();
       const geneInfoCache = new Map();
+      let a549BackgroundLookup = null;
+
+      fetch("/assets/data/cohort_findings.json")
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          const cohorts = data && Array.isArray(data.cohorts) ? data.cohorts : [];
+          const c = cohorts.find(x => x && x.cohort_id === "a549-5um") || cohorts[0];
+          if (c && c.background_lookup_k20 && typeof c.background_lookup_k20 === "object") {
+            a549BackgroundLookup = c.background_lookup_k20;
+            if (currentTask && currentDecoded && currentDecoded.length) {
+              renderTable();
+            }
+          }
+        })
+        .catch(() => {});
 
       const IN_SILICO_LABELS = {
         l1: el("m-label-1").innerHTML,
@@ -2538,22 +2572,39 @@ export function renderAtlasPage(
         const filtered = q ? currentDecoded.filter(r => r.gene.toUpperCase().includes(q)) : currentDecoded;
         const isWetLab = currentTask && currentTask.source_tier === "wet_lab_ground_truth";
         const isFastScreen = currentTask && currentTask.source_tier === "fast_logit_screen";
+        const isA549 = Boolean(currentTask && String(currentTask.cell_context || "").toUpperCase().includes("A549"));
+        const colSpan = (isWetLab || isFastScreen) ? 6 : 7;
         // Cap initial DOM render to 400 rows for instant responsiveness on 4,096-gene outputs; search filters all rows!
         const rows = filtered.slice(0, 400);
-        el("decoded-tbody").innerHTML = rows.map(r =>
-          '<tr class="clickable-row" data-gene="' + esc(r.gene) + '">' +
+        el("decoded-tbody").innerHTML = rows.map(r => {
+          let bgPill = "";
+          if (isA549 && a549BackgroundLookup) {
+            const signedTok = (r.direction === "up" ? "+" : "-") + String(r.gene || "").toUpperCase();
+            const bgHit = a549BackgroundLookup[signedTok];
+            if (bgHit && Number(bgHit.pct) >= 35) {
+              const pctRound = Math.round(Number(bgHit.pct));
+              bgPill =
+                ' <span class="badge" style="margin-left:5px;font-size:0.66rem;padding:1px 6px;border-color:rgba(251,191,36,0.48);color:var(--amber);background:rgba(251,191,36,0.10);vertical-align:middle;" title="Appears in top-20 signed residual genes in ' +
+                esc(bgHit.count) + '/' + esc(bgHit.total) + ' A549 5 uM runs">Common in ' + pctRound + '% of A549 runs</span>';
+            }
+          }
+          const resDelta = r.residual_delta != null ? Number(r.residual_delta) : null;
+          const resDeltaCell = resDelta != null
+            ? '<td class="mono" style="color:' + (resDelta >= 0 ? "var(--emerald)" : "var(--rose)") + ';">' + (resDelta >= 0 ? "+" : "") + resDelta.toFixed(3) + '</td>'
+            : '<td class="mono muted">—</td>';
+          return '<tr class="clickable-row" data-gene="' + esc(r.gene) + '">' +
             '<td class="mono">' + r.rank + '</td>' +
-            '<td><a class="mono" href="/gene/' + encodeURIComponent(r.gene) + '" onclick="event.stopPropagation();"><strong>' + esc(r.gene) + '</strong></a></td>' +
+            '<td><a class="mono" href="/gene/' + encodeURIComponent(r.gene) + '" onclick="event.stopPropagation();"><strong>' + esc(r.gene) + '</strong></a>' + bgPill + '</td>' +
             '<td><span class="badge ' + (r.direction === "up" ? "badge-consensus" : "badge-down") + '">' + r.direction.toUpperCase() + '</span></td>' +
             (isWetLab
               ? '<td class="mono" style="color:var(--cyan);">Tahoe-100M</td><td class="mono">' + fmtPadj(r.padj) + '</td>'
               : (isFastScreen
                 ? '<td class="mono" style="color:var(--amber);">2-Step Logit</td><td class="mono">' + esc(currentTask.block_id || "import") + '</td>'
-                : '<td class="mono">' + (r.ctrl_expr != null ? r.ctrl_expr.toFixed(3) : "—") + '</td><td class="mono">' + (r.predicted_expr != null ? r.predicted_expr.toFixed(3) : "—") + '</td>')) +
+                : '<td class="mono">' + (r.ctrl_expr != null ? r.ctrl_expr.toFixed(3) : "—") + '</td><td class="mono">' + (r.predicted_expr != null ? r.predicted_expr.toFixed(3) : "—") + '</td>' + resDeltaCell)) +
             '<td class="mono" style="color:' + (r.predicted_lfc >= 0 ? "var(--emerald)" : "var(--rose)") + ';">' + (r.predicted_lfc >= 0 ? "+" : "") + r.predicted_lfc.toFixed(3) + '</td>' +
-          '</tr>'
-        ).join("") + (filtered.length > 400
-          ? '<tr><td colspan="6" class="muted mono" style="text-align:center;">Showing top 400 of ' + filtered.length + ' genes — use the search box above or Export CSV for all rows.</td></tr>'
+          '</tr>';
+        }).join("") + (filtered.length > 400
+          ? '<tr><td colspan="' + colSpan + '" class="muted mono" style="text-align:center;">Showing top 400 of ' + filtered.length + ' genes — use the search box above or Export CSV for all rows.</td></tr>'
           : "");
 
         el("decoded-tbody").querySelectorAll("tr.clickable-row").forEach(tr => {
@@ -5252,4 +5303,8 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
 
 export function renderGuidePage(openboundsUrl: string): string {
   return renderPage({ title: "How It Works Guide", activeNav: "guide", openboundsUrl, bodyHtml: renderGuideContent() });
+}
+
+export function renderFindingsPage(openboundsUrl: string): string {
+  return renderPage({ title: "What We Learned — Cohort Findings", activeNav: "findings", openboundsUrl, bodyHtml: renderFindingsContent() });
 }

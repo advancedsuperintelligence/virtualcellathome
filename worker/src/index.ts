@@ -21,8 +21,10 @@ import {
   BlockRow,
   INITIAL_SEED_BLOCKS,
   LOGIT_SCREEN_SCHEMA,
+  LeasedBlockWithDrugs,
   ScreenEntryRow,
   calculateBlockSubmitPoints,
+  populateBlockDrugs,
   resolveBlockLeasePlan,
   validateLogitScreenPayload,
 } from "./blocks";
@@ -63,6 +65,7 @@ import {
   renderCoveragePage,
   renderDrugPage,
   renderFeedbackPage,
+  renderFindingsPage,
   renderGenePage,
   renderGuidePage,
   renderHomePage,
@@ -1771,9 +1774,11 @@ async function handleGetBlocks(db: D1Database): Promise<Response> {
 }
 
 async function handleLeaseBlocks(
-  db: D1Database,
+  env: Env,
+  origin: string,
   body: Record<string, unknown>
 ): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const db = env.DB;
   const handle = typeof body.worker_handle === "string" ? body.worker_handle.trim() : "";
   if (!HANDLE_RE.test(handle)) {
     return { status: 400, payload: { error: "Invalid worker_handle (alphanumeric, -, _, max 39 chars)" } };
@@ -1852,16 +1857,25 @@ async function handleLeaseBlocks(
   );
   const claimResults = await db.batch(claimStmts);
 
-  const claimedBlocks: BlockRow[] = [];
+  const hasA549 = candidates.some((b) => (b.cell_name || "").trim().toUpperCase() === "A549");
+  const wetlabCatalog = hasA549 ? await loadWetlabCatalog(env, origin) : null;
+
+  const claimedBlocks: LeasedBlockWithDrugs[] = [];
   for (let i = 0; i < candidates.length; i++) {
     if (Number(claimResults[i]?.meta?.changes ?? 0) > 0) {
-      claimedBlocks.push({
+      const leased: BlockRow = {
         ...candidates[i],
         status: "leased",
         lease_id: leaseId,
         leased_by: handle,
         lease_expires_at: expiresAt,
         updated_at: nowIso,
+      };
+      claimedBlocks.push({
+        ...leased,
+        drugs: populateBlockDrugs(leased, {
+          tahoeMeasuredDrugs: wetlabCatalog?.tahoeDrugs ?? null,
+        }),
       });
     }
   }
@@ -1876,6 +1890,7 @@ async function handleLeaseBlocks(
       ttl_minutes: plan.ttlMinutes,
       lease_expires_at: expiresAt,
       count: claimedBlocks.length,
+      ...(claimedBlocks.length > 0 ? { block: claimedBlocks[0] } : {}),
       blocks: claimedBlocks,
     },
   };
@@ -2636,7 +2651,7 @@ export default {
         response = await handleGetBlocks(env.DB);
       } else if (method === "POST" && path === "/api/blocks/lease") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-        const res = await handleLeaseBlocks(env.DB, body);
+        const res = await handleLeaseBlocks(env, url.origin, body);
         response = jsonResponse(res.payload, res.status);
       } else if (method === "POST" && path === "/api/blocks/submit") {
         const rawText = await request.text();
@@ -2859,6 +2874,8 @@ export default {
         response = htmlResponse(renderCoveragePage(catalog, openboundsUrl));
       } else if (method === "GET" && path === "/guide") {
         response = htmlResponse(renderGuidePage(openboundsUrl), 200, "public, max-age=60");
+      } else if (method === "GET" && path === "/findings") {
+        response = htmlResponse(renderFindingsPage(openboundsUrl), 200, "public, max-age=60");
       } else if (method === "GET" && path === "/feedback") {
         response = htmlResponse(renderFeedbackPage(openboundsUrl));
       } else if (method === "GET" && path === "/atlas") {

@@ -114,7 +114,7 @@
     const delta = (x > 0 ? x : negDelta) + eps;
     const predictedExpr = Math.max(0.0, baselineVal + delta);
     const predictedLfc = predictedExpr - ctrlExprVal;
-    return { rawOut: x, delta, predictedExpr, predictedLfc };
+    return { rawOut: x, delta, residual_delta: delta, predictedExpr, predictedLfc };
   }
 
   function base64ToBytes(b64) {
@@ -239,6 +239,7 @@
             raw_score: Number(res.rawOut.toFixed(4)),
             ctrl_expr: Number(cVal.toFixed(4)),
             predicted_expr: Number(res.predictedExpr.toFixed(4)),
+            residual_delta: Number(res.residual_delta.toFixed(4)),
             predicted_lfc: Number(res.predictedLfc.toFixed(4)),
           });
         }
@@ -264,6 +265,7 @@
             raw_score: Number(signedScore.toFixed(4)),
             ctrl_expr: Number(ctrl_expr.toFixed(4)),
             predicted_expr: Number(act.predictedExpr.toFixed(4)),
+            residual_delta: Number(act.delta.toFixed(4)),
             predicted_lfc: Number(act.predictedLfc.toFixed(4)),
           });
         }
@@ -349,6 +351,7 @@
         raw_score: Number(signedScore.toFixed(4)),
         ctrl_expr: Number(ctrl_expr.toFixed(4)),
         predicted_expr: Number(act.predictedExpr.toFixed(4)),
+        residual_delta: Number(act.delta.toFixed(4)),
         predicted_lfc: Number(act.predictedLfc.toFixed(4)),
       };
     }

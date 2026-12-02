@@ -6,9 +6,21 @@
  */
 
 import { CANONICAL_PATHWAYS } from "./pathways";
+import { CURATED_FDA_DRUGS } from "./validation";
 
 export type BlockStatus = "queued" | "leased" | "done";
 export type BlockDuration = "10m" | "1h" | "overnight";
+
+export interface BlockDrugItem {
+  drug_name: string;
+  smiles: string;
+  pubchem_cid: number;
+  dose_um: number;
+}
+
+export interface LeasedBlockWithDrugs extends BlockRow {
+  drugs: BlockDrugItem[];
+}
 
 export interface BlockRow {
   block_id: string;
@@ -194,6 +206,70 @@ export function selectDisjointBlocksForLease(
 
   eligible.sort((a, b) => a.block_id.localeCompare(b.block_id));
   return eligible.slice(0, Math.max(0, Math.min(MAX_BLOCKS_PER_LEASE, opts.count)));
+}
+
+/**
+ * Deterministically slices runnable small-molecule drugs from `CURATED_FDA_DRUGS`
+ * (with verified PubChem SMILES and `pubchem_cid`) for a leased Fast Logit Screen block.
+ * When `cell_name` is A549 and `tahoeMeasuredDrugs` is provided, excludes already-measured
+ * Tahoe-100M drugs so volunteer GPUs focus on unmeasured compounds first.
+ */
+export function populateBlockDrugs(
+  block: Pick<BlockRow, "cell_name" | "drug_start_idx" | "drug_count">,
+  opts?: {
+    tahoeMeasuredDrugs?: Map<string, string> | Set<string> | Iterable<string> | null;
+    doseUm?: number;
+  }
+): BlockDrugItem[] {
+  const doseUm = opts?.doseUm !== undefined && Number.isFinite(opts.doseUm) && opts.doseUm >= 0 ? opts.doseUm : 5.0;
+  const isA549 = (block.cell_name || "").trim().toUpperCase() === "A549";
+
+  let excluded: Set<string> | null = null;
+  if (isA549 && opts?.tahoeMeasuredDrugs) {
+    excluded = new Set<string>();
+    if (opts.tahoeMeasuredDrugs instanceof Map) {
+      for (const k of opts.tahoeMeasuredDrugs.keys()) {
+        excluded.add(k.trim().toLowerCase());
+      }
+    } else {
+      for (const item of opts.tahoeMeasuredDrugs) {
+        const norm = String(item || "").trim().toLowerCase();
+        if (norm) excluded.add(norm);
+      }
+    }
+  }
+
+  let pool = CURATED_FDA_DRUGS.filter((d) => {
+    if (!d.canonical_smiles || !d.cid) return false;
+    if (!excluded) return true;
+    if (excluded.has(d.name.trim().toLowerCase())) return false;
+    if (d.aliases && d.aliases.some((a) => excluded!.has(a.trim().toLowerCase()))) return false;
+    return true;
+  });
+
+  // Safety fallback so a leased block never returns 0 runnable items
+  if (pool.length === 0) {
+    pool = CURATED_FDA_DRUGS.filter((d) => Boolean(d.canonical_smiles && d.cid));
+  }
+  if (pool.length === 0) return [];
+
+  const n = pool.length;
+  const requested = Number.isFinite(block.drug_count) && block.drug_count > 0 ? Math.floor(block.drug_count) : n;
+  const count = Math.max(1, Math.min(requested, n));
+  const rawStart = Number.isFinite(block.drug_start_idx) ? Math.floor(block.drug_start_idx) : 0;
+  const start = ((rawStart % n) + n) % n;
+
+  const out: BlockDrugItem[] = [];
+  for (let i = 0; i < count; i++) {
+    const d = pool[(start + i) % n];
+    out.push({
+      drug_name: d.name,
+      smiles: d.canonical_smiles,
+      pubchem_cid: d.cid,
+      dose_um: doseUm,
+    });
+  }
+  return out;
 }
 
 /**
