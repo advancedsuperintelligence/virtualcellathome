@@ -1,0 +1,17 @@
+node_modules/
+.wrangler/
+.dev.vars
+dist/
+*.log
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+*.parquet
+*.h5ad
+*.safetensors
+
+worker/assets-data/
+worker/tmp_*.sql
+__pycache__/
+

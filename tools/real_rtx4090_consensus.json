@@ -1,0 +1,684 @@
+{
+  "model_id": "google/cellgemma-e4b",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "items": [
+    {
+      "task_id": "k562-myc-crispri",
+      "dataset": "k562",
+      "sec_batch3": 382.5,
+      "mean_rbo": 0.3516,
+      "mean_res_r": 0.1887,
+      "mean_pearson_r": 0.4098,
+      "mean_sign_flips": 11.0,
+      "n_up": 1339,
+      "n_down": 1587,
+      "stage1_int16_gz_b64": "H4sIAIq9D2sC/wXBB0ASiMIAYFERJ04URRREZblwoDIcqNne83rn1Wv/1btrXOO66q666rKuZXt3dXXeVVfXcICKyhRQAQfIEFQQUUQRGQr83+dfQQBc9VMFvKeO4IwwMySbes0/BHGx6F3GpVS7T032seK21NW4ePiRkHxKXszmgAzvb7JlfoU518mHyxamv/YTJ5xLuJrtSU2nbvQ1FA/57chbQD2cVFzWT3lJDSd4Cq+n7kN9RckB/JtyNjKk/JccBw6U3uW3B5tOFiHegJpDRuE5uZm+6NSK0v5kog85YjzHp3SBl7FkaWEWeG8ikLiB9oQYm9YYX0f4g2qgAkvDo0VJJyOuwQ5HoHJkgacBV2HlNAdiQdx6RBCVWrkk/AW+Fbc7JAfV4/sqElZ2DicpPp70E9JWVI3YhXyMOwb+E9IZdrtwCnu8/Bq6xEubUgFREI8m/BELIy0mbvLVAb4DeOf8GTiL0ReeILHjH8KD455TjxQOpNSF7Y9sgX+qSIuJg6wMCgNBIJowMBLqRyBvBP6bOJl3L/Fy0skwVHIHWBXKzAvOBuVEZQJDTsegUn/OD15woAxJAOcwC+6nDGd9FZQWUpO0LbU0dgwhhcNDv4/6EYEPR5PoAFd+CbU6oRPD9grD/5VfERFOCQg7ELwnRB66NK1vwdskSOxaCg0d6l+F/yU8w+uz7z8Yfml/5ijeDbKhtYGLIEugQcja0CPEOGRgAjkNi5wGfC6uzr0fj0XvzJoIQ6TlVIIjrLB8aHrykjwc6XXcLOICbDTpxwW6rJLwe75ZsM8hfsjalNWUkxWfUMFYH+gXwq0KSEgLpBYLLf0nEBcsKvq7/G3GGtLj0i1Jb4iBidPpQ9Ss1Mn4jSVXk8mgX+KAXmeLn6NKgk2YRclK6pasn+D5PmVhn0CUiJOFWmIeGhPdGA2mdBb9SmGn3EOOEvFwErWCFOstI5bjgdTrwZuxKFhvtG96InVxdhGqKu+rgNTkaITLax2+ELkv+T+IbaHY1Of5RdmPIHDChbK5PEFSCcQn/29SPK0pwIneXHwi8UzsgZgg1Iqg+DJkwZ5UUlRSyMyCayk82mbgmTgN5WUhPsFC2uJNDYOl70/dmscpR/odBlKK/gx/R56IUFGpuYvLD5b9i6/2YmH9SsuRa9PctL3hTND7SDN1XXJz5BXMedTzoNzKFP/NqWvQV9IVpMnQRcWgNGDRIvDNuMQ8RiwtR1iERjPAy9K/Rst9U3JUFS3AEeI+70CyNLGPei9PH9oX/SGxLEmc9FUMLyoQHlFJirhU8HM2PnYm8atoDeQBZUVIg0+X1x+BlrCl0BcZRsAZn79BuAh2TEnKADaxaDnlO2JfQGrmBkJqWmncs+xM0ir//xHXk8gJr5FVsafTdKQXKSz03YDLCE2K2Mvkexhzx+tokDjTUGrMn88WwJ9ShIWpkXVZduI5aCM4HMn3/if+YzbBi05eEnbe+3ffS2nnwa/TPqIfw7PwZlpzwTA+3L8O0AaHpV310npfx7zKiSwll82ESEoyyBZ4Xfaxir8IE5G60MfYQeT2uKVZ62ieOCylLW4QiwxQQan4RK/w0L+KayPu+FfnbEaoIri+alKp119R63y6Yy5E5FdujX2eYsvTZjhjT0fkxjxMuAIDZGzPxSBDUkRkOxIIzyJOY/aQz5YNR++LMZHWENUosf8SWq/39mT/guIIbdInkhcpLP9dQCaUH0eqzI3M9r4JOg+4G7k9L5awL5iJagsWp2zx3wcuJu4KaIxSElkACnQ58TjOBLmHrkNeDR1NWITkpmO8PuflY6YRG+OkviUUMOohLDv4Hfx2RSzC7s8m78s/X65NOxIxBgkoMBATULqUZNg/hQvLX2fTQw6TlyVUIR1EIO4DZH/QioArvtcKo9AXva+mVsYhcqrSv0dvT7L5DEYQ/YdwRQu8iTuxpnhrQWUonXAdRobdChDAwkLQ6Y9CbeSP2BK8iiyIekGVJjtRL0jTgd+G0wK/8fop9U5yU0KgFzzvPulq5n7/30O+FHj5MZAH4EtBy+BmcHuiIqYKB0HVJA8UschH/ShhOSUAZGukEJnvlwhZAQNA25HehJ2wVlJe4PdFJQFLAdbQB7HiUCukJrQk50T509glUXEBTxCSmDK/26EdqYOUP6FCH2NWWTA4+iLxnS83/FvK79TbAbXe5djJ/DLMd17dBQyALO0eajLu79ge6AbIdmwXgUMNxJyoSKc9RqYnPQJvKOES+TgCKCDJGjYeKy4gxJ2KuxU6HVMXuwn5zqc08gPlEXWbTy1NHhKflFnaF7M2GecLyz0eAY/5OgGQyUJ2A/8HmsrLiLGGvMfBiRfI5VBMOM7/14C1ZW/8N+FKg774+KPjARtxh1OsoDTfOOj13NPlexBA77OYzGBMon/aUygw83PkUP7JYlh+Ut4FwvcR72POZVKzViQUx8UCANFDhWXZOwNHYpNpiDyX94HQf3NKAjchshIqszMTfgAafVuiCOjfYNnxbWhpztHipSm7/O4nzAD2eD+AzCKZwG/gF4M/5F4seEQKoFExy2GN6b1h4Tk3i/bA95Oe5uxI2kR64U+hbcWvQk9BtoefQXARtKCMPDpoD7AUZsTN+/0GOB4KzE9EDWeuC9pJPAJ9XL4olwgtR9/ObsErg/J8z+Hr0QURF2OWUBJjjxFuREiBu7z/8ttceDvXk9ESfZawjRZIO0HQgAswQwvsqF9Ju/yvgZ/h/KNBJWejo6KPFIBpBTAw+G4wN2d5thaekH8ctglrTrPnnSPch9sKPgbszI5J+IK7UrQvpDdVlbOYwAw5BMvO356pjOlPW5AwE9GHvI0oKRPRcJgunyuJy2Je44nxJ/Hr0svD3tBKoPMYa6QiriPubc6+ilRMdu40ajGSC1+9YJCgCrobdhHdWNrofwgUlFcXmoIGUXvS7pW7kGML2qNDM5bnlCLNIcS4rQln0z+EESuDsEUEBtaf1gtAhdWk7SrC0VpRzykISFY0tpCWEhnyKetNPqgUEnfXdzd4IOFOtjNyd+JcYA6el3GgRA48AaBTR+I7CmFexUGzNBTKUXQQ9ZlAB96JfEz4I2V5ZjIemrnW6yfobX8vcF4ZP/xb0mT6UEp9tBY1mDxHTYfWU71iMUmrS68Gdft9HXjNyzeAlFKW2ud7rGBF5E50DzgDLI1Agxf7rg9piVxJW1Z0Bftbwo8x50Pup48jobGtWV8jE/PHQLVgKOJdWGbJ75kvQcXJV3w+A/HALeHWXKkXIYfs14mmkg9GH8KBc7m4c5E4pKSU7Hs9gkwuxaTDU+OOoJdSPMRgBLNwoALjHxxzviSSMkyqRo9FHfL5kn8Z4wZUlpRm0sq+hJoCj+FeFtujM0IJJYiiv4jrSwLLponf+uwDiRJAuDvB1MhLlDniE5g4/YYfqoxCMOC3Bi6Mppa8Qr/Mx0A+Uv8mrsGqsX6ZC6kB4JdRq6KXBJciRCBNzseU34KtqYvKXnrnQjMK96dN5b7CLMPrcrcithKOkasg5th1cHPqz8Xw+PflK/wLsWpqSvJq36ewgwWB5V8DmRS/BfbMS5BkQDAyJvm7QHbkiXgaZDqgnjacPpy9raAB4IqrKtheuoPon0mMtGdh4sJQDZBKn8CihKhT062dJz0felcxqlvmVev1gfUFijUztXKAu5DFm1kquTriL/679Wn/uv43ErwnqGeWx3dl6Q7Tz7MmFNkyKxftLhJ96BQOtjeC7Bapl/WTOlRN4YZOlIsnOaoxBjOGDXSmWBPn/hRglA91HzTBk2odXphsgNWfHWttW2YB9/xmuTP6WIswQFg/2942HGzRNcnk7PrYpsL+RLqCSeubEB5TG5TJ5v7eB4xB3W75t1PFOrmLVRfLB1o+j4RNMN1mzlrRUeHd3kdaq91f+1l/xxPJPdpVb1nCXzr4q7HVdm8wZTbZ6qcvabptXcDbwd+sfdLr4dQzfrBu0QjaL6mGBUea/hlBaLFuuL5Tsk1b1QuVtXE3DQUYUvXHFLdsv7VYxWvG7guK2+MmVjqZLevHq1irbL9IrxmTNfcGThltLkJ3Z90X3Tr3XV6OaKIePjPUDZZhTWm6b+YsiofcjvaLZpDkG45ioFAmcVfTi0b+o5xkiufxupN6i/1Xp8tdY0KMl3An+2v7LrB2DTiH7tF/tHe0yTyP+lEq3shlY20nppc8nuIUzPzKN88rGr5mvfcohLestCmDcHN/qIYwGmXLpSs8h9xHLTNSOfcfjWvio/aJWdbGHkoWvjaqul8LROwIzg1+xXikQ9j/YvqkO7p3lfQr9zcN4JG3tuT+5+0g1VdG0uxjVlG/bprgzrL1GSKmqufXMXZ3XBh/yrHOvzJVCB5NlyhnDKVDf/S9ZKiNFw2iOrX9Qd9q2c8tue2R9c2j0U3h+rWTk5OPLUPjezs57DOTy62fWU/a0XNHVSG6hZZ814b5B54lhkYXneNwd8tg2mkju52kWyxFMa+PBPdsnZtzf/aU9Cc4B4RARq9wydDG+qKxjaZ1uv+yEMyvHDcaVkxx60qbuiTY7sqmtYpVIz81VuvfMfY2Jg4f0D6yPDW8NXmPJbYQ2kk2WP9r9rvOKruJtclwQvlJx3Q0N0ePT0vV5lezjEa25pLllqRNU9Zyk66pp+gDJJl2n/H/Ct4q5bbLtke8W7NCe61MzayU0OyuqRottrla849l99hp+pQUOofXlE7d6LsnkEmAJpl0qDXfieun8u+YdRNNTC9bonaJ7jB/5fxO83fmjyardINBzc8XnjS9mioQDltnuBvlkcxgyzd9fHGoKpATovxfE9FwZdYoxkuhHSbbvmGIp2syxp3e/q369EjgWCV3Yv6mXSiXSEktkImX7h0KxdSwJ3ukTDYweaDtgQTuTtU8E8f0ntdv7DvJkEiWTSp027oDxN/b1g+e0icP1oqE7UfH/kMv5xNMe+fKXZ/VCJNNHWUNF71ofyi5asJ3rpctZ+2RPzMV2P7LrRZXTT5gGcQ7WPaZY6oLWjF9Jz1BY+jRsZMYc804u74taOYVJ0ocYmbaPoy86qP26NrWMBHdzTYU92fVLwq4+fWwlQPim+mdHSDOtYaJsRzDpeYy/uMOisNS7xkdm6nhv2FfndJr5joZXVmSxe4I1/qWI8P1zmvttSqz8MFoVN/bxoeO7fOM8TLXc8kh9mZejbNKOcU/rohuXanMnVOpJsxXuuZmls43tDQYFPpBo9rVPbNIPG7slQ3wwidxliTDxu7r5pXtDDpTk9H5t+YMfZNxaPiY/JKdp52ylvDipIs0iokozznzfNeUaEJfrkjjsOReXVY5gEv23Bkbs/uJK8czpMoGXHNNR/v4Jglem1F/sf5z62XLM0lKk4I+2rxg1L9nvsHuphvco3tYMNaQepc9ue+JWDZUbmlv+7EtfXzLVLXwsZvE/Ff+anyHBS22jr52bG2SOpXMr92v1SJbvHyT26444Nwxb2Xcbb7oWGsbbPPrGe3h2fYOvmLfFD21NApiO2T6+O4Jyw8t8gYTd1S1XPpIHM+Dzrwb3e8uMmTPSl3f2d80sen8thqW2PBNW7mS3BzrTuX1OBY34i0XDBGG7/nHWTB7KIvi2tn0r8DZg2pq0j6W3+f2mZrMIJG7M9+NcXDdt8Sdo5ttU4yqeSZzvu/UuLXfM5NhIc8FK+omtbpCB3cmx/1BCnP+OLLAZXQwnHKla+jfzvO6SwovwSq7qM9bZu5vtsTyNgiznL4SnnvJ8HTnTJPA/Nx5hrVp4DV9kyzRmN88IvjgWGiqaM2cu8ivkj2ZyhBenr88fYNZyNP03tO4LJsnDnJ8bUFDzRKicx0bYM+c3zt8Svt753+cV6blKgpjn2xu9rT+RVcW533nRWdqd2vTadEX5dYGBZuq+qg+xlrVKDf8LBpobpk+Y/nS/7b/JBtipLp9nECWUfpmeoaJHPY2XRR6mrLH5YIbqgqX3NEgkYrt2itK/GDF5OvW7SP/N7/R/bIpdLS26V777mFg168Tp8yFAkrLiFsytkVySHvTVe1aNfqp867ypAXK/8iw2wTatFGdi2ODsreOP3b4GQ+1/zr20HZVb5sN7wlilEh2iRPMH3TnuYvGt5qG5l+oxoZypXyN//R74TOWfmi58MRsq+uUg9bubXlh7hAfdi9qGRSmz71T9/ISHKMe8thKVjjnlOumuKDDPZipWCMNY38R1w77dl9lRQqOO0nCUp6JnT15WPpfmVhVIVM05utrbE8M57XrmgqUyM571oPqha17hk/r1kxy2rfKYupvaZzTFluXmOg+LrGJAMNiySfWPhNyooO9UrStY7I+3/R8fJn16x6b2zC/djzcUWw9OFbVtWI4jXl5/FgHkuHDONA0Tx8a/NJWato4kCpsFS93bBFW22/17Oj+w/TD+O89YwZn465xlcDcliS0WKCWQM/9rglbit137IiqbfqlNbQnoaOyRSDqlvzsgg7f7fy/+uV6lktvpE+tcszxVzsj9D+Ydgv/UnDavIW1Lp3BYFcbQqyrx1L7EtXpneUNRhdy/MzMqVbFfKESKvlubnaWY00ZCZQMjy+3XOF+0e8Qv9ctneidCWGPMnYIBjw1Qrvo44ic+bqtzAnu/Za9pRXFadMJ7H9aOF1HlLOK+h63xMmzjohGdkqoonTGYoeviqupmvpOXyNaOJHB8xjfqINVd1gGLZF1U0MdG9L2Ny3lP+XFKhnaAgaipaeRrkRIafQkXpLLqh+bWzRGUr/Tb+RR5R3Sc7pLzg/jC7tqZk6ru+bhbUoDzaWRXpLUtC+U7XcEDS4Z6BHw+AlD+wVKy4/9CdzDI8Xjj+hwD6T+oae2JZ6xpINT1+rcysHKfmB7Rpp6PvZr5pLke/vPevxE4p7bQrt9i2wlz8cypM+wnlZM6RQypNwgIstOdqgYwxqdeqgr0vxxJoj3i3W1LdnxSpw29qX+8Wih4bjnhL24u6xVL21u6JvDmbe0FLU+andzGicHrLvpIgPWMjC3vfcvHsB6SJWiXE6PE94fvKk81vJg8Bb9N+Yuj2Q+oXWvADgUIMXqI3U6t1y8rHWbutGwfqZ05OHoosZnjivWjZMf+WLuZXX/fPtwKutPeZ3luE1h69dPtS7mImbf8XvogKHmSTedLj+i7TaHG5+MhnfhFQe1icrbfcz6KXZmM6gPq3vPB6geuYp6H+j6rbaGgtmGrtPMtbMaQzRHo9rYG2zv6F3fedjS2lxtgLrdI+c6DLadLSSrp03AHnDsnL4tobE+cKIGRmxOyfuxQJmbnamWMexzgz0YU2bb87Zuo7P9vGOb7TIP1InoajbWyY7NdYzXtW1hQ0c50/7q8iZvw1ZuctOo5oVMIKXMrp6ncW7PH+5/puhu2y6cmLlpCteG9IC1a7uXqbfwXxgvcXEavlE4XSl7PNXBBM1Xavx1z3RtDrT9Mit+NKj1hudW73bLQM+BiXs6/ChuYnXDFl6NLFkvN/qpsuiCiSbxuZ7dGhBjsXh9TzXHOvm9/vZg7iTGCuykmk90fZLv7UBMGme4ohudVWMLHaD2PBbcOT9z11Fov+vO7TnXdYZj05R6lP1v2e9Yur5D3A3MlJ5hw5gDaljN/SIq9kw332vWK9mq7OlcwazDwvnSdVZDUIrMHO3L+j+GuZZr+rCGfzlXB9arj5o6x6qVB3lhA4NdTc2NXb6iP8SuRpl5dcuNieWMHyYuuBy9J+RL+66obMaFrA3K3ebCyYv6s/NZs52Glq5Dk1TrRyFyGuCqU1/qY5j+HyXfcWHcFgAA",
+      "top_up": [
+        "ALAS2",
+        "SH3BGRL3",
+        "NENF",
+        "GYPC",
+        "TRAPPC6A",
+        "CD63",
+        "ATP6V1F",
+        "SERPINB6",
+        "BLVRB",
+        "ACTR2"
+      ],
+      "top_down": [
+        "TKT",
+        "HSP90AA1",
+        "SRM",
+        "GAPDH",
+        "MIF",
+        "NOP56",
+        "RPL12",
+        "RPS12",
+        "DKC1",
+        "NOLC1"
+      ],
+      "top_entries": [
+        {
+          "gene": "ALAS2",
+          "rank": 1,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.7659,
+          "predicted_lfc": 0.7659
+        },
+        {
+          "gene": "SH3BGRL3",
+          "rank": 2,
+          "direction": "up",
+          "ctrl_expr": 0.7485,
+          "predicted_expr": 1.5547,
+          "predicted_lfc": 0.8063
+        },
+        {
+          "gene": "NENF",
+          "rank": 3,
+          "direction": "up",
+          "ctrl_expr": 0.7485,
+          "predicted_expr": 1.2551,
+          "predicted_lfc": 0.5066
+        },
+        {
+          "gene": "GYPC",
+          "rank": 4,
+          "direction": "up",
+          "ctrl_expr": 1.3309,
+          "predicted_expr": 1.8183,
+          "predicted_lfc": 0.4874
+        },
+        {
+          "gene": "TRAPPC6A",
+          "rank": 5,
+          "direction": "up",
+          "ctrl_expr": 0.6072,
+          "predicted_expr": 1.1878,
+          "predicted_lfc": 0.5806
+        },
+        {
+          "gene": "CD63",
+          "rank": 6,
+          "direction": "up",
+          "ctrl_expr": 1.8391,
+          "predicted_expr": 2.4382,
+          "predicted_lfc": 0.5992
+        },
+        {
+          "gene": "ATP6V1F",
+          "rank": 7,
+          "direction": "up",
+          "ctrl_expr": 1.2545,
+          "predicted_expr": 1.7137,
+          "predicted_lfc": 0.4592
+        },
+        {
+          "gene": "SERPINB6",
+          "rank": 8,
+          "direction": "up",
+          "ctrl_expr": 0.8722,
+          "predicted_expr": 1.278,
+          "predicted_lfc": 0.4057
+        },
+        {
+          "gene": "BLVRB",
+          "rank": 9,
+          "direction": "up",
+          "ctrl_expr": 0.4427,
+          "predicted_expr": 0.9131,
+          "predicted_lfc": 0.4704
+        },
+        {
+          "gene": "ACTR2",
+          "rank": 10,
+          "direction": "up",
+          "ctrl_expr": 0.8722,
+          "predicted_expr": 1.3174,
+          "predicted_lfc": 0.4452
+        },
+        {
+          "gene": "CTSL",
+          "rank": 11,
+          "direction": "up",
+          "ctrl_expr": 0.4427,
+          "predicted_expr": 0.9668,
+          "predicted_lfc": 0.5241
+        },
+        {
+          "gene": "ETFB",
+          "rank": 12,
+          "direction": "up",
+          "ctrl_expr": 0.9823,
+          "predicted_expr": 1.3641,
+          "predicted_lfc": 0.3818
+        },
+        {
+          "gene": "SLC7A8",
+          "rank": 13,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.4948,
+          "predicted_lfc": 0.4948
+        },
+        {
+          "gene": "FTH1",
+          "rank": 14,
+          "direction": "up",
+          "ctrl_expr": 3.945,
+          "predicted_expr": 4.4686,
+          "predicted_lfc": 0.5235
+        },
+        {
+          "gene": "TXNIP",
+          "rank": 15,
+          "direction": "up",
+          "ctrl_expr": 0.4427,
+          "predicted_expr": 1.107,
+          "predicted_lfc": 0.6643
+        },
+        {
+          "gene": "HBZ",
+          "rank": 16,
+          "direction": "up",
+          "ctrl_expr": 2.1744,
+          "predicted_expr": 2.6862,
+          "predicted_lfc": 0.5118
+        },
+        {
+          "gene": "CPXM1",
+          "rank": 17,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.4445,
+          "predicted_lfc": 0.4445
+        },
+        {
+          "gene": "COX8A",
+          "rank": 18,
+          "direction": "up",
+          "ctrl_expr": 1.6442,
+          "predicted_expr": 1.9866,
+          "predicted_lfc": 0.3424
+        },
+        {
+          "gene": "TUBA1A",
+          "rank": 19,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.4621,
+          "predicted_lfc": 0.4621
+        },
+        {
+          "gene": "SLC25A37",
+          "rank": 20,
+          "direction": "up",
+          "ctrl_expr": 0.6072,
+          "predicted_expr": 1.0331,
+          "predicted_lfc": 0.4258
+        },
+        {
+          "gene": "GNL3",
+          "rank": 21,
+          "direction": "up",
+          "ctrl_expr": 1.2545,
+          "predicted_expr": 1.4696,
+          "predicted_lfc": 0.2151
+        },
+        {
+          "gene": "GDF15",
+          "rank": 22,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.4527,
+          "predicted_lfc": 0.4527
+        },
+        {
+          "gene": "CCND3",
+          "rank": 23,
+          "direction": "up",
+          "ctrl_expr": 0.9823,
+          "predicted_expr": 1.358,
+          "predicted_lfc": 0.3757
+        },
+        {
+          "gene": "FAM178B",
+          "rank": 24,
+          "direction": "up",
+          "ctrl_expr": 0.6072,
+          "predicted_expr": 0.9044,
+          "predicted_lfc": 0.2971
+        },
+        {
+          "gene": "UROD",
+          "rank": 25,
+          "direction": "up",
+          "ctrl_expr": 0.7485,
+          "predicted_expr": 1.0527,
+          "predicted_lfc": 0.3042
+        },
+        {
+          "gene": "IDH2",
+          "rank": 26,
+          "direction": "up",
+          "ctrl_expr": 0.9823,
+          "predicted_expr": 1.2911,
+          "predicted_lfc": 0.3088
+        },
+        {
+          "gene": "CDC42BPA",
+          "rank": 27,
+          "direction": "up",
+          "ctrl_expr": 0.8722,
+          "predicted_expr": 1.1997,
+          "predicted_lfc": 0.3275
+        },
+        {
+          "gene": "EEF2KMT",
+          "rank": 28,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.3014,
+          "predicted_lfc": 0.3014
+        },
+        {
+          "gene": "ACP5",
+          "rank": 29,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.3759,
+          "predicted_lfc": 0.3759
+        },
+        {
+          "gene": "TNRC6B",
+          "rank": 30,
+          "direction": "up",
+          "ctrl_expr": 0.2457,
+          "predicted_expr": 0.6604,
+          "predicted_lfc": 0.4147
+        },
+        {
+          "gene": "TSC22D1",
+          "rank": 31,
+          "direction": "up",
+          "ctrl_expr": 0.2457,
+          "predicted_expr": 0.687,
+          "predicted_lfc": 0.4414
+        },
+        {
+          "gene": "SLC30A10",
+          "rank": 32,
+          "direction": "up",
+          "ctrl_expr": 0.0,
+          "predicted_expr": 0.3054,
+          "predicted_lfc": 0.3054
+        },
+        {
+          "gene": "PUF60",
+          "rank": 33,
+          "direction": "up",
+          "ctrl_expr": 1.4682,
+          "predicted_expr": 1.7365,
+          "predicted_lfc": 0.2683
+        },
+        {
+          "gene": "MRPL13",
+          "rank": 34,
+          "direction": "up",
+          "ctrl_expr": 1.2545,
+          "predicted_expr": 1.4991,
+          "predicted_lfc": 0.2446
+        },
+        {
+          "gene": "POLR3K",
+          "rank": 35,
+          "direction": "up",
+          "ctrl_expr": 1.2545,
+          "predicted_expr": 1.3967,
+          "predicted_lfc": 0.1422
+        },
+        {
+          "gene": "ZNRD2",
+          "rank": 36,
+          "direction": "up",
+          "ctrl_expr": 1.2545,
+          "predicted_expr": 1.4577,
+          "predicted_lfc": 0.2032
+        },
+        {
+          "gene": "PLD3",
+          "rank": 37,
+          "direction": "up",
+          "ctrl_expr": 0.7485,
+          "predicted_expr": 1.1325,
+          "predicted_lfc": 0.384
+        },
+        {
+          "gene": "S100A10",
+          "rank": 38,
+          "direction": "up",
+          "ctrl_expr": 0.4427,
+          "predicted_expr": 0.7426,
+          "predicted_lfc": 0.2999
+        },
+        {
+          "gene": "CST3",
+          "rank": 39,
+          "direction": "up",
+          "ctrl_expr": 0.9823,
+          "predicted_expr": 1.3032,
+          "predicted_lfc": 0.3209
+        },
+        {
+          "gene": "GUK1",
+          "rank": 40,
+          "direction": "up",
+          "ctrl_expr": 1.6966,
+          "predicted_expr": 2.0324,
+          "predicted_lfc": 0.3358
+        },
+        {
+          "gene": "TKT",
+          "rank": 1,
+          "direction": "down",
+          "ctrl_expr": 2.0021,
+          "predicted_expr": 1.179,
+          "predicted_lfc": -0.823
+        },
+        {
+          "gene": "HSP90AA1",
+          "rank": 2,
+          "direction": "down",
+          "ctrl_expr": 3.4541,
+          "predicted_expr": 2.7012,
+          "predicted_lfc": -0.7529
+        },
+        {
+          "gene": "SRM",
+          "rank": 3,
+          "direction": "down",
+          "ctrl_expr": 1.9637,
+          "predicted_expr": 1.1961,
+          "predicted_lfc": -0.7677
+        },
+        {
+          "gene": "GAPDH",
+          "rank": 4,
+          "direction": "down",
+          "ctrl_expr": 3.4273,
+          "predicted_expr": 2.6925,
+          "predicted_lfc": -0.7348
+        },
+        {
+          "gene": "MIF",
+          "rank": 5,
+          "direction": "down",
+          "ctrl_expr": 2.809,
+          "predicted_expr": 2.0527,
+          "predicted_lfc": -0.7563
+        },
+        {
+          "gene": "NOP56",
+          "rank": 6,
+          "direction": "down",
+          "ctrl_expr": 1.7464,
+          "predicted_expr": 1.0362,
+          "predicted_lfc": -0.7101
+        },
+        {
+          "gene": "RPL12",
+          "rank": 7,
+          "direction": "down",
+          "ctrl_expr": 3.6163,
+          "predicted_expr": 2.9828,
+          "predicted_lfc": -0.6335
+        },
+        {
+          "gene": "RPS12",
+          "rank": 8,
+          "direction": "down",
+          "ctrl_expr": 4.4071,
+          "predicted_expr": 3.8054,
+          "predicted_lfc": -0.6017
+        },
+        {
+          "gene": "DKC1",
+          "rank": 9,
+          "direction": "down",
+          "ctrl_expr": 1.5304,
+          "predicted_expr": 0.9618,
+          "predicted_lfc": -0.5686
+        },
+        {
+          "gene": "NOLC1",
+          "rank": 10,
+          "direction": "down",
+          "ctrl_expr": 1.7938,
+          "predicted_expr": 1.1271,
+          "predicted_lfc": -0.6667
+        },
+        {
+          "gene": "PTMA",
+          "rank": 11,
+          "direction": "down",
+          "ctrl_expr": 3.8724,
+          "predicted_expr": 3.1111,
+          "predicted_lfc": -0.7613
+        },
+        {
+          "gene": "RPS13",
+          "rank": 12,
+          "direction": "down",
+          "ctrl_expr": 3.3523,
+          "predicted_expr": 2.8041,
+          "predicted_lfc": -0.5482
+        },
+        {
+          "gene": "YBX1",
+          "rank": 13,
+          "direction": "down",
+          "ctrl_expr": 3.9975,
+          "predicted_expr": 3.4124,
+          "predicted_lfc": -0.5851
+        },
+        {
+          "gene": "EEF2",
+          "rank": 14,
+          "direction": "down",
+          "ctrl_expr": 3.2055,
+          "predicted_expr": 2.6192,
+          "predicted_lfc": -0.5863
+        },
+        {
+          "gene": "RPL37A",
+          "rank": 15,
+          "direction": "down",
+          "ctrl_expr": 3.5139,
+          "predicted_expr": 3.0723,
+          "predicted_lfc": -0.4416
+        },
+        {
+          "gene": "RAN",
+          "rank": 16,
+          "direction": "down",
+          "ctrl_expr": 3.1593,
+          "predicted_expr": 2.583,
+          "predicted_lfc": -0.5763
+        },
+        {
+          "gene": "CCT6A",
+          "rank": 17,
+          "direction": "down",
+          "ctrl_expr": 2.3483,
+          "predicted_expr": 1.7968,
+          "predicted_lfc": -0.5515
+        },
+        {
+          "gene": "TFDP1",
+          "rank": 18,
+          "direction": "down",
+          "ctrl_expr": 1.5304,
+          "predicted_expr": 1.0221,
+          "predicted_lfc": -0.5083
+        },
+        {
+          "gene": "RPS19",
+          "rank": 19,
+          "direction": "down",
+          "ctrl_expr": 3.9342,
+          "predicted_expr": 3.4876,
+          "predicted_lfc": -0.4466
+        },
+        {
+          "gene": "GAL",
+          "rank": 20,
+          "direction": "down",
+          "ctrl_expr": 1.3309,
+          "predicted_expr": 0.7215,
+          "predicted_lfc": -0.6094
+        },
+        {
+          "gene": "RPS3",
+          "rank": 21,
+          "direction": "down",
+          "ctrl_expr": 4.2129,
+          "predicted_expr": 3.6965,
+          "predicted_lfc": -0.5164
+        },
+        {
+          "gene": "PEBP1",
+          "rank": 22,
+          "direction": "down",
+          "ctrl_expr": 2.3745,
+          "predicted_expr": 1.8298,
+          "predicted_lfc": -0.5447
+        },
+        {
+          "gene": "MICOS10",
+          "rank": 23,
+          "direction": "down",
+          "ctrl_expr": 1.8391,
+          "predicted_expr": 1.3701,
+          "predicted_lfc": -0.469
+        },
+        {
+          "gene": "RPL41",
+          "rank": 24,
+          "direction": "down",
+          "ctrl_expr": 3.6885,
+          "predicted_expr": 3.2013,
+          "predicted_lfc": -0.4871
+        },
+        {
+          "gene": "EIF4A1",
+          "rank": 25,
+          "direction": "down",
+          "ctrl_expr": 2.4494,
+          "predicted_expr": 1.9909,
+          "predicted_lfc": -0.4585
+        },
+        {
+          "gene": "PRDX1",
+          "rank": 26,
+          "direction": "down",
+          "ctrl_expr": 3.2055,
+          "predicted_expr": 2.6764,
+          "predicted_lfc": -0.5291
+        },
+        {
+          "gene": "CYCS",
+          "rank": 27,
+          "direction": "down",
+          "ctrl_expr": 2.109,
+          "predicted_expr": 1.5855,
+          "predicted_lfc": -0.5235
+        },
+        {
+          "gene": "SNU13",
+          "rank": 28,
+          "direction": "down",
+          "ctrl_expr": 2.109,
+          "predicted_expr": 1.678,
+          "predicted_lfc": -0.4309
+        },
+        {
+          "gene": "RPS15",
+          "rank": 29,
+          "direction": "down",
+          "ctrl_expr": 3.945,
+          "predicted_expr": 3.5671,
+          "predicted_lfc": -0.3779
+        },
+        {
+          "gene": "RPS24",
+          "rank": 30,
+          "direction": "down",
+          "ctrl_expr": 3.5056,
+          "predicted_expr": 3.093,
+          "predicted_lfc": -0.4126
+        },
+        {
+          "gene": "PPP1R14B",
+          "rank": 31,
+          "direction": "down",
+          "ctrl_expr": 2.0021,
+          "predicted_expr": 1.495,
+          "predicted_lfc": -0.5071
+        },
+        {
+          "gene": "RPL23",
+          "rank": 32,
+          "direction": "down",
+          "ctrl_expr": 2.935,
+          "predicted_expr": 2.4585,
+          "predicted_lfc": -0.4765
+        },
+        {
+          "gene": "PABPC4",
+          "rank": 33,
+          "direction": "down",
+          "ctrl_expr": 1.7464,
+          "predicted_expr": 1.2487,
+          "predicted_lfc": -0.4976
+        },
+        {
+          "gene": "RPLP1",
+          "rank": 34,
+          "direction": "down",
+          "ctrl_expr": 4.5551,
+          "predicted_expr": 4.1605,
+          "predicted_lfc": -0.3946
+        },
+        {
+          "gene": "CKB",
+          "rank": 35,
+          "direction": "down",
+          "ctrl_expr": 2.039,
+          "predicted_expr": 1.524,
+          "predicted_lfc": -0.515
+        },
+        {
+          "gene": "RPS6",
+          "rank": 36,
+          "direction": "down",
+          "ctrl_expr": 3.4972,
+          "predicted_expr": 3.0931,
+          "predicted_lfc": -0.404
+        },
+        {
+          "gene": "EIF1AX",
+          "rank": 37,
+          "direction": "down",
+          "ctrl_expr": 1.8824,
+          "predicted_expr": 1.3783,
+          "predicted_lfc": -0.504
+        },
+        {
+          "gene": "WDR43",
+          "rank": 38,
+          "direction": "down",
+          "ctrl_expr": 1.4682,
+          "predicted_expr": 1.0408,
+          "predicted_lfc": -0.4274
+        },
+        {
+          "gene": "PTGES3",
+          "rank": 39,
+          "direction": "down",
+          "ctrl_expr": 2.5412,
+          "predicted_expr": 2.0674,
+          "predicted_lfc": -0.4739
+        },
+        {
+          "gene": "NOP58",
+          "rank": 40,
+          "direction": "down",
+          "ctrl_expr": 1.4019,
+          "predicted_expr": 1.0543,
+          "predicted_lfc": -0.3476
+        }
+      ]
+    }
+  ]
+}

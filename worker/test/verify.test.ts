@@ -1,0 +1,872 @@
+import assert from "node:assert/strict";
+import {
+  DEFAULT_DECODER_WEIGHTS,
+  decodeStage1Entries,
+  decodedPredictionsToCsv,
+  packMinimalStage1Int16GzipBase64,
+  packStage1Base64,
+  packStage1GzipBase64,
+  positivePreservingActivation,
+  runExpressionDecoderMLP,
+  Stage1GeneEntry,
+  unpackStage1Base64,
+} from "../src/decoder";
+import {
+  CUSTOM_POINTS,
+  PRIORITY_POINTS,
+  evaluateSingleRunPublish,
+  extractSubmitItems,
+  jaccard,
+  normalizeSubmitItem,
+  parseLeaseBatchSize,
+  parseStringFilterList,
+  pointsForTaskId,
+  rbo,
+  selectTasksForLease,
+  signFlipRate,
+} from "../src/consensus";
+import {
+  CELLGEMMA_CONTEXTS,
+  CURATED_FDA_DRUGS,
+  fetchPubChemDrugInfo,
+  resolveCanonicalDrug,
+  resolveCanonicalGene,
+} from "../src/validation";
+import {
+  buildWetlabCatalogIndex,
+  checkWetlabCatalogExclusion,
+} from "../src/index";
+import {
+  CANONICAL_PATHWAYS,
+  cosineSimilarity,
+  findClosestDrugTwins,
+  scorePathwayFingerprint,
+} from "../src/pathways";
+import {
+  ACHIEVEMENT_BADGES,
+  buildCoverageCatalog,
+  buildDefaultAgentPrompt,
+  evaluateContributorBadges,
+  extractDrugNames,
+  renderAtlasPage,
+  renderBountiesPage,
+  renderContributePage,
+  renderCoveragePage,
+  renderDrugPage,
+  renderFeedbackPage,
+  renderGenePage,
+  renderGuidePage,
+  renderHomePage,
+  renderProfilePage,
+  renderRunPage,
+} from "../src/ui";
+
+// Synthetic unit-test fixtures (strictly in test/, never seeded into production D1)
+const TEST_HDACI_ENTRIES: Stage1GeneEntry[] = [
+  { gene: "CDKN1A", direction: "up", score: 2.84, ctrl_expr: 1.42 },
+  { gene: "HIST1H2BD", direction: "up", score: 2.61, ctrl_expr: 0.95 },
+  { gene: "GADD45A", direction: "up", score: 2.38, ctrl_expr: 1.18 },
+  { gene: "TXNIP", direction: "up", score: 2.25, ctrl_expr: 1.65 },
+  { gene: "RHOB", direction: "up", score: 2.11, ctrl_expr: 1.04 },
+  { gene: "DHRS2", direction: "up", score: 1.96, ctrl_expr: 0.58 },
+  { gene: "BTG2", direction: "up", score: 1.84, ctrl_expr: 1.31 },
+  { gene: "KLF2", direction: "up", score: 1.72, ctrl_expr: 0.74 },
+  { gene: "SESN2", direction: "up", score: 1.65, ctrl_expr: 0.89 },
+  { gene: "DDIT3", direction: "up", score: 1.54, ctrl_expr: 1.12 },
+  { gene: "ATF3", direction: "up", score: 1.46, ctrl_expr: 0.81 },
+  { gene: "NR4A1", direction: "up", score: 1.33, ctrl_expr: 0.67 },
+  { gene: "FOS", direction: "up", score: 1.24, ctrl_expr: 1.09 },
+  { gene: "JUN", direction: "up", score: 1.18, ctrl_expr: 1.52 },
+  { gene: "IER3", direction: "up", score: 1.09, ctrl_expr: 1.44 },
+  { gene: "MYC", direction: "down", score: 2.52, ctrl_expr: 3.18 },
+  { gene: "CCND1", direction: "down", score: 2.31, ctrl_expr: 2.84 },
+  { gene: "CDK4", direction: "down", score: 2.14, ctrl_expr: 2.41 },
+  { gene: "BIRC5", direction: "down", score: 2.02, ctrl_expr: 2.09 },
+  { gene: "MKI67", direction: "down", score: 1.95, ctrl_expr: 1.92 },
+  { gene: "TOP2A", direction: "down", score: 1.88, ctrl_expr: 2.15 },
+  { gene: "EZH2", direction: "down", score: 1.76, ctrl_expr: 1.78 },
+  { gene: "MCM6", direction: "down", score: 1.69, ctrl_expr: 1.86 },
+  { gene: "PCNA", direction: "down", score: 1.58, ctrl_expr: 2.34 },
+  { gene: "AURKB", direction: "down", score: 1.51, ctrl_expr: 1.62 },
+  { gene: "PLK1", direction: "down", score: 1.44, ctrl_expr: 1.55 },
+  { gene: "CDC20", direction: "down", score: 1.36, ctrl_expr: 1.71 },
+  { gene: "E2F1", direction: "down", score: 1.29, ctrl_expr: 1.48 },
+  { gene: "TYMS", direction: "down", score: 1.21, ctrl_expr: 2.04 },
+  { gene: "RRM2", direction: "down", score: 1.14, ctrl_expr: 1.96 },
+];
+
+async function runTests() {
+  console.log("=== VirtualCellAtHome Verification Suite ===");
+
+  // 1. RBO Tests
+  const listA = ["CDKN1A", "HIST1H2BD", "GADD45A", "TXNIP", "RHOB"];
+  const listB = ["CDKN1A", "HIST1H2BD", "GADD45A", "TXNIP", "RHOB"];
+  const listDisjoint = ["MYC", "CCND1", "CDK4", "BIRC5", "MKI67"];
+  const listPartial = ["CDKN1A", "TXNIP", "GADD45A", "ATF3", "FOS"];
+
+  assert.equal(rbo(listA, listB, 0.95), 1.0, "Identical lists must have RBO = 1.0");
+  assert.equal(rbo(listA, listDisjoint, 0.95), 0.0, "Disjoint lists must have RBO = 0.0");
+  const partialRbo = rbo(listA, listPartial, 0.95);
+  assert.ok(partialRbo > 0.45 && partialRbo < 0.85, `Expected partial RBO in (0.45, 0.85), got ${partialRbo}`);
+  assert.equal(jaccard(listA, listB), 1.0);
+  assert.equal(jaccard(listA, listDisjoint), 0.0);
+  console.log(`[PASS] RBO & Jaccard (identical=1.0, disjoint=0.0, partial=${partialRbo})`);
+
+  // 2. ExpressionDecoder Positive-Preserving Activation & MLP Tests
+  const posAct = positivePreservingActivation(2.5, 1.5);
+  assert.equal(posAct.delta, 2.5);
+  assert.equal(posAct.predictedExpr, 4.0);
+  assert.ok(posAct.predictedLfc > 1.4 && posAct.predictedLfc < 1.43);
+
+  const negAct = positivePreservingActivation(-100.0, 1.5);
+  assert.ok(negAct.predictedExpr > 0, "Positive-preserving activation must stay strictly > 0");
+  assert.ok(negAct.predictedLfc < 0, "Negative x must produce negative LFC");
+
+  const mlpUp = runExpressionDecoderMLP([2.0, 1.5, 0.8], 1.5, DEFAULT_DECODER_WEIGHTS);
+  const mlpDn = runExpressionDecoderMLP([-2.0, 1.5, 0.8], 1.5, DEFAULT_DECODER_WEIGHTS);
+  assert.ok(mlpUp.predictedExpr > 1.5 && mlpUp.predictedLfc > 0, "MLP positive feature must predict upregulation");
+  assert.ok(mlpDn.predictedExpr > 0 && mlpDn.predictedLfc < 0, "MLP negative feature must predict downregulation");
+  console.log(
+    `[PASS] ExpressionDecoder MLP (up LFC=+${mlpUp.predictedLfc.toFixed(3)}, down LFC=${mlpDn.predictedLfc.toFixed(3)}, neg-clamp expr=${negAct.predictedExpr.toExponential(2)})`
+  );
+
+  // 3. Stage-1 Signed-Int16 & Gzip Round-Trip + Speed Test (VCAH format)
+  const b64Raw = packStage1Base64(TEST_HDACI_ENTRIES);
+  const t0 = performance.now();
+  const unpackedRaw = await unpackStage1Base64(b64Raw);
+  const decodedRaw = decodeStage1Entries(unpackedRaw.entries);
+  const decodeMs = performance.now() - t0;
+
+  assert.equal(unpackedRaw.entries.length, TEST_HDACI_ENTRIES.length);
+  assert.equal(unpackedRaw.n_up, 15);
+  assert.equal(unpackedRaw.n_down, 15);
+  assert.equal(decodedRaw[0].gene, "CDKN1A");
+  assert.ok(decodedRaw[0].predicted_lfc > 2.5);
+
+  const b64Gz = await packStage1GzipBase64(TEST_HDACI_ENTRIES);
+  const unpackedGz = await unpackStage1Base64(b64Gz);
+  assert.equal(unpackedGz.gzipped, true);
+  assert.equal(unpackedGz.entries.length, TEST_HDACI_ENTRIES.length);
+
+  const csv = decodedPredictionsToCsv(decodedRaw);
+  assert.ok(csv.startsWith("rank,gene,direction,raw_score,ctrl_expr,predicted_expr,predicted_lfc\n"));
+  console.log(
+    `[PASS] VCAH Stage-1 Int16 & Gzip round-trip (${TEST_HDACI_ENTRIES.length} genes, decode=${decodeMs.toFixed(3)} ms)`
+  );
+
+  // 4. Real CellGemma `stage1_int16_gz_b64` Signed-Int16 Gzip Packing & Unpacking
+  const vocab = ["TSPAN6", "CDKN1A", "MYC", "DUSP6", "HLA-A", "B2M", "MKI67", "TOP2A", "BCL2L11", "STAT1"];
+  const geneToIdx: Record<string, number> = {};
+  vocab.forEach((g, idx) => (geneToIdx[g] = idx));
+  const baseline = [0.5, 1.4, 3.2, 2.5, 1.8, 2.2, 1.9, 2.1, 0.8, 1.5];
+
+  const minimalB64 = await packMinimalStage1Int16GzipBase64(
+    ["CDKN1A", "HLA-A", "B2M", "BCL2L11"],
+    ["MYC", "MKI67", "TOP2A"],
+    geneToIdx
+  );
+  const unpackedMin = await unpackStage1Base64(minimalB64, {
+    genes: vocab,
+    baselineCtrlExpr: baseline,
+  });
+  assert.equal(unpackedMin.version, 2);
+  assert.equal(unpackedMin.gzipped, true);
+  assert.equal(unpackedMin.n_up, 4);
+  assert.equal(unpackedMin.n_down, 3);
+  assert.equal(unpackedMin.entries[0].gene, "CDKN1A");
+  assert.equal(unpackedMin.entries[0].direction, "up");
+  assert.equal(unpackedMin.entries[0].ctrl_expr, 1.4);
+  assert.equal(unpackedMin.entries[4].gene, "MYC");
+  assert.equal(unpackedMin.entries[4].direction, "down");
+  assert.equal(unpackedMin.entries[4].ctrl_expr, 3.2);
+  console.log(
+    `[PASS] Real CellGemma stage1_int16_gz_b64 round-trip (up=${unpackedMin.n_up}, down=${unpackedMin.n_down}, b64=${minimalB64.length} chars)`
+  );
+
+  // 5. 12-Gauge Biological Pathway Fingerprint & Cosine Drug-Twin Similarity
+  assert.equal(CANONICAL_PATHWAYS.length, 12, "Must define exactly 12 canonical pathways");
+  const fpHdaci = scorePathwayFingerprint(decodedRaw);
+  assert.equal(fpHdaci.gauges.length, 12);
+  assert.equal(fpHdaci.vector.length, 12);
+  const growthGauge = fpHdaci.gauges.find((g) => g.id === "growth_engine")!;
+  const brakeGauge = fpHdaci.gauges.find((g) => g.id === "cell_cycle_brakes")!;
+  assert.ok(growthGauge.score < -50, `Expected strong negative growth_engine score, got ${growthGauge.score}`);
+  assert.ok(brakeGauge.score > 50, `Expected strong positive cell_cycle_brakes score, got ${brakeGauge.score}`);
+  assert.ok(fpHdaci.summary.length > 20, "Plain-English summary must be non-empty");
+
+  // Cosine similarity identities
+  assert.equal(cosineSimilarity([1, 2, 3], [1, 2, 3]), 1.0);
+  assert.equal(cosineSimilarity([1, 2, 3], [-1, -2, -3]), -1.0);
+  assert.equal(cosineSimilarity([1, 0, 0], [0, 1, 0]), 0.0);
+  assert.equal(cosineSimilarity([0, 0, 0], [1, 2, 3]), 0.0);
+
+  // Drug-twin ranking
+  const fpTwin = scorePathwayFingerprint([
+    { gene: "CDKN1A", direction: "up", predicted_lfc: 2.4 },
+    { gene: "GADD45A", direction: "up", predicted_lfc: 2.0 },
+    { gene: "BTG2", direction: "up", predicted_lfc: 1.7 },
+    { gene: "MYC", direction: "down", predicted_lfc: -2.2 },
+    { gene: "CCND1", direction: "down", predicted_lfc: -2.0 },
+    { gene: "MKI67", direction: "down", predicted_lfc: -1.8 },
+  ]);
+  const fpOpposite = scorePathwayFingerprint([
+    { gene: "MYC", direction: "up", predicted_lfc: 2.5 },
+    { gene: "CCND1", direction: "up", predicted_lfc: 2.1 },
+    { gene: "MKI67", direction: "up", predicted_lfc: 2.0 },
+    { gene: "CDKN1A", direction: "down", predicted_lfc: -2.2 },
+    { gene: "GADD45A", direction: "down", predicted_lfc: -1.9 },
+  ]);
+  const twins = findClosestDrugTwins(
+    "target-hdaci",
+    fpHdaci.vector,
+    [
+      { id: "target-hdaci", label: "Self", dataset: "tahoe", cell_context: "A549", vector: fpHdaci.vector },
+      { id: "opposite-drug", label: "Opposite", dataset: "tahoe", cell_context: "A549", vector: fpOpposite.vector },
+      { id: "similar-drug", label: "Similar", dataset: "tahoe", cell_context: "A549", vector: fpTwin.vector },
+    ],
+    2
+  );
+  assert.equal(twins.length, 2);
+  assert.equal(twins[0].id, "similar-drug", "Closest drug twin must rank first");
+  assert.ok(twins[0].similarity > 0.7, `Expected high twin similarity > 0.7, got ${twins[0].similarity}`);
+  assert.ok(twins[1].similarity < -0.5, `Expected negative opposite similarity < -0.5, got ${twins[1].similarity}`);
+  console.log(
+    `[PASS] 12-Gauge Pathway Fingerprint & Drug Twins (growth=${growthGauge.score}, brakes=+${brakeGauge.score}, twin_cos=${twins[0].similarity})`
+  );
+
+  // 6. UI Checks: Exact Home <title>, Favicon, Tooltips, Drug Extraction, Honest Empty State & Zero Stale 3/3 Wording
+  const openboundsUrl = "https://openbounds.advancedsuperintelligence.workers.dev";
+  const homeHtml = renderHomePage(
+    { published_tasks: 0, queued_tasks: 6, volunteers: 0, exclusion_entries: 10, bounties_count: 0 },
+    [],
+    [],
+    openboundsUrl
+  );
+  assert.ok(homeHtml.includes("<title>VirtualCellAtHome</title>"), "Home page <title> must be exact 'VirtualCellAtHome'");
+  assert.ok(homeHtml.includes('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />'), "Must include SVG tab favicon");
+  assert.ok(homeHtml.includes('class="tip'), "Home page must render plain-English hover tooltips");
+
+  const contribHtml = renderContributePage([], openboundsUrl);
+  assert.ok(
+    contribHtml.includes("No volunteer runs submitted yet — be the first!"),
+    "Contribute leaderboard must show honest empty state when 0 real contributors exist"
+  );
+
+  const atlasHtml = renderAtlasPage([], [], null, null, openboundsUrl);
+  const geneHtml = renderGenePage("MYC", [], openboundsUrl);
+  const bountiesHtml = renderBountiesPage([], [], openboundsUrl);
+  const drugHtml = renderDrugPage("Panobinostat", [], openboundsUrl);
+  assert.ok(drugHtml.includes("<title>Drug Panobinostat — VirtualCellAtHome</title>"));
+  assert.deepEqual(
+    extractDrugNames(JSON.stringify({ drugs: ["Panobinostat", "Trametinib"] }), "combo"),
+    ["Panobinostat", "Trametinib"]
+  );
+  console.log(`[PASS] UI Title, Favicon, Tooltips, Drug Extraction & Honest Empty States`);
+
+  // 7. Immediate Single-Run Publish Tests (Frontier +25 pts, Custom +5 pts, Empty Rejected)
+  assert.equal(pointsForTaskId("tahoe-venetoclax-a549"), PRIORITY_POINTS);
+  assert.equal(pointsForTaskId("tahoe-venetoclax-a549"), 25);
+  assert.equal(pointsForTaskId("custom-tahoe-a549-osimertinib-5um"), CUSTOM_POINTS);
+  assert.equal(pointsForTaskId("custom-tahoe-a549-osimertinib-5um"), 5);
+
+  const subFrontier = {
+    worker_handle: "rtx4090-solo",
+    gpu_model: "RTX 4090",
+    model_sha: "cellgemma-bf16",
+    entries: TEST_HDACI_ENTRIES,
+  };
+  const evalFrontier = evaluateSingleRunPublish(subFrontier, "tahoe-venetoclax-a549");
+  assert.equal(evalFrontier.status, "published", "First valid GPU run must publish immediately");
+  assert.equal(evalFrontier.awarded_points, 25, "Frontier Priority Queue task must award +25 pts immediately");
+  assert.equal(evalFrontier.published_entries.length, TEST_HDACI_ENTRIES.length);
+  assert.equal(evalFrontier.decoded_preview_up.length, 10);
+  assert.equal(evalFrontier.decoded_preview_down.length, 10);
+  assert.equal(evalFrontier.mean_rbo, null);
+  assert.equal(evalFrontier.mean_pearson_r, null);
+
+  const evalCustom = evaluateSingleRunPublish(subFrontier, "custom-tahoe-a549-osimertinib-5um");
+  assert.equal(evalCustom.status, "published", "First valid GPU run on custom-* task must publish immediately");
+  assert.equal(evalCustom.awarded_points, 5, "Custom task must award +5 pts immediately");
+
+  const evalEmpty = evaluateSingleRunPublish(
+    { worker_handle: "rtx4090-solo", gpu_model: "RTX 4090", model_sha: "cellgemma-bf16", entries: [] },
+    "tahoe-venetoclax-a549"
+  );
+  assert.equal(evalEmpty.status, "rejected", "Empty Stage-1 payload must be rejected");
+  assert.equal(evalEmpty.awarded_points, 0);
+
+  const spoofedEntries: Stage1GeneEntry[] = TEST_HDACI_ENTRIES.map((e) => ({
+    ...e,
+    direction: e.direction === "up" ? "down" : "up",
+  }));
+  assert.equal(signFlipRate(TEST_HDACI_ENTRIES, spoofedEntries), 1.0);
+  console.log(`[PASS] Immediate Single-Run Publish (status=published, Frontier=+25 pts, Custom=+5 pts, Empty rejected)`);
+
+  // 8. 6 SVG Achievement Badges, /run Builder, /feedback Page, Agent Prompt & Home Share UX
+  assert.equal(ACHIEVEMENT_BADGES.length, 6, "Must define exactly 6 SVG achievement badges");
+  for (const b of ACHIEVEMENT_BADGES) {
+    assert.ok(b.svg.includes("<svg"), `Badge ${b.name} must contain an inline SVG`);
+  }
+  const badgeEval = evaluateContributorBadges({ tasks_submitted: 15, consensus_matches: 12, points: 300 });
+  assert.deepEqual(
+    badgeEval.filter((b) => b.earned).map((b) => b.name),
+    ["First Simulation", "Atlas Contributor", "Drug Repurposer"]
+  );
+  const badgeEvalAll = evaluateContributorBadges({ tasks_submitted: 120, consensus_matches: 100, points: 2500 });
+  assert.equal(badgeEvalAll.filter((b) => b.earned).length, 6);
+
+  // Home page UX & compact top-nav checks
+  assert.ok(homeHtml.includes('href="/atlas"'), "Top nav must link to /atlas");
+  assert.ok(homeHtml.includes('href="/coverage"'), "Top nav must link to /coverage");
+  assert.ok(homeHtml.includes('href="/gene"'), "Top nav must link to /gene");
+  assert.ok(homeHtml.includes('href="/run"'), "Top nav must link to /run");
+  assert.ok(homeHtml.includes('href="/contribute"'), "Top nav must link to /contribute");
+  assert.ok(homeHtml.includes('href="/guide"'), "Top nav must link to /guide");
+  assert.ok(homeHtml.includes('href="/bounties"'), "Footer must link to /bounties");
+  assert.ok(homeHtml.includes('href="/feedback"'), "Footer must link to /feedback");
+  assert.ok(homeHtml.includes("Copy Prompt for My AI Agent"), "Home page must include Copy Prompt CTA");
+  assert.ok(homeHtml.includes("Send Your AI Agent in 10 Seconds"), "Home page must include 10-second agent card");
+  assert.ok(homeHtml.includes("Share VirtualCellAtHome"), "Home page must include Share card");
+  assert.ok(homeHtml.includes("Post on X"), "Home Share card must include Post on X button");
+  assert.ok(homeHtml.includes("Copy Site Link"), "Home Share card must include Copy Site Link button");
+
+  // Agent prompt RTX 4090 lessons & immediate publish wording
+  const agentPrompt = buildDefaultAgentPrompt();
+  assert.ok(agentPrompt.includes("Batch=4") && agentPrompt.includes("Batch=8"));
+  assert.ok(agentPrompt.includes("activate_past_recording()"));
+  assert.ok(agentPrompt.includes("stage1_int16_gz_b64"));
+  assert.ok(agentPrompt.includes("publishes immediately"));
+
+  // /run page checks (all 12 official CellGemma contexts + PubChem/HGNC validation UI)
+  const runHtml = renderRunPage(openboundsUrl);
+  assert.ok(runHtml.includes("A549 Lung Cancer [tahoe]"));
+  assert.ok(runHtml.includes("K562 Leukemia [k562]"));
+  assert.ok(runHtml.includes("RPE1 Normal Epithelial [rpe1]"));
+  assert.ok(runHtml.includes("PBMC Healthy Immune [parse]"));
+  assert.ok(runHtml.includes("PBMC Cytokine Response [dong]"));
+  assert.ok(runHtml.includes("Human Embryonic Stem Cells [vcc]"));
+  assert.ok(runHtml.includes("HepG2 Human Liver [hepg2]"));
+  assert.ok(runHtml.includes("Jurkat Human T-Cells [jurkat]"));
+  assert.ok(runHtml.includes("Multi-Cancer Combo Panel [emeraldbay]"));
+  assert.ok(runHtml.includes("Cancer Dose-Response (A549/K562/MCF7) [sciplex]"));
+  assert.ok(runHtml.includes("Broad Bulk Cancer Panel [l1000]"));
+  assert.ok(runHtml.includes("Dual-CRISPRa K562 [norman]"));
+  assert.ok(runHtml.includes("Clinical Patient Tumors [tisch]"));
+  assert.ok(runHtml.includes("fda-drug-datalist"));
+  assert.ok(runHtml.includes("hgnc-gene-datalist"));
+  assert.ok(runHtml.includes("/assets/data/tahoe_genes.json"));
+  assert.ok(runHtml.includes("Verify Drug (PubChem)"));
+  assert.ok(runHtml.includes("Verified Compound"));
+  assert.ok(runHtml.includes("Verified HGNC Gene"));
+  assert.ok(runHtml.includes("/api/custom-task"));
+  assert.ok(runHtml.includes("4-Tier Priority Queue"));
+  assert.ok(runHtml.includes("+25 pts") && runHtml.includes("+5 pts"));
+  assert.ok(contribHtml.includes("Immediate Single-Run Publish"));
+
+  // 9. Strict Canonical Drug & HGNC Gene Validation (zero typos, zero missing SMILES)
+  assert.ok(CURATED_FDA_DRUGS.length >= 20, "Curated FDA drug catalog must include >= 20 verified compounds");
+  assert.ok(CELLGEMMA_CONTEXTS.length >= 12, "Must expose all official CellGemma contexts");
+
+  const mockNotFoundFetch = async () => new Response(JSON.stringify({ Fault: { Code: "PUGREST.NotFound" } }), { status: 404 });
+  const mockPubChemFetch = async (input: string | Request) => {
+    const u = typeof input === "string" ? input : input.url;
+    if (u.includes("Alpelisib") && u.includes("/property/")) {
+      return new Response(
+        JSON.stringify({
+          PropertyTable: {
+            Properties: [
+              {
+                CID: 56649450,
+                Title: "Alpelisib",
+                MolecularFormula: "C19H22F3N5O2S",
+                MolecularWeight: "441.5",
+                CanonicalSMILES: "CC1=C(SC(=N1)NC(=O)N2CCC[C@H]2C(=O)N)C3=CC(=NC=C3)C(C)(C)C(F)(F)F",
+              },
+            ],
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response("Not Found", { status: 404 });
+  };
+
+  const dPan = await resolveCanonicalDrug("panobinostat", { fetchImpl: mockNotFoundFetch });
+  assert.equal(dPan.ok, true);
+  assert.equal(dPan.canonical_name, "Panobinostat");
+  assert.ok(Boolean(dPan.canonical_smiles && dPan.canonical_smiles.length > 10));
+
+  const dRap = await resolveCanonicalDrug("rapamycin", { fetchImpl: mockNotFoundFetch });
+  assert.equal(dRap.ok, true);
+  assert.equal(dRap.canonical_name, "Sirolimus");
+  assert.ok(Boolean(dRap.canonical_smiles));
+
+  const dPub = await resolveCanonicalDrug("Alpelisib", { fetchImpl: mockPubChemFetch });
+  assert.equal(dPub.ok, true);
+  assert.equal(dPub.canonical_name, "Alpelisib");
+  assert.equal(dPub.source, "pubchem");
+  assert.ok(Boolean(dPub.canonical_smiles));
+
+  const dTypo = await resolveCanonicalDrug("Panobinastat", { fetchImpl: mockNotFoundFetch });
+  assert.equal(dTypo.ok, false, "Drug typo 'Panobinastat' must be rejected");
+  assert.ok(dTypo.error?.includes("Unrecognized drug"));
+
+  const dBogus = await resolveCanonicalDrug("asdf123", { fetchImpl: mockNotFoundFetch });
+  assert.equal(dBogus.ok, false, "Bogus drug 'asdf123' must be rejected");
+
+  // 9b. IsomericSMILES Guard: Sirolimus & Sotorasib stereochemistry + fetchPubChemDrugInfo preference
+  const sirolimus = CURATED_FDA_DRUGS.find((d) => d.name === "Sirolimus")!;
+  const sotorasib = CURATED_FDA_DRUGS.find((d) => d.name === "Sotorasib")!;
+  assert.ok(sirolimus.canonical_smiles.includes("[C@@H]") && sirolimus.canonical_smiles.includes("/C="), "Sirolimus must use exact stereochemical PubChem IsomericSMILES");
+  assert.ok(sotorasib.canonical_smiles.includes("[C@H]"), "Sotorasib must use exact stereochemical PubChem IsomericSMILES");
+
+  let requestedPropertyUrl = "";
+  const mockIsomericPubChemFetch = async (input: string | Request) => {
+    const u = typeof input === "string" ? input : input.url;
+    if (u.includes("/property/")) {
+      requestedPropertyUrl = u;
+      return new Response(
+        JSON.stringify({
+          PropertyTable: {
+            Properties: [
+              {
+                CID: 123456,
+                Title: "ChiralDrugX",
+                MolecularFormula: "C20H22N2O2",
+                MolecularWeight: "322.4",
+                IsomericSMILES: "C[C@H](O)c1ccccc1",
+                ConnectivitySMILES: "CC(O)c1ccccc1",
+                CanonicalSMILES: "CC(O)c1ccccc1",
+              },
+            ],
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response(JSON.stringify({ InformationList: { Information: [] } }), { status: 200 });
+  };
+  const isoInfo = await fetchPubChemDrugInfo("ChiralDrugX", null, null, mockIsomericPubChemFetch);
+  assert.ok(
+    requestedPropertyUrl.includes("IsomericSMILES,ConnectivitySMILES,MolecularFormula,MolecularWeight"),
+    `PubChem property URL must request IsomericSMILES, got: ${requestedPropertyUrl}`
+  );
+  assert.equal(isoInfo.verified, true);
+  assert.equal(
+    isoInfo.canonical_smiles,
+    "C[C@H](O)c1ccccc1",
+    "fetchPubChemDrugInfo must prefer stereochemical IsomericSMILES over connectivity-only CanonicalSMILES"
+  );
+
+  // Also verify live PubChem's modernized JSON key `SMILES` (returned for IsomericSMILES) beats ConnectivitySMILES
+  const mockModernPubChemFetch = async (input: string | Request) => {
+    const u = typeof input === "string" ? input : input.url;
+    if (u.includes("/property/")) {
+      return new Response(
+        JSON.stringify({
+          PropertyTable: {
+            Properties: [
+              {
+                CID: 789012,
+                Title: "ModernChiralY",
+                MolecularFormula: "C18H20O2",
+                MolecularWeight: "268.3",
+                SMILES: "C[C@@H](N)c1ccccc1",
+                ConnectivitySMILES: "CC(N)c1ccccc1",
+              },
+            ],
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response("Not Found", { status: 404 });
+  };
+  const modernIsoInfo = await fetchPubChemDrugInfo("ModernChiralY", null, null, mockModernPubChemFetch);
+  assert.equal(modernIsoInfo.canonical_smiles, "C[C@@H](N)c1ccccc1");
+
+  // 9c. Full 2,679-entry wetlab_catalog.json Exclusion Helper
+  const sampleCatalogIdx = buildWetlabCatalogIndex({
+    tahoe_drugs: [{ name: "Abemaciclib" }, { name: "Almonertinib (hydrochloride)" }],
+    replogle_genes: ["MYC", "CDK2", "TP53"],
+    sciplex_drugs: ["Panobinostat (LBH589)", "Trametinib (GSK1120212)"],
+    parse_cytokines: ["IFN-gamma", "IL-6"],
+    dong_cytokines: ["IFNb+IFNg", "TNFa"],
+  });
+  const hitTahoe = checkWetlabCatalogExclusion(sampleCatalogIdx, {
+    dataset: "tahoe",
+    cellContext: "A549",
+    mode: "single_drug",
+    candidates: ["abemaciclib"],
+  });
+  assert.ok(hitTahoe && hitTahoe.dataset === "tahoe" && hitTahoe.message.includes("Tahoe-100M"));
+
+  const hitSciplex = checkWetlabCatalogExclusion(sampleCatalogIdx, {
+    dataset: "tahoe",
+    cellContext: "A549",
+    mode: "single_drug",
+    candidates: ["Panobinostat"],
+  });
+  assert.ok(hitSciplex && hitSciplex.dataset === "sciplex" && hitSciplex.message.includes("sci-Plex3"));
+
+  const hitReplogle = checkWetlabCatalogExclusion(sampleCatalogIdx, {
+    dataset: "k562",
+    cellContext: "K562",
+    mode: "single_crispr",
+    candidates: ["MYC"],
+  });
+  assert.ok(hitReplogle && hitReplogle.dataset === "replogle" && hitReplogle.message.includes("Replogle-Nadig"));
+
+  const hitParse = checkWetlabCatalogExclusion(sampleCatalogIdx, {
+    dataset: "parse",
+    cellContext: "PBMC",
+    mode: "cytokine",
+    candidates: ["IFN-gamma"],
+  });
+  assert.ok(hitParse && hitParse.dataset === "parse" && hitParse.message.includes("Parse 10M PBMC"));
+
+  const hitDong = checkWetlabCatalogExclusion(sampleCatalogIdx, {
+    dataset: "dong",
+    cellContext: "PBMC",
+    mode: "cytokine",
+    candidates: ["IFNb+IFNg"],
+  });
+  assert.ok(hitDong && hitDong.dataset === "dong" && hitDong.message.includes("Dong PBMC Cytokine"));
+
+  const hitUnmeasured = checkWetlabCatalogExclusion(sampleCatalogIdx, {
+    dataset: "tahoe",
+    cellContext: "A549",
+    mode: "single_drug",
+    candidates: ["UnmeasuredNovelDrugXYZ"],
+  });
+  assert.equal(hitUnmeasured, null, "Unmeasured drug must not be excluded");
+
+  const hitComboAllowed = checkWetlabCatalogExclusion(sampleCatalogIdx, {
+    dataset: "tahoe",
+    cellContext: "A549",
+    mode: "drug_combo",
+    candidates: ["Abemaciclib"],
+  });
+  assert.equal(hitComboAllowed, null, "Novel drug combinations must not be excluded by single-agent catalog");
+
+  const mockMyGeneEmpty = async () => new Response(JSON.stringify({ hits: [] }), { status: 200 });
+  const gP53 = await resolveCanonicalGene("p53", { fetchImpl: mockMyGeneEmpty });
+  assert.equal(gP53.ok, true);
+  assert.equal(gP53.symbol, "TP53");
+  assert.equal(gP53.resolved_from, "P53");
+
+  const gPdl1 = await resolveCanonicalGene("PD-L1", { fetchImpl: mockMyGeneEmpty });
+  assert.equal(gPdl1.ok, true);
+  assert.equal(gPdl1.symbol, "CD274");
+
+  const gShp2 = await resolveCanonicalGene("SHP2", { fetchImpl: mockMyGeneEmpty });
+  assert.equal(gShp2.ok, true);
+  assert.equal(gShp2.symbol, "PTPN11");
+
+  const gHer2 = await resolveCanonicalGene("HER2", { fetchImpl: mockMyGeneEmpty });
+  assert.equal(gHer2.ok, true);
+  assert.equal(gHer2.symbol, "ERBB2");
+
+  const gPd1 = await resolveCanonicalGene("PD1", { fetchImpl: mockMyGeneEmpty });
+  assert.equal(gPd1.ok, true);
+  assert.equal(gPd1.symbol, "PDCD1");
+
+  const gVocab = await resolveCanonicalGene("TSPAN6", {
+    hgncVocab: new Set(["TSPAN6", "DPM1"]),
+    fetchImpl: mockMyGeneEmpty,
+  });
+  assert.equal(gVocab.ok, true);
+  assert.equal(gVocab.symbol, "TSPAN6");
+
+  const gBogus = await resolveCanonicalGene("NOTAGENE999", { fetchImpl: mockMyGeneEmpty });
+  assert.equal(gBogus.ok, false, "Bogus gene symbol must be rejected");
+  console.log(`[PASS] Strict Drug (PubChem/FDA SMILES) & HGNC Gene Validation (typos rejected, p53->TP53, PD-L1->CD274)`);
+
+  // 10. Clean Queued-Task Dispatch (Frontier first, then custom-*, skips published/other-worker leases, no 3-IP lockout)
+  const leasePool = [
+    { id: "custom-queued-user-2", status: "queued", created_at: "2026-12-01T00:00:04Z" },
+    { id: "tahoe-queued-frontier-2", status: "queued", created_at: "2026-12-01T00:00:02Z" },
+    { id: "custom-queued-user-1", status: "queued", created_at: "2026-12-01T00:00:01Z" },
+    { id: "tahoe-queued-frontier-1", status: "queued", created_at: "2026-12-01T00:00:00Z" },
+    { id: "tahoe-already-published", status: "published", created_at: "2026-12-01T00:00:05Z" },
+    { id: "k562-legacy-consensus", status: "consensus_3", created_at: "2026-12-01T00:00:06Z" },
+  ];
+
+  const ordered = selectTasksForLease(leasePool, {
+    workerHandle: "rtx4090-solo",
+    limit: 50,
+  });
+  assert.deepEqual(
+    ordered.map((t) => t.id),
+    [
+      "tahoe-queued-frontier-1",
+      "tahoe-queued-frontier-2",
+      "custom-queued-user-1",
+      "custom-queued-user-2",
+    ],
+    "Dispatch must lease only queued tasks, ordering Frontier Priority Queue ahead of custom-*, oldest first"
+  );
+
+  // Another worker's active lease is skipped to prevent duplicate compute, while same handle can lease freely
+  const skipOtherLease = selectTasksForLease(leasePool, {
+    workerHandle: "worker-b",
+    limit: 50,
+    activeLeases: [{ worker_handle: "worker-a", task_ids: ["tahoe-queued-frontier-1"] }],
+  });
+  assert.equal(skipOtherLease.some((t) => t.id === "tahoe-queued-frontier-1"), false);
+  assert.equal(skipOtherLease.length, 3);
+
+  // 10b. Client/Server Contract Tests: batch_size=1, supported_contexts/datasets filtering, results alias & item normalization
+  assert.equal(parseLeaseBatchSize({ batch_size: 1 }), 1, "POST /api/lease must honor batch_size: 1");
+  assert.equal(parseLeaseBatchSize({ n: 4 }), 4);
+  assert.equal(parseLeaseBatchSize({ count: 3 }), 3);
+  assert.equal(parseLeaseBatchSize({}), 8);
+  assert.deepEqual(parseStringFilterList(["A549", " K562 ", ""]), ["A549", "K562"]);
+
+  const multiContextPool = [
+    { id: "tahoe-venetoclax-a549", status: "queued", dataset: "tahoe", cell_context: "A549", created_at: "2026-12-01T00:00:01Z" },
+    { id: "tahoe-olaparib-hct116", status: "queued", dataset: "tahoe", cell_context: "HCT116", created_at: "2026-12-01T00:00:02Z" },
+    { id: "k562-myc-brd4-dual", status: "queued", dataset: "k562", cell_context: "K562", created_at: "2026-12-01T00:00:03Z" },
+    { id: "bounty-rapamycin-metformin-hepg2", status: "queued", dataset: "replogle/nadig", cell_context: "HepG2", created_at: "2026-12-01T00:00:04Z" },
+  ];
+  const filteredCtx = selectTasksForLease(multiContextPool, {
+    workerHandle: "rtx4090-solo",
+    limit: 10,
+    supportedContexts: ["a549", "K562"],
+  });
+  assert.deepEqual(
+    filteredCtx.map((t) => t.id),
+    ["tahoe-venetoclax-a549", "k562-myc-brd4-dual"],
+    "supported_contexts=['A549','K562'] must filter out HCT116 and HepG2 case-insensitively"
+  );
+  const filteredOne = selectTasksForLease(multiContextPool, {
+    workerHandle: "rtx4090-solo",
+    limit: parseLeaseBatchSize({ batch_size: 1 }),
+    supportedContexts: ["A549", "K562"],
+  });
+  assert.equal(filteredOne.length, 1, "batch_size: 1 must lease exactly 1 task");
+  assert.equal(filteredOne[0].id, "tahoe-venetoclax-a549");
+
+  const filteredDs = selectTasksForLease(multiContextPool, {
+    workerHandle: "rtx4090-solo",
+    limit: 10,
+    supportedDatasets: ["K562"],
+  });
+  assert.deepEqual(filteredDs.map((t) => t.id), ["k562-myc-brd4-dual"]);
+
+  // POST /api/submit `results` alias and per-item normalization
+  const fromResults = extractSubmitItems({
+    worker_handle: "rtx4090-solo",
+    results: [{ id: "tahoe-venetoclax-a549", receipt_b64: "abc123" }],
+  });
+  assert.equal(fromResults.length, 1, "POST /api/submit must accept `results` alias for `submissions`");
+  assert.deepEqual(normalizeSubmitItem(fromResults[0]), {
+    taskId: "tahoe-venetoclax-a549",
+    stage1B64: "abc123",
+  });
+
+  const fromSubmissions = extractSubmitItems({
+    worker_handle: "rtx4090-solo",
+    submissions: [{ task_id: "k562-myc-brd4-dual", stage1_int16_gz_b64: "xyz789" }],
+  });
+  assert.equal(fromSubmissions.length, 1);
+  assert.deepEqual(normalizeSubmitItem(fromSubmissions[0]), {
+    taskId: "k562-myc-brd4-dual",
+    stage1B64: "xyz789",
+  });
+
+  const fromSingle = extractSubmitItems({
+    worker_handle: "rtx4090-solo",
+    id: "tahoe-sotorasib-a549",
+    stage1_b64: "single001",
+  });
+  assert.equal(fromSingle.length, 1);
+  assert.deepEqual(normalizeSubmitItem(fromSingle[0]), {
+    taskId: "tahoe-sotorasib-a549",
+    stage1B64: "single001",
+  });
+
+  console.log(
+    `[PASS] Clean Single-Run Queued Dispatch & Contract Alignment (batch_size=1, supported_contexts, results alias, item normalization)`
+  );
+
+  // /feedback page checks
+  const fbHtml = renderFeedbackPage(openboundsUrl);
+  assert.ok(fbHtml.includes("/api/feedback"));
+  assert.ok(fbHtml.includes("Bug Report") && fbHtml.includes("Biological Anomaly"));
+
+  // /a/:handle profile SVG badges check
+  const profHtml = renderProfilePage(
+    {
+      handle: "gpu-scout",
+      gpu_model: "RTX 4090",
+      tasks_submitted: 5,
+      consensus_matches: 3,
+      points: 75,
+      medallion_tier: "Bronze",
+      last_seen_at: "2026-12-02T00:00:00Z",
+    },
+    "gpu-scout",
+    openboundsUrl,
+    "https://virtualcellathome.advancedsuperintelligence.workers.dev"
+  );
+  assert.ok(profHtml.includes("First Simulation") && profHtml.includes("Atlas Contributor"));
+  assert.ok(profHtml.includes("medallions.png"));
+
+  // 11. Unified Coverage & Gap Explorer (/api/coverage + /coverage) & How It Works Guide (/guide)
+  const coverageCatalog = buildCoverageCatalog(
+    [
+      {
+        dataset: "tahoe",
+        cell_context: "A549",
+        perturbation_type: "drug",
+        perturbation_key: "trametinib|5uM",
+        source_paper: "Tahoe-100M: Giga-Scale Single-Cell Drug Perturbation Atlas (Zhang et al., 2025)",
+        source_doi: "10.1101/2025.02.20.639398",
+        wet_lab_n_cells: 4280,
+      },
+      {
+        dataset: "norman",
+        cell_context: "K562",
+        perturbation_type: "combo",
+        perturbation_key: "CEBPE+KLF1",
+        source_paper: "Norman et al., Science 2019",
+        source_doi: "10.1126/science.aax4438",
+        wet_lab_n_cells: 1105,
+      },
+    ],
+    [
+      {
+        id: "tahoe-panobinostat-a549",
+        campaign_id: "fda-repurposing-tahoe",
+        status: "published",
+        dataset: "tahoe",
+        cell_context: "A549",
+        perturbation_type: "drug",
+        perturbation_json: JSON.stringify({ label: "Panobinostat (1 uM)", drug: "Panobinostat", dose: "1 uM" }),
+        prompt_sha256: "abc",
+        r2_consensus_key: null,
+        mean_rbo: null,
+        mean_pearson_r: null,
+        top_up_preview: null,
+        top_down_preview: null,
+        consensus_stage1_b64: null,
+        consensus_at: "2026-12-02T00:00:00Z",
+      },
+    ],
+    [
+      {
+        id: "tahoe-venetoclax-a549",
+        campaign_id: "fda-repurposing-tahoe",
+        status: "queued",
+        dataset: "tahoe",
+        cell_context: "A549",
+        perturbation_type: "drug",
+        perturbation_json: JSON.stringify({ label: "Venetoclax (2 uM)", drug: "Venetoclax", dose: "2 uM" }),
+        prompt_sha256: "def",
+        r2_consensus_key: null,
+        mean_rbo: null,
+        mean_pearson_r: null,
+        top_up_preview: null,
+        top_down_preview: null,
+        consensus_stage1_b64: null,
+        consensus_at: null,
+      },
+    ]
+  );
+
+  assert.equal(coverageCatalog.summary.wetlab_datasets_count, 10, "/api/coverage must list all 10 wet-lab datasets");
+  assert.equal(coverageCatalog.summary.wetlab_measured_entries, 2);
+  assert.equal(coverageCatalog.summary.published_predictions, 1);
+  assert.equal(coverageCatalog.summary.queued_gaps, 1);
+  assert.equal(coverageCatalog.datasets.length, 10);
+  assert.equal(coverageCatalog.entries.length, 4);
+  const pubEntry = coverageCatalog.entries.find((e) => e.status === "published")!;
+  assert.equal(pubEntry.action_url, "/atlas?task=tahoe-panobinostat-a549");
+  const queuedEntry = coverageCatalog.entries.find((e) => e.status === "queued")!;
+  assert.ok(queuedEntry.action_url.startsWith("/run?"), "Queued gap must link to /run prefill");
+  assert.ok(queuedEntry.priority_tier?.includes("+25 pts"));
+  const wetEntry = coverageCatalog.entries.find((e) => e.status === "wetlab" && e.dataset === "tahoe")!;
+  assert.equal(wetEntry.provenance_url, "https://doi.org/10.1101/2025.02.20.639398");
+
+  const coverageHtml = renderCoveragePage(coverageCatalog, openboundsUrl);
+  assert.ok(coverageHtml.includes("<title>Coverage &amp; Gap Explorer — VirtualCellAtHome</title>"));
+  assert.ok(coverageHtml.includes("Wet-Lab Ground Truth"));
+  assert.ok(coverageHtml.includes("VirtualCellAtHome In Silico"));
+  assert.ok(coverageHtml.includes("Unmapped Gap (Queued)"));
+  assert.ok(coverageHtml.includes("Open in /run"));
+  assert.ok(coverageHtml.includes("Not yet documented in our wet-lab index or VirtualCellAtHome atlas"));
+  assert.ok(coverageHtml.includes("Tahoe-100M") && coverageHtml.includes("TISCH2") && coverageHtml.includes("Parse 10M PBMC"));
+  assert.ok(coverageHtml.includes("/assets/data/wetlab_catalog.json"), "/coverage must fetch static wetlab_catalog.json");
+  assert.ok(coverageHtml.includes("/assets/data/wetlab_profiles.json"), "/coverage must fetch static wetlab_profiles.json");
+  assert.ok(coverageHtml.includes("View Wet-Lab Profile"), "/coverage must render View Wet-Lab Profile CTA for profiled drugs");
+
+  // /atlas Wet-Lab Ground Truth static asset, source filter & Side-by-Side Compare Two Runs checks
+  assert.ok(atlasHtml.includes("/assets/data/wetlab_profiles.json"), "/atlas must fetch static wetlab_profiles.json");
+  assert.ok(atlasHtml.includes("Wet-Lab Ground Truth"), "/atlas must label Tahoe-100M Wet-Lab Ground Truth profiles");
+  assert.ok(atlasHtml.includes('id="filter-source"'), "/atlas must expose Source filter");
+  assert.ok(atlasHtml.includes("https://huggingface.co/datasets/tahoebio/Tahoe-100M"), "/atlas must link to Tahoe-100M dataset");
+  assert.ok(atlasHtml.includes('id="compare-select"'), "/atlas must include Compare With dropdown (#compare-select)");
+  assert.ok(atlasHtml.includes("None (Single View)"), "/atlas Compare With dropdown must default to None (Single View)");
+  assert.ok(atlasHtml.includes('id="compare-panel"'), "/atlas must include Side-by-Side Comparison Card (#compare-panel)");
+  assert.ok(atlasHtml.includes("Pathway Cosine"), "/atlas compare panel must display Pathway Cosine Similarity");
+  assert.ok(atlasHtml.includes("Shared Movers") && atlasHtml.includes("Opposite Movers"), "/atlas compare panel must show Shared vs Opposite Movers");
+  assert.ok(atlasHtml.includes("pathway_genes"), "/atlas must merge profile.pathway_genes when computing 12-gauge fingerprint");
+  assert.ok(contribHtml.includes("Volunteer Achievement Badges (3D Metallic Medallions)"), "/contribute must show 3D Metallic Medallions heading");
+
+  // Validate inline <script> blocks in /atlas and /coverage parse cleanly as JS
+  for (const [pageName, html] of [["/atlas", atlasHtml], ["/coverage", coverageHtml]] as const) {
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.ok(scripts.length >= 1, `${pageName} must contain an inline <script>`);
+    for (const m of scripts) {
+      new Function(m[1]);
+    }
+  }
+
+  const guideHtml = renderGuidePage(openboundsUrl);
+  assert.ok(guideHtml.includes("<title>How It Works Guide — VirtualCellAtHome</title>"));
+  assert.ok(guideHtml.includes("20,000-Switch Factory") || guideHtml.includes("20,000 dimmer switches"));
+  assert.ok(guideHtml.includes("Log") && guideHtml.includes("Fold Change"));
+  assert.ok(guideHtml.includes("12-Gauge Biological Pathway Dashboard") || guideHtml.includes("12 high-level biological gauges"));
+  assert.ok(guideHtml.includes("Closest Drug Twins"));
+  assert.ok(guideHtml.includes("k562-myc-crispri") && guideHtml.includes("CDKN1A") && guideHtml.includes("BCL2L11"));
+  assert.ok(guideHtml.includes("Broad Drug Repurposing Hub") && guideHtml.includes("COSMIC"));
+  assert.ok(guideHtml.includes("ExpressionDecoder") && guideHtml.includes("22 KB"));
+  assert.ok(guideHtml.includes("activate_past_recording()") && guideHtml.includes("past.crop(-1)"));
+  assert.ok(guideHtml.includes("Not Medical Advice"));
+  console.log(`[PASS] Unified Coverage & Gap Explorer (/coverage, /api/coverage) & 7-Section Plain-English Guide (/guide)`);
+
+  // 12. Zero stale "3/3", "blind until", "distinct-ip", or "quorum-closer" wording in any rendered UI page
+  const allRenderedPages: Array<[string, string]> = [
+    ["/", homeHtml],
+    ["/atlas", atlasHtml],
+    ["/coverage", coverageHtml],
+    ["/gene", geneHtml],
+    ["/drug", drugHtml],
+    ["/bounties", bountiesHtml],
+    ["/contribute", contribHtml],
+    ["/guide", guideHtml],
+    ["/run", runHtml],
+    ["/feedback", fbHtml],
+    ["/a/gpu-scout", profHtml],
+  ];
+  const forbiddenPhrases = ["3/3", "blind until", "blind_1", "blind_2", "distinct-ip", "quorum-closer", "quorum-first", "consensus verifier", "consensus atlas"];
+  for (const [pageName, html] of allRenderedPages) {
+    const lower = html.toLowerCase();
+    for (const phrase of forbiddenPhrases) {
+      assert.equal(
+        lower.includes(phrase),
+        false,
+        `Page ${pageName} must NOT contain stale phrase '${phrase}'`
+      );
+    }
+  }
+  console.log(`[PASS] 6 SVG Badges, /run Builder, /feedback, /coverage, /guide & Zero Stale 3/3 Wording Across All 11 UI Pages`);
+
+  console.log("=== ALL VERIFICATION TESTS PASSED ===");
+}
+
+runTests().catch((err) => {
+  console.error("TEST FAILED:", err);
+  process.exit(1);
+});

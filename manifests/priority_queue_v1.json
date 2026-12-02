@@ -1,0 +1,464 @@
+{
+  "schema_version": "1.0",
+  "excluded_wetlab_datasets": [
+    "tahoe",
+    "l1000",
+    "emeraldbay",
+    "sciplex",
+    "replogle/nadig",
+    "vcc",
+    "norman",
+    "parse",
+    "dong",
+    "tisch"
+  ],
+  "priority_tiers": {
+    "1": "Unmeasured FDA Drug Repurposing (+25 pts)",
+    "2": "Approved Biologist Bounties (+25 pts)",
+    "3": "Combinatorial Drug & Dual-CRISPR Interactions (+25 pts)",
+    "4": "Custom User Experiments from /run (+5 pts)"
+  },
+  "task_count": 20,
+  "tasks": [
+    {
+      "id": "tahoe-metformin-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Metformin (5 uM)",
+        "drugs": [
+          "Metformin"
+        ],
+        "smiles": [
+          "CN(C)C(=N)NC(=N)N"
+        ],
+        "doses": [
+          "5 uM"
+        ],
+        "class": "AMPK activator / biguanide (FDA-approved, off-patent)"
+      },
+      "prompt_sha256": "57d35ebb71f803f8"
+    },
+    {
+      "id": "tahoe-sirolimus-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Sirolimus (0.5 uM)",
+        "drugs": [
+          "Sirolimus"
+        ],
+        "smiles": [
+          "CC1CCC2CC(C(=CC=CC=CC(CC(C(=O)C(C(C(=CC(C(=O)CC(OC(=O)C3CCCCN3C(=O)C(=O)C1(O2)O)C(C)CC4CCC(C(C4)OC)O)C)C)O)OC)C)C)C)OC"
+        ],
+        "doses": [
+          "0.5 uM"
+        ],
+        "class": "mTORC1 inhibitor (FDA-approved, off-patent)"
+      },
+      "prompt_sha256": "415293196eb546c3"
+    },
+    {
+      "id": "tahoe-disulfiram-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Disulfiram (1 uM)",
+        "drugs": [
+          "Disulfiram"
+        ],
+        "smiles": [
+          "CCN(CC)C(=S)SSC(=S)N(CC)CC"
+        ],
+        "doses": [
+          "1 uM"
+        ],
+        "class": "ALDH / NPL4-p97 inhibitor (FDA-approved, off-patent)"
+      },
+      "prompt_sha256": "ae0b953032984728"
+    },
+    {
+      "id": "tahoe-niclosamide-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Niclosamide (1 uM)",
+        "drugs": [
+          "Niclosamide"
+        ],
+        "smiles": [
+          "O=[N+]([O-])c1ccc(NC(=O)c2cc(Cl)ccc2O)c(Cl)c1"
+        ],
+        "doses": [
+          "1 uM"
+        ],
+        "class": "STAT3 / Wnt / mitochondrial uncoupler (FDA-approved, off-patent)"
+      },
+      "prompt_sha256": "91e1e3ce9fffc76f"
+    },
+    {
+      "id": "tahoe-vorinostat-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Vorinostat (1 uM)",
+        "drugs": [
+          "Vorinostat"
+        ],
+        "smiles": [
+          "O=C(CCCCCCC(=O)Nc1ccccc1)NO"
+        ],
+        "doses": [
+          "1 uM"
+        ],
+        "class": "Class I/II HDAC inhibitor (FDA-approved)"
+      },
+      "prompt_sha256": "777664712a0309d0"
+    },
+    {
+      "id": "tahoe-venetoclax-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Venetoclax (0.5 uM)",
+        "drugs": [
+          "Venetoclax"
+        ],
+        "smiles": [
+          "CC1(C)CCC(CN2CCN(c3ccc(C(=O)NS(=O)(=O)c4ccc(NCC5CCOCC5)c([N+](=O)[O-])c4)c(Oc4cnc5[nH]ccc5c4)c3)CC2)=C(c2ccc(Cl)cc2)C1"
+        ],
+        "doses": [
+          "0.5 uM"
+        ],
+        "class": "BCL-2 selective inhibitor (FDA-approved)"
+      },
+      "prompt_sha256": "5e139dad94f4cbbd"
+    },
+    {
+      "id": "tahoe-osimertinib-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Osimertinib (0.5 uM)",
+        "drugs": [
+          "Osimertinib"
+        ],
+        "smiles": [
+          "COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc1nccc(-c2cn(C)c3ccccc23)n1"
+        ],
+        "doses": [
+          "0.5 uM"
+        ],
+        "class": "3rd-gen EGFR T790M inhibitor (FDA-approved)"
+      },
+      "prompt_sha256": "a7f24a8813594ca0"
+    },
+    {
+      "id": "tahoe-ruxolitinib-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Ruxolitinib (1 uM)",
+        "drugs": [
+          "Ruxolitinib"
+        ],
+        "smiles": [
+          "N#CC[C@H](C1CCCC1)n1cc(-c2ncnc3[nH]ccc23)cn1"
+        ],
+        "doses": [
+          "1 uM"
+        ],
+        "class": "JAK1/JAK2 inhibitor (FDA-approved)"
+      },
+      "prompt_sha256": "c5be6f9558c7c4c1"
+    },
+    {
+      "id": "tahoe-celecoxib-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Celecoxib (5 uM)",
+        "drugs": [
+          "Celecoxib"
+        ],
+        "smiles": [
+          "Cc1ccc(-c2cc(C(F)(F)F)nn2-c2ccc(S(N)(=O)=O)cc2)cc1"
+        ],
+        "doses": [
+          "5 uM"
+        ],
+        "class": "COX-2 selective inhibitor (FDA-approved, off-patent)"
+      },
+      "prompt_sha256": "82944e0f8f548df9"
+    },
+    {
+      "id": "tahoe-atorvastatin-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Atorvastatin (5 uM)",
+        "drugs": [
+          "Atorvastatin"
+        ],
+        "smiles": [
+          "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O"
+        ],
+        "doses": [
+          "5 uM"
+        ],
+        "class": "HMG-CoA reductase / mevalonate inhibitor (FDA-approved, off-patent)"
+      },
+      "prompt_sha256": "42daca651b378838"
+    },
+    {
+      "id": "tahoe-valproic-acid-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Valproic Acid (50 uM)",
+        "drugs": [
+          "Valproic Acid"
+        ],
+        "smiles": [
+          "CCCC(CCC)C(=O)O"
+        ],
+        "doses": [
+          "50 uM"
+        ],
+        "class": "Class I HDAC inhibitor (FDA-approved, off-patent)"
+      },
+      "prompt_sha256": "0fd3473cb79967f7"
+    },
+    {
+      "id": "tahoe-sotorasib-a549",
+      "campaign_id": "fda-repurposing-tahoe",
+      "priority": 1,
+      "points": 25,
+      "dataset": "tahoe",
+      "cell_context": "A549",
+      "perturbation_type": "drug",
+      "source_manifest": "fda-repurposing-hub-v1",
+      "perturbation": {
+        "label": "Sotorasib (0.5 uM)",
+        "drugs": [
+          "Sotorasib"
+        ],
+        "smiles": [
+          "C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@H](C)C1"
+        ],
+        "doses": [
+          "0.5 uM"
+        ],
+        "class": "KRAS G12C covalent inhibitor (FDA-approved)"
+      },
+      "prompt_sha256": "d89b01c65600555f"
+    },
+    {
+      "id": "k562-myc-bcl2-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "MYC + BCL2 Dual CRISPRi",
+        "genes": [
+          "MYC",
+          "BCL2"
+        ],
+        "rationale": "Oncogene addiction + anti-apoptotic escape"
+      },
+      "prompt_sha256": "37651b1e32cbfba1"
+    },
+    {
+      "id": "k562-myc-mcl1-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "MYC + MCL1 Dual CRISPRi",
+        "genes": [
+          "MYC",
+          "MCL1"
+        ],
+        "rationale": "MYC-driven synthetic lethality with MCL1"
+      },
+      "prompt_sha256": "a233936c6dc7d944"
+    },
+    {
+      "id": "k562-kras-ptpn11-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "KRAS + PTPN11 Dual CRISPRi",
+        "genes": [
+          "KRAS",
+          "PTPN11"
+        ],
+        "rationale": "MAPK feedback bypass (PTPN11/SHP2)"
+      },
+      "prompt_sha256": "0ab8a1f3c8bfb16d"
+    },
+    {
+      "id": "k562-tp53-mdm2-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "TP53 + MDM2 Dual CRISPRi",
+        "genes": [
+          "TP53",
+          "MDM2"
+        ],
+        "rationale": "p53 reactivation axis"
+      },
+      "prompt_sha256": "83b1acef7e9e0f2d"
+    },
+    {
+      "id": "k562-egfr-met-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "EGFR + MET Dual CRISPRi",
+        "genes": [
+          "EGFR",
+          "MET"
+        ],
+        "rationale": "RTK bypass resistance pair"
+      },
+      "prompt_sha256": "85aff535d9e341d9"
+    },
+    {
+      "id": "k562-brca1-parp1-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "BRCA1 + PARP1 Dual CRISPRi",
+        "genes": [
+          "BRCA1",
+          "PARP1"
+        ],
+        "rationale": "Canonical homologous recombination synthetic lethality"
+      },
+      "prompt_sha256": "5d4319143b70c501"
+    },
+    {
+      "id": "k562-ezh2-arid1a-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "EZH2 + ARID1A Dual CRISPRi",
+        "genes": [
+          "EZH2",
+          "ARID1A"
+        ],
+        "rationale": "SWI/SNF vs PRC2 epigenetic synthetic lethality"
+      },
+      "prompt_sha256": "5d28c10d463073ff"
+    },
+    {
+      "id": "k562-cd274-stat1-dual-crispri",
+      "campaign_id": "dual-crispr-k562",
+      "priority": 3,
+      "points": 25,
+      "dataset": "k562",
+      "cell_context": "K562",
+      "perturbation_type": "dual_crispr",
+      "source_manifest": "cosmic-depmap-pairs-v1",
+      "perturbation": {
+        "label": "CD274 + STAT1 Dual CRISPRi",
+        "genes": [
+          "CD274",
+          "STAT1"
+        ],
+        "rationale": "PD-L1 / IFN-gamma immune visibility axis"
+      },
+      "prompt_sha256": "35e5c8d54d3a4958"
+    }
+  ]
+}

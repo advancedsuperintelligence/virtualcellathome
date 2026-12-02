@@ -1,0 +1,2178 @@
+/**
+ * VirtualCellAtHome — Cloudflare Worker Edge Control Plane & Dark-Lab Web App
+ * Public Identity: @advancedsuperintelligence
+ * License: 0BSD (code) / CC0-1.0 (data)
+ */
+
+import {
+  ActiveLeaseRecord,
+  CUSTOM_POINTS,
+  PRIORITY_POINTS,
+  evaluateSingleRunPublish,
+  extractSubmitItems,
+  normalizeSubmitItem,
+  parseLeaseBatchSize,
+  parseStringFilterList,
+  pointsForTaskId,
+  selectTasksForLease,
+} from "./consensus";
+import {
+  CELLGEMMA_CONTEXTS,
+  GENE_SYMBOL_RE,
+  fetchGeneInfo,
+  fetchPubChemDrugInfo,
+  resolveCanonicalDrug,
+  resolveCanonicalGene,
+} from "./validation";
+import {
+  decodeStage1Entries,
+  packStage1Base64,
+  unpackStage1Base64,
+  Stage1GeneEntry,
+  UnpackStage1Options,
+} from "./decoder";
+import { scorePathwayFingerprint } from "./pathways";
+import { ensureSeeded } from "./seed";
+import {
+  BountyRow,
+  CampaignRow,
+  ContributorRow,
+  DrugTaskSummary,
+  ExclusionRow,
+  PUBLIC_API_URL,
+  ReverseGeneHit,
+  SiteTelemetry,
+  TaskRow,
+  buildCoverageCatalog,
+  extractDrugNames,
+  perturbationLabel,
+  renderAtlasPage,
+  renderBountiesPage,
+  renderContributePage,
+  renderCoveragePage,
+  renderDrugPage,
+  renderFeedbackPage,
+  renderGenePage,
+  renderGuidePage,
+  renderHomePage,
+  renderProfilePage,
+  renderRunPage,
+} from "./ui";
+
+export interface Env {
+  DB: D1Database;
+  ATLAS_BUCKET?: R2Bucket;
+  ASSETS?: Fetcher;
+  GITHUB_REPO?: string;
+  OPENBOUNDS_URL?: string;
+  CALIBRATION_SECRET?: string;
+}
+
+const DEFAULT_OPENBOUNDS_URL = "https://openbounds.advancedsuperintelligence.workers.dev";
+const LEASE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const DEFAULT_LEASE_BATCH = 8;
+const MAX_LEASE_BATCH = 50;
+const HANDLE_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})$/;
+const MCP_PROTOCOL_VERSION = "2025-03-26";
+const PUBLISHED_STATUS_SQL = "status IN ('published', 'consensus_3')";
+
+function isPublishedStatus(status: string): boolean {
+  return status === "published" || status === "consensus_3";
+}
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+};
+
+function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
+  return new Response(JSON.stringify(data, null, 2), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...SECURITY_HEADERS,
+      ...(extraHeaders ?? {}),
+    },
+  });
+}
+
+function htmlResponse(html: string, status = 200, cacheControl = "public, max-age=15"): Response {
+  return new Response(html, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": cacheControl,
+      ...SECURITY_HEADERS,
+    },
+  });
+}
+
+function textResponse(text: string, status = 200, contentType = "text/plain; charset=utf-8"): Response {
+  return new Response(text, {
+    status,
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=60",
+      ...SECURITY_HEADERS,
+    },
+  });
+}
+
+function computeMedallionTier(points: number): string {
+  if (points >= 1000) return "Diamond";
+  if (points >= 300) return "Gold";
+  if (points >= 150) return "Silver";
+  return "Bronze";
+}
+
+function randomId(prefix: string): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${prefix}_${hex}`;
+}
+
+export async function sha256Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const hashBuf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Hash CF-Connecting-IP (SHA-256 truncated to 16 hex chars). Never stores raw IPs!
+ */
+export async function hashRequestIp(request: Request): Promise<string> {
+  const rawIp =
+    request.headers.get("CF-Connecting-IP")?.trim() ||
+    request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ||
+    "local-dev";
+  const fullHash = await sha256Hex(`vcah-ip-v1:${rawIp}`);
+  return fullHash.slice(0, 16);
+}
+
+let schemaUpgradePromise: Promise<void> | null = null;
+
+/**
+ * Gracefully upgrades existing remote/local D1 schemas without requiring manual migration:
+ * - Adds `submissions.ip_hash` if missing
+ * - Creates `feedback` table if missing
+ * - Updates legacy campaign descriptions to remove stale 3/3 quorum wording
+ */
+async function ensureSchemaUpgrades(db: D1Database): Promise<void> {
+  if (schemaUpgradePromise) return schemaUpgradePromise;
+  schemaUpgradePromise = (async () => {
+    try {
+      await db.prepare("ALTER TABLE submissions ADD COLUMN ip_hash TEXT").run();
+    } catch {
+      // Column already exists or submissions table not created yet
+    }
+    try {
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_submissions_task_ip ON submissions(task_id, ip_hash)").run();
+    } catch {
+      // Ignore if table not ready
+    }
+    try {
+      await db
+        .prepare(
+          `UPDATE campaigns
+           SET description = 'Academic and independent biologists nominate unmeasured drug combinations, rare-disease knockdowns, and cell-state switches for open in silico virtual screening.'
+           WHERE id = 'open-biologist-bounties' AND description LIKE '%3/3%'`
+        )
+        .run();
+    } catch {
+      // Ignore if campaigns table not ready
+    }
+    try {
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS feedback (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             category TEXT NOT NULL CHECK (category IN ('bug', 'feature', 'dataset', 'anomaly')),
+             handle TEXT NOT NULL,
+             message TEXT NOT NULL,
+             page_url TEXT,
+             ip_hash TEXT,
+             created_at TEXT NOT NULL
+           )`
+        )
+        .run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at DESC)").run();
+      await db.prepare("CREATE INDEX IF NOT EXISTS idx_feedback_ip_created ON feedback(ip_hash, created_at DESC)").run();
+    } catch {
+      schemaUpgradePromise = null;
+    }
+  })();
+  return schemaUpgradePromise;
+}
+
+async function getTelemetry(db: D1Database): Promise<SiteTelemetry> {
+  const [tasksAgg, volRow, exclRow, bountyRow] = await Promise.all([
+    db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN ${PUBLISHED_STATUS_SQL} THEN 1 ELSE 0 END) AS published_tasks,
+           SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued_tasks,
+           SUM(CASE WHEN status = 'queued' AND UPPER(cell_context) IN ('A549', 'K562') THEN 1 ELSE 0 END) AS runnable_a549_k562_queued
+         FROM tasks`
+      )
+      .first<{ published_tasks: number; queued_tasks: number; runnable_a549_k562_queued: number }>(),
+    db.prepare("SELECT COUNT(*) AS cnt FROM contributors").first<{ cnt: number }>(),
+    db.prepare("SELECT COUNT(*) AS cnt FROM exclusion_index").first<{ cnt: number }>(),
+    db.prepare("SELECT COUNT(*) AS cnt FROM bounties").first<{ cnt: number }>(),
+  ]);
+
+  return {
+    published_tasks: Number(tasksAgg?.published_tasks ?? 0),
+    queued_tasks: Number(tasksAgg?.queued_tasks ?? 0),
+    runnable_a549_k562_queued: Number(tasksAgg?.runnable_a549_k562_queued ?? 0),
+    volunteers: Number(volRow?.cnt ?? 0),
+    exclusion_entries: Number(exclRow?.cnt ?? 0),
+    bounties_count: Number(bountyRow?.cnt ?? 0),
+  };
+}
+
+async function getCampaignsWithCounts(db: D1Database): Promise<CampaignRow[]> {
+  const res = await db
+    .prepare(
+      `SELECT c.*,
+         COALESCE(SUM(CASE WHEN t.status IN ('published', 'consensus_3') THEN 1 ELSE 0 END), 0) AS published_count,
+         COALESCE(SUM(CASE WHEN t.status = 'queued' THEN 1 ELSE 0 END), 0) AS queued_count
+       FROM campaigns c
+       LEFT JOIN tasks t ON t.campaign_id = c.id
+       GROUP BY c.id
+       ORDER BY c.priority DESC, c.id ASC`
+    )
+    .all<CampaignRow>();
+  return res.results ?? [];
+}
+
+const datasetVocabCache = new Map<string, Promise<UnpackStage1Options>>();
+
+function normalizeDatasetAssetKey(dataset: string): "tahoe" | "k562" {
+  const ds = dataset.toLowerCase();
+  if (ds.includes("k562") || ds.includes("replogle") || ds.includes("norman")) return "k562";
+  return "tahoe";
+}
+
+async function loadDatasetUnpackOptions(
+  env: Env,
+  origin: string,
+  dataset: string
+): Promise<UnpackStage1Options> {
+  const key = normalizeDatasetAssetKey(dataset);
+  const existing = datasetVocabCache.get(key);
+  if (existing) return existing;
+
+  const p = (async (): Promise<UnpackStage1Options> => {
+    if (!env.ASSETS) return {};
+    try {
+      const [genesResp, baseResp] = await Promise.all([
+        env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_genes.json`)),
+        env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_baseline_0.json`)),
+      ]);
+      const genes = genesResp.ok ? ((await genesResp.json()) as string[]) : undefined;
+      const baseJson = baseResp.ok
+        ? ((await baseResp.json()) as { ctrl_expr?: number[] })
+        : undefined;
+      return {
+        genes,
+        baselineCtrlExpr: Array.isArray(baseJson?.ctrl_expr) ? baseJson.ctrl_expr : undefined,
+      };
+    } catch {
+      return {};
+    }
+  })();
+
+  datasetVocabCache.set(key, p);
+  return p;
+}
+
+const INFO_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const FALLBACK_CACHE_TTL_SECONDS = 300; // 5 minutes
+
+let hgncVocabSetPromise: Promise<Set<string> | null> | null = null;
+
+async function loadHgncVocabSet(env: Env, origin: string): Promise<Set<string> | null> {
+  if (hgncVocabSetPromise) return hgncVocabSetPromise;
+  hgncVocabSetPromise = (async () => {
+    const opts = await loadDatasetUnpackOptions(env, origin, "tahoe");
+    if (Array.isArray(opts.genes) && opts.genes.length > 0) {
+      return new Set(opts.genes.map((g) => String(g).trim().toUpperCase()));
+    }
+    return null;
+  })();
+  return hgncVocabSetPromise;
+}
+
+export interface WetlabCatalogData {
+  tahoe_drugs?: Array<{ name?: string } | string>;
+  replogle_genes?: string[];
+  sciplex_drugs?: string[];
+  parse_cytokines?: string[];
+  dong_cytokines?: string[];
+}
+
+export interface WetlabCatalogIndex {
+  tahoeDrugs: Map<string, string>;
+  replogleGenes: Map<string, string>;
+  sciplexDrugs: Map<string, string>;
+  parseCytokines: Map<string, string>;
+  dongCytokines: Map<string, string>;
+  totalIndexed: number;
+}
+
+export interface WetlabCatalogExclusionHit {
+  dataset: "tahoe" | "replogle" | "sciplex" | "parse" | "dong";
+  dataset_label: string;
+  matched_name: string;
+  message: string;
+}
+
+function addCatalogEntry(map: Map<string, string>, rawName: string, stripParenthetical: boolean): void {
+  const display = rawName.trim();
+  if (!display) return;
+  const lower = display.toLowerCase();
+  if (!map.has(lower)) map.set(lower, display);
+  if (stripParenthetical) {
+    // Strip trailing salt/alias parentheticals like "Panobinostat (LBH589)" -> "panobinostat"
+    // while keeping leading stereochemical prefixes like "(R)-Verapamil".
+    const parenIdx = display.indexOf(" (");
+    if (parenIdx >= 3) {
+      const base = display.slice(0, parenIdx).trim().toLowerCase();
+      if (base.length >= 3 && !map.has(base)) {
+        map.set(base, display);
+      }
+    }
+  }
+}
+
+export function buildWetlabCatalogIndex(data: WetlabCatalogData): WetlabCatalogIndex {
+  const tahoeDrugs = new Map<string, string>();
+  const replogleGenes = new Map<string, string>();
+  const sciplexDrugs = new Map<string, string>();
+  const parseCytokines = new Map<string, string>();
+  const dongCytokines = new Map<string, string>();
+
+  for (const entry of data.tahoe_drugs ?? []) {
+    const name = typeof entry === "string" ? entry : entry?.name ?? "";
+    addCatalogEntry(tahoeDrugs, name, true);
+  }
+  for (const gene of data.replogle_genes ?? []) {
+    addCatalogEntry(replogleGenes, String(gene), false);
+  }
+  for (const drug of data.sciplex_drugs ?? []) {
+    addCatalogEntry(sciplexDrugs, String(drug), true);
+  }
+  for (const cyto of data.parse_cytokines ?? []) {
+    addCatalogEntry(parseCytokines, String(cyto), false);
+  }
+  for (const cyto of data.dong_cytokines ?? []) {
+    addCatalogEntry(dongCytokines, String(cyto), false);
+  }
+
+  return {
+    tahoeDrugs,
+    replogleGenes,
+    sciplexDrugs,
+    parseCytokines,
+    dongCytokines,
+    totalIndexed:
+      (data.tahoe_drugs?.length ?? 0) +
+      (data.replogle_genes?.length ?? 0) +
+      (data.sciplex_drugs?.length ?? 0) +
+      (data.parse_cytokines?.length ?? 0) +
+      (data.dong_cytokines?.length ?? 0),
+  };
+}
+
+export function checkWetlabCatalogExclusion(
+  index: WetlabCatalogIndex | null,
+  opts: {
+    dataset: string;
+    cellContext?: string;
+    mode: string;
+    candidates: string[];
+  }
+): WetlabCatalogExclusionHit | null {
+  if (!index || !opts.candidates.length) return null;
+  const ds = opts.dataset.trim().toLowerCase();
+  const ctx = (opts.cellContext ?? "").trim().toLowerCase();
+  const mode = opts.mode.trim().toLowerCase();
+  const keys = Array.from(
+    new Set(
+      opts.candidates
+        .map((c) => c.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+  if (!keys.length) return null;
+
+  const lookup = (map: Map<string, string>): string | null => {
+    for (const k of keys) {
+      const hit = map.get(k);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  if (mode === "single_drug") {
+    if (ds === "tahoe") {
+      const hit = lookup(index.tahoeDrugs);
+      if (hit) {
+        return {
+          dataset: "tahoe",
+          dataset_label: "Tahoe-100M",
+          matched_name: hit,
+          message: `Already measured in Tahoe-100M wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+        };
+      }
+    }
+    if (ds === "sciplex" || ctx === "a549" || ctx === "k562" || ctx === "mcf7") {
+      const hit = lookup(index.sciplexDrugs);
+      if (hit) {
+        return {
+          dataset: "sciplex",
+          dataset_label: "sci-Plex3",
+          matched_name: hit,
+          message: `Already measured in sci-Plex3 wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+        };
+      }
+    }
+  } else if (mode === "single_crispr") {
+    if (
+      ds === "k562" ||
+      ds === "replogle" ||
+      ds === "rpe1" ||
+      ds === "hepg2" ||
+      ds === "jurkat" ||
+      ctx === "k562" ||
+      ctx === "rpe1" ||
+      ctx === "hepg2" ||
+      ctx === "jurkat"
+    ) {
+      const hit = lookup(index.replogleGenes);
+      if (hit) {
+        return {
+          dataset: "replogle",
+          dataset_label: "Replogle-Nadig CRISPRi",
+          matched_name: hit,
+          message: `Already measured in Replogle-Nadig CRISPRi wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+        };
+      }
+    }
+  } else if (mode === "cytokine" || ds === "parse" || ds === "dong") {
+    if (ds === "parse" || ctx.includes("pbmc")) {
+      const hit = lookup(index.parseCytokines);
+      if (hit) {
+        return {
+          dataset: "parse",
+          dataset_label: "Parse 10M PBMC",
+          matched_name: hit,
+          message: `Already measured in Parse 10M PBMC wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+        };
+      }
+    }
+    if (ds === "dong" || ctx.includes("pbmc")) {
+      const hit = lookup(index.dongCytokines);
+      if (hit) {
+        return {
+          dataset: "dong",
+          dataset_label: "Dong PBMC Cytokine",
+          matched_name: hit,
+          message: `Already measured in Dong PBMC Cytokine wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+let wetlabCatalogPromise: Promise<WetlabCatalogIndex | null> | null = null;
+
+export async function loadWetlabCatalog(env: Env, origin: string): Promise<WetlabCatalogIndex | null> {
+  if (wetlabCatalogPromise) return wetlabCatalogPromise;
+  wetlabCatalogPromise = (async () => {
+    if (!env.ASSETS) return null;
+    try {
+      const resp = await env.ASSETS.fetch(new Request(`${origin}/assets/data/wetlab_catalog.json`));
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as WetlabCatalogData;
+      return buildWetlabCatalogIndex(data);
+    } catch {
+      wetlabCatalogPromise = null;
+      return null;
+    }
+  })();
+  return wetlabCatalogPromise;
+}
+
+async function handleGeneInfo(
+  rawSymbol: string,
+  cache: Cache | null,
+  ctx: ExecutionContext
+): Promise<Response> {
+  const symbol = rawSymbol.trim().toUpperCase();
+  if (!GENE_SYMBOL_RE.test(symbol)) {
+    return jsonResponse({ error: "Invalid gene symbol", verified: false }, 400);
+  }
+  const payload = await fetchGeneInfo(symbol, cache, ctx);
+  return jsonResponse(payload, 200, {
+    "Cache-Control": `public, max-age=${payload.verified ? INFO_CACHE_TTL_SECONDS : FALLBACK_CACHE_TTL_SECONDS}`,
+  });
+}
+
+async function handleDrugInfo(
+  rawName: string,
+  cache: Cache | null,
+  ctx: ExecutionContext
+): Promise<Response> {
+  const name = rawName.trim();
+  if (!name || name.length > 80) {
+    return jsonResponse({ error: "Invalid drug name", verified: false }, 400);
+  }
+  const payload = await fetchPubChemDrugInfo(name, cache, ctx);
+  return jsonResponse(payload, 200, {
+    "Cache-Control": `public, max-age=${payload.verified ? INFO_CACHE_TTL_SECONDS : FALLBACK_CACHE_TTL_SECONDS}`,
+  });
+}
+
+async function searchReverseGene(
+  env: Env,
+  origin: string,
+  rawSymbol: string
+): Promise<ReverseGeneHit[]> {
+  const target = rawSymbol.trim().toUpperCase();
+  if (!target) return [];
+
+  const res = await env.DB.prepare(
+    `SELECT id, campaign_id, dataset, cell_context, perturbation_type, perturbation_json,
+            mean_rbo, consensus_stage1_b64, consensus_at
+     FROM tasks
+     WHERE ${PUBLISHED_STATUS_SQL} AND consensus_stage1_b64 IS NOT NULL
+     ORDER BY consensus_at DESC
+     LIMIT 500`
+  ).all<TaskRow>();
+
+  const hits: ReverseGeneHit[] = [];
+  for (const t of res.results ?? []) {
+    if (!t.consensus_stage1_b64) continue;
+    try {
+      const unpackOpts = await loadDatasetUnpackOptions(env, origin, t.dataset);
+      const unpacked = await unpackStage1Base64(t.consensus_stage1_b64, unpackOpts);
+      const decoded = decodeStage1Entries(unpacked.entries);
+      for (const row of decoded) {
+        if (row.gene.toUpperCase() === target) {
+          hits.push({
+            task_id: t.id,
+            campaign_id: t.campaign_id,
+            dataset: t.dataset,
+            cell_context: t.cell_context,
+            perturbation_label: perturbationLabel(t.perturbation_json, t.id),
+            perturbation_type: t.perturbation_type,
+            perturbation_json: t.perturbation_json,
+            direction: row.direction,
+            rank: row.rank,
+            predicted_lfc: row.predicted_lfc,
+            predicted_expr: row.predicted_expr,
+            ctrl_expr: row.ctrl_expr,
+            mean_rbo: t.mean_rbo,
+            consensus_at: t.consensus_at,
+          });
+          break;
+        }
+      }
+    } catch {
+      // skip malformed payload
+    }
+  }
+
+  hits.sort((a, b) => Math.abs(b.predicted_lfc) - Math.abs(a.predicted_lfc));
+  return hits;
+}
+
+async function findDrugPublishedTasks(
+  env: Env,
+  origin: string,
+  rawDrugName: string
+): Promise<DrugTaskSummary[]> {
+  const needle = rawDrugName.trim().toLowerCase();
+  if (!needle) return [];
+
+  const res = await env.DB.prepare(
+    `SELECT * FROM tasks
+     WHERE ${PUBLISHED_STATUS_SQL}
+     ORDER BY consensus_at DESC
+     LIMIT 200`
+  ).all<TaskRow>();
+
+  const matches: DrugTaskSummary[] = [];
+  for (const t of res.results ?? []) {
+    const label = perturbationLabel(t.perturbation_json, t.id);
+    const drugs = extractDrugNames(t.perturbation_json, t.perturbation_type);
+    const matchesDrug =
+      drugs.some((d) => d.toLowerCase() === needle || d.toLowerCase().includes(needle)) ||
+      label.toLowerCase().includes(needle);
+    if (!matchesDrug) continue;
+
+    let fingerprint = null;
+    if (t.consensus_stage1_b64) {
+      try {
+        const unpackOpts = await loadDatasetUnpackOptions(env, origin, t.dataset);
+        const unpacked = await unpackStage1Base64(t.consensus_stage1_b64, unpackOpts);
+        const decoded = decodeStage1Entries(unpacked.entries);
+        fingerprint = scorePathwayFingerprint(decoded);
+      } catch {
+        // leave fingerprint null
+      }
+    }
+    matches.push({ task: t, label, drugs, fingerprint });
+  }
+  return matches;
+}
+
+async function handleLease(
+  db: D1Database,
+  body: Record<string, unknown>
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const handle = typeof body.worker_handle === "string" ? body.worker_handle.trim() : "";
+  if (!HANDLE_RE.test(handle)) {
+    return { status: 400, payload: { error: "Invalid worker_handle (alphanumeric, -, _, max 39 chars)" } };
+  }
+  const n = parseLeaseBatchSize(body, DEFAULT_LEASE_BATCH, MAX_LEASE_BATCH);
+  const campaignFilter = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim() : null;
+  const specificTaskId = typeof body.task_id === "string" && body.task_id.trim() ? body.task_id.trim() : null;
+  const supportedContexts = parseStringFilterList(body.supported_contexts);
+  const supportedDatasets = parseStringFilterList(body.supported_datasets);
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + LEASE_TTL_MS).toISOString();
+
+  // Fetch non-expired active leases so different volunteer GPUs don't duplicate the same queued task
+  const activeLeaseRows = (
+    await db
+      .prepare("SELECT worker_handle, task_ids_json FROM leases WHERE expires_at > ?")
+      .bind(nowIso)
+      .all<{ worker_handle: string; task_ids_json: string }>()
+  ).results ?? [];
+
+  const activeLeases: ActiveLeaseRecord[] = [];
+  for (const r of activeLeaseRows) {
+    try {
+      const ids = JSON.parse(r.task_ids_json);
+      if (Array.isArray(ids)) {
+        activeLeases.push({ worker_handle: r.worker_handle, task_ids: ids.map(String) });
+      }
+    } catch {
+      // ignore malformed lease json
+    }
+  }
+
+  let poolRows: TaskRow[] = [];
+  if (specificTaskId) {
+    const specific = await db
+      .prepare(
+        `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type, perturbation_json, prompt_sha256, created_at
+         FROM tasks
+         WHERE id = ?
+           AND status = 'queued'
+         LIMIT 1`
+      )
+      .bind(specificTaskId)
+      .all<TaskRow>();
+    poolRows = specific.results ?? [];
+  } else {
+    // Lease queued tasks cleanly: Frontier Priority Queue (+25 pts) first, then custom-* (+5 pts), oldest first.
+    const hasFilter = Boolean(supportedContexts?.length || supportedDatasets?.length);
+    const poolLimit = hasFilter ? Math.min(500, Math.max(n * 8, 120)) : Math.min(300, Math.max(n * 4, 60));
+    const sql = campaignFilter
+      ? `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type, perturbation_json, prompt_sha256, created_at
+         FROM tasks
+         WHERE status = 'queued'
+           AND campaign_id = ?
+         ORDER BY CASE WHEN id LIKE 'custom-%' THEN 1 ELSE 0 END ASC,
+                  created_at ASC
+         LIMIT ?`
+      : `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type, perturbation_json, prompt_sha256, created_at
+         FROM tasks
+         WHERE status = 'queued'
+         ORDER BY CASE WHEN id LIKE 'custom-%' THEN 1 ELSE 0 END ASC,
+                  created_at ASC
+         LIMIT ?`;
+    const stmt = campaignFilter
+      ? db.prepare(sql).bind(campaignFilter, poolLimit)
+      : db.prepare(sql).bind(poolLimit);
+    poolRows = (await stmt.all<TaskRow>()).results ?? [];
+  }
+
+  const candidates = selectTasksForLease(poolRows, {
+    workerHandle: handle,
+    limit: specificTaskId ? 1 : n,
+    activeLeases,
+    supportedContexts: specificTaskId ? undefined : supportedContexts,
+    supportedDatasets: specificTaskId ? undefined : supportedDatasets,
+  });
+
+  const leaseId = randomId("lease");
+  const taskIds = candidates.map((t) => t.id);
+
+  if (taskIds.length > 0) {
+    await db
+      .prepare(
+        `INSERT INTO leases (lease_id, worker_handle, task_ids_json, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .bind(leaseId, handle, JSON.stringify(taskIds), expiresAt, nowIso)
+      .run();
+  }
+
+  return {
+    status: 200,
+    payload: {
+      lease_id: leaseId,
+      worker_handle: handle,
+      expires_at: expiresAt,
+      count: candidates.length,
+      dispatch_policy: "frontier_priority_single_run",
+      tasks: candidates.map((t) => ({
+        id: t.id,
+        campaign_id: t.campaign_id,
+        status: t.status,
+        dataset: t.dataset,
+        cell_context: t.cell_context,
+        perturbation_type: t.perturbation_type,
+        perturbation: JSON.parse(t.perturbation_json),
+        prompt_sha256: t.prompt_sha256,
+        reward_points: pointsForTaskId(t.id),
+      })),
+    },
+  };
+}
+
+async function handleSubmit(
+  env: Env,
+  origin: string,
+  request: Request,
+  body: Record<string, unknown>
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const handle = typeof body.worker_handle === "string" ? body.worker_handle.trim() : "";
+  const gpuModel = typeof body.gpu_model === "string" && body.gpu_model.trim() ? body.gpu_model.trim().slice(0, 80) : "Unknown GPU";
+  const modelSha = typeof body.model_sha === "string" && body.model_sha.trim() ? body.model_sha.trim().slice(0, 64) : "cellgemma-bf16";
+
+  if (!HANDLE_RE.test(handle)) {
+    return { status: 400, payload: { error: "Invalid worker_handle" } };
+  }
+
+  const rawItems = extractSubmitItems(body);
+
+  if (rawItems.length === 0 || rawItems.length > MAX_LEASE_BATCH) {
+    return { status: 400, payload: { error: `Provide between 1 and ${MAX_LEASE_BATCH} submissions` } };
+  }
+
+  const ipHash = await hashRequestIp(request);
+  const nowIso = new Date().toISOString();
+  const results: Record<string, unknown>[] = [];
+
+  // Ensure contributor row exists
+  await env.DB.prepare(
+    `INSERT INTO contributors (handle, gpu_model, tasks_submitted, consensus_matches, points, medallion_tier, last_seen_at)
+     VALUES (?, ?, 0, 0, 0, 'Bronze', ?)
+     ON CONFLICT(handle) DO UPDATE SET gpu_model = excluded.gpu_model, last_seen_at = excluded.last_seen_at`
+  )
+    .bind(handle, gpuModel, nowIso)
+    .run();
+
+  for (const item of rawItems) {
+    const normalized = normalizeSubmitItem(item);
+    const taskId = normalized.taskId;
+    if (!taskId) {
+      results.push({ ok: false, error: "Missing task_id" });
+      continue;
+    }
+
+    const task = await env.DB.prepare("SELECT * FROM tasks WHERE id = ?").bind(taskId).first<TaskRow>();
+    if (!task) {
+      results.push({ task_id: taskId, ok: false, error: "Task not found" });
+      continue;
+    }
+
+    const unpackOpts = await loadDatasetUnpackOptions(env, origin, task.dataset);
+    let stage1B64 = normalized.stage1B64;
+    let entries: Stage1GeneEntry[] = [];
+    let nUp = 0;
+    let nDown = 0;
+
+    if (stage1B64) {
+      try {
+        const unpacked = await unpackStage1Base64(stage1B64, unpackOpts);
+        entries = unpacked.entries;
+        nUp = unpacked.n_up;
+        nDown = unpacked.n_down;
+      } catch (err) {
+        results.push({ task_id: taskId, ok: false, error: `Invalid stage1 payload: ${String(err)}` });
+        continue;
+      }
+    } else if (Array.isArray(item.entries)) {
+      entries = (item.entries as Stage1GeneEntry[]).filter(
+        (e) => e && typeof e.gene === "string" && (e.direction === "up" || e.direction === "down")
+      );
+      if (entries.length === 0) {
+        results.push({ task_id: taskId, ok: false, error: "Empty entries array" });
+        continue;
+      }
+      stage1B64 = packStage1Base64(entries);
+      nUp = entries.filter((e) => e.direction === "up").length;
+      nDown = entries.filter((e) => e.direction === "down").length;
+    } else {
+      results.push({ task_id: taskId, ok: false, error: "Must provide stage1_b64, stage1_int16_gz_b64, receipt_b64, or entries[]" });
+      continue;
+    }
+
+    const evaluation = evaluateSingleRunPublish(
+      { worker_handle: handle, gpu_model: gpuModel, model_sha: modelSha, entries },
+      taskId
+    );
+    if (evaluation.status !== "published") {
+      results.push({ task_id: taskId, ok: false, error: evaluation.reason });
+      continue;
+    }
+
+    const packedBytes = Math.ceil((stage1B64.length * 3) / 4);
+    const r2Key = `receipts/${taskId}/${handle}.vcah.b64`;
+
+    if (env.ATLAS_BUCKET) {
+      try {
+        await env.ATLAS_BUCKET.put(r2Key, stage1B64, {
+          customMetadata: { task_id: taskId, worker_handle: handle, model_sha: modelSha },
+        });
+      } catch {
+        // Non-fatal in local dev without R2 credentials
+      }
+    }
+
+    const alreadyPublished = isPublishedStatus(task.status);
+
+    // Record submission (gracefully allow replicate submissions on already-published tasks)
+    try {
+      await env.DB.prepare(
+        `INSERT INTO submissions
+         (task_id, worker_handle, gpu_model, model_sha, r2_receipt_key, n_up, n_down, packed_bytes, stage1_b64, ip_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(taskId, handle, gpuModel, modelSha, r2Key, nUp, nDown, packedBytes, stage1B64, ipHash, nowIso)
+        .run();
+    } catch {
+      if (alreadyPublished) {
+        results.push({
+          task_id: taskId,
+          ok: true,
+          status: "published",
+          already_published: true,
+          public_visible: true,
+          reward_points: 0,
+          atlas_url: `/atlas?task=${encodeURIComponent(taskId)}`,
+          reason: "Task was already published by this handle.",
+        });
+        continue;
+      }
+      results.push({ task_id: taskId, ok: false, error: "Duplicate submission by this handle for task" });
+      continue;
+    }
+
+    if (alreadyPublished) {
+      await env.DB.prepare(
+        "UPDATE contributors SET tasks_submitted = tasks_submitted + 1, last_seen_at = ? WHERE handle = ?"
+      )
+        .bind(nowIso, handle)
+        .run();
+      results.push({
+        task_id: taskId,
+        ok: true,
+        status: "published",
+        already_published: true,
+        public_visible: true,
+        reward_points: 0,
+        atlas_url: `/atlas?task=${encodeURIComponent(taskId)}`,
+        reason: "Task was already published; replicate submission recorded.",
+      });
+      continue;
+    }
+
+    // Immediate single-run publish!
+    const publishedR2Key = `published/${task.dataset}/${taskId}.vcah`;
+    if (env.ATLAS_BUCKET) {
+      try {
+        await env.ATLAS_BUCKET.put(publishedR2Key, stage1B64, {
+          customMetadata: {
+            task_id: taskId,
+            worker_handle: handle,
+            model_sha: modelSha,
+          },
+        });
+      } catch {
+        // non-fatal
+      }
+    }
+
+    const rewardPoints = evaluation.awarded_points;
+    const cur = await env.DB.prepare("SELECT points FROM contributors WHERE handle = ?")
+      .bind(handle)
+      .first<{ points: number }>();
+    const nextPts = Number(cur?.points ?? 0) + rewardPoints;
+    const tier = computeMedallionTier(nextPts);
+
+    const buildPublishBatch = (targetStatus: "published" | "consensus_3"): D1PreparedStatement[] => [
+      env.DB.prepare(
+        `UPDATE tasks
+         SET status = ?,
+             r2_consensus_key = ?,
+             mean_rbo = NULL,
+             mean_pearson_r = NULL,
+             top_up_preview = ?,
+             top_down_preview = ?,
+             consensus_stage1_b64 = ?,
+             consensus_at = ?,
+             updated_at = ?
+         WHERE id = ?`
+      ).bind(
+        targetStatus,
+        publishedR2Key,
+        JSON.stringify(evaluation.decoded_preview_up),
+        JSON.stringify(evaluation.decoded_preview_down),
+        stage1B64,
+        nowIso,
+        nowIso,
+        taskId
+      ),
+      env.DB.prepare(
+        `UPDATE contributors
+         SET tasks_submitted = tasks_submitted + 1,
+             consensus_matches = consensus_matches + 1,
+             points = ?,
+             medallion_tier = ?,
+             last_seen_at = ?
+         WHERE handle = ?`
+      ).bind(nextPts, tier, nowIso, handle),
+    ];
+
+    try {
+      await env.DB.batch(buildPublishBatch("published"));
+    } catch (err) {
+      // Fallback for legacy remote D1 tables whose CHECK constraint predates 'published'
+      if (String(err).includes("CHECK constraint")) {
+        await env.DB.batch(buildPublishBatch("consensus_3"));
+      } else {
+        throw err;
+      }
+    }
+
+    results.push({
+      task_id: taskId,
+      ok: true,
+      status: "published",
+      public_visible: true,
+      reward_points: rewardPoints,
+      atlas_url: `/atlas?task=${encodeURIComponent(taskId)}`,
+      reason: evaluation.reason,
+    });
+  }
+
+  return {
+    status: 200,
+    payload: {
+      worker_handle: handle,
+      accepted: results.filter((r) => r.ok).length,
+      results,
+    },
+  };
+}
+
+function slugifyPart(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+}
+
+function compactDose(dose: string): string {
+  return dose.trim().replace(/\s+/g, "").toLowerCase();
+}
+
+async function handleCustomTask(
+  env: Env,
+  origin: string,
+  body: Record<string, unknown>,
+  cache: Cache | null,
+  ctx: ExecutionContext
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const db = env.DB;
+  const datasetRaw = typeof body.dataset === "string" ? body.dataset.trim().toLowerCase() : "tahoe";
+  const cellContextRaw = typeof body.cell_context === "string" ? body.cell_context.trim() : "";
+
+  const matchedCtx = CELLGEMMA_CONTEXTS.find((c) => c.dataset.toLowerCase() === datasetRaw);
+  if (matchedCtx && !matchedCtx.active) {
+    return {
+      status: 400,
+      payload: {
+        error: `${matchedCtx.label}'s ~22 KB decoder is already in google/cellgemma-e4b and is onboarding its public baseline control vector. Upvote or request priority at /feedback?category=dataset&context=${encodeURIComponent(
+          matchedCtx.dataset
+        )}.`,
+        onboarding: true,
+        feedback_url: `/feedback?category=dataset&context=${encodeURIComponent(matchedCtx.dataset)}`,
+      },
+    };
+  }
+
+  const allowedContexts: Record<string, { dataset: string; cell_context: string }> = {
+    tahoe: { dataset: "tahoe", cell_context: cellContextRaw || "A549" },
+    k562: { dataset: "k562", cell_context: cellContextRaw || "K562" },
+  };
+  const ctxInfo = allowedContexts[datasetRaw];
+  if (!ctxInfo) {
+    return { status: 400, payload: { error: "Unsupported cell context. Use 'tahoe' (A549) or 'k562' (K562)." } };
+  }
+  const dataset = ctxInfo.dataset;
+  const cellContext = ctxInfo.cell_context;
+
+  const mode = typeof body.mode === "string" ? body.mode.trim().toLowerCase() : "single_drug";
+  let perturbationType: "drug" | "crispr" | "combo";
+  let label = "";
+  let slugBase = "";
+  let perturbationObj: Record<string, unknown>;
+  const exclusionKeys: string[] = [];
+  const catalogCandidates: string[] = [];
+
+  if (mode === "single_drug") {
+    const rawDrug = typeof body.drug === "string" ? body.drug.trim().slice(0, 80) : "";
+    const dose = typeof body.dose === "string" && body.dose.trim() ? body.dose.trim().slice(0, 32) : "5 uM";
+    if (!rawDrug) {
+      return { status: 400, payload: { error: "Please enter a drug name." } };
+    }
+    const resolved = await resolveCanonicalDrug(rawDrug, { cache, ctx });
+    if (!resolved.ok || !resolved.canonical_name || !resolved.canonical_smiles) {
+      return {
+        status: 400,
+        payload: {
+          error:
+            resolved.error ||
+            `Unrecognized drug '${rawDrug}'. Check spelling or select from the verified FDA catalog.`,
+        },
+      };
+    }
+    const drug = resolved.canonical_name;
+    const canonicalSmiles = resolved.canonical_smiles;
+    perturbationType = "drug";
+    label = `${drug} (${dose})`;
+    slugBase = `${dataset}-${slugifyPart(cellContext)}-${slugifyPart(drug)}-${slugifyPart(dose)}`;
+    perturbationObj = {
+      source: "user-custom",
+      label,
+      drug,
+      drugs: [drug],
+      dose,
+      doses: [dose],
+      smiles: canonicalSmiles,
+      ...(resolved.cid ? { pubchem_cid: resolved.cid } : {}),
+      ...(resolved.molecular_formula ? { molecular_formula: resolved.molecular_formula } : {}),
+      drug_verified_source: resolved.source,
+    };
+    exclusionKeys.push(`${drug.toLowerCase()}|${compactDose(dose)}`);
+    exclusionKeys.push(`${drug.toLowerCase()}|${dose.toLowerCase()}`);
+    exclusionKeys.push(drug.toLowerCase());
+    catalogCandidates.push(drug, rawDrug);
+    if (rawDrug.toLowerCase() !== drug.toLowerCase()) {
+      exclusionKeys.push(`${rawDrug.toLowerCase()}|${compactDose(dose)}`);
+      exclusionKeys.push(rawDrug.toLowerCase());
+    }
+  } else if (mode === "drug_combo") {
+    const rawDrugA = typeof body.drug_a === "string" ? body.drug_a.trim().slice(0, 80) : "";
+    const rawDrugB = typeof body.drug_b === "string" ? body.drug_b.trim().slice(0, 80) : "";
+    const doseA = typeof body.dose_a === "string" && body.dose_a.trim() ? body.dose_a.trim().slice(0, 32) : "1 uM";
+    const doseB = typeof body.dose_b === "string" && body.dose_b.trim() ? body.dose_b.trim().slice(0, 32) : "1 uM";
+    if (!rawDrugA || !rawDrugB) {
+      return { status: 400, payload: { error: "Please enter both Drug A and Drug B." } };
+    }
+    const [resA, resB] = await Promise.all([
+      resolveCanonicalDrug(rawDrugA, { cache, ctx }),
+      resolveCanonicalDrug(rawDrugB, { cache, ctx }),
+    ]);
+    if (!resA.ok || !resA.canonical_name || !resA.canonical_smiles) {
+      return {
+        status: 400,
+        payload: {
+          error:
+            resA.error ||
+            `Unrecognized drug '${rawDrugA}'. Check spelling or select from the verified FDA catalog.`,
+        },
+      };
+    }
+    if (!resB.ok || !resB.canonical_name || !resB.canonical_smiles) {
+      return {
+        status: 400,
+        payload: {
+          error:
+            resB.error ||
+            `Unrecognized drug '${rawDrugB}'. Check spelling or select from the verified FDA catalog.`,
+        },
+      };
+    }
+    const drugA = resA.canonical_name;
+    const drugB = resB.canonical_name;
+    if (drugA.toLowerCase() === drugB.toLowerCase()) {
+      return { status: 400, payload: { error: "Drug A and Drug B must be two different compounds." } };
+    }
+    perturbationType = "combo";
+    label = `${drugA} (${doseA}) + ${drugB} (${doseB})`;
+    const pairSorted = [slugifyPart(drugA), slugifyPart(drugB)].sort();
+    slugBase = `${dataset}-${slugifyPart(cellContext)}-${pairSorted[0]}-${pairSorted[1]}`;
+    perturbationObj = {
+      source: "user-custom",
+      label,
+      drugs: [drugA, drugB],
+      doses: [doseA, doseB],
+      smiles: [resA.canonical_smiles, resB.canonical_smiles],
+      pubchem_cids: [resA.cid ?? null, resB.cid ?? null],
+      drug_verified_sources: [resA.source, resB.source],
+    };
+    exclusionKeys.push(`${drugA.toLowerCase()}+${drugB.toLowerCase()}`);
+    exclusionKeys.push(`${drugB.toLowerCase()}+${drugA.toLowerCase()}`);
+  } else if (mode === "single_crispr") {
+    const rawGene = typeof body.gene === "string" ? body.gene.trim() : "";
+    const modality = typeof body.modality === "string" && body.modality.trim() ? body.modality.trim().slice(0, 24) : "CRISPRi";
+    const hgncVocab = await loadHgncVocabSet(env, origin);
+    const resGene = await resolveCanonicalGene(rawGene, { hgncVocab, cache, ctx });
+    if (!resGene.ok || !resGene.symbol) {
+      return {
+        status: 400,
+        payload: {
+          error:
+            resGene.error ||
+            `Unrecognized HGNC gene symbol '${rawGene}'. Check spelling or select from the 19,720-gene HGNC autocomplete.`,
+        },
+      };
+    }
+    const gene = resGene.symbol;
+    perturbationType = "crispr";
+    label = `${gene} (${modality})`;
+    slugBase = `${dataset}-${slugifyPart(cellContext)}-${slugifyPart(gene)}-${slugifyPart(modality)}`;
+    perturbationObj = {
+      source: "user-custom",
+      label,
+      targets: [gene],
+      modality,
+      ...(resGene.resolved_from ? { resolved_from: resGene.resolved_from } : {}),
+    };
+    exclusionKeys.push(gene.toLowerCase());
+    catalogCandidates.push(gene, rawGene);
+  } else if (mode === "dual_crispr") {
+    const rawGeneA = typeof body.gene_a === "string" ? body.gene_a.trim() : "";
+    const rawGeneB = typeof body.gene_b === "string" ? body.gene_b.trim() : "";
+    const modality = typeof body.modality === "string" && body.modality.trim() ? body.modality.trim().slice(0, 24) : "CRISPRi";
+    const hgncVocab = await loadHgncVocabSet(env, origin);
+    const [resA, resB] = await Promise.all([
+      resolveCanonicalGene(rawGeneA, { hgncVocab, cache, ctx }),
+      resolveCanonicalGene(rawGeneB, { hgncVocab, cache, ctx }),
+    ]);
+    if (!resA.ok || !resA.symbol) {
+      return {
+        status: 400,
+        payload: {
+          error:
+            resA.error ||
+            `Unrecognized HGNC gene symbol '${rawGeneA}'. Check spelling or select from the 19,720-gene HGNC autocomplete.`,
+        },
+      };
+    }
+    if (!resB.ok || !resB.symbol) {
+      return {
+        status: 400,
+        payload: {
+          error:
+            resB.error ||
+            `Unrecognized HGNC gene symbol '${rawGeneB}'. Check spelling or select from the 19,720-gene HGNC autocomplete.`,
+        },
+      };
+    }
+    const geneA = resA.symbol;
+    const geneB = resB.symbol;
+    if (geneA === geneB) {
+      return { status: 400, payload: { error: "Gene A and Gene B must be two different genes." } };
+    }
+    perturbationType = "combo";
+    label = `${geneA} + ${geneB} Dual-${modality}`;
+    const pairSorted = [geneA, geneB].sort();
+    slugBase = `${dataset}-${slugifyPart(cellContext)}-${slugifyPart(pairSorted[0])}-${slugifyPart(pairSorted[1])}`;
+    perturbationObj = {
+      source: "user-custom",
+      label,
+      targets: [geneA, geneB],
+      modality,
+      ...(resA.resolved_from || resB.resolved_from
+        ? {
+            resolved_from: {
+              ...(resA.resolved_from ? { [resA.resolved_from]: geneA } : {}),
+              ...(resB.resolved_from ? { [resB.resolved_from]: geneB } : {}),
+            },
+          }
+        : {}),
+    };
+    exclusionKeys.push(`${geneA.toLowerCase()}+${geneB.toLowerCase()}`);
+    exclusionKeys.push(`${geneB.toLowerCase()}+${geneA.toLowerCase()}`);
+  } else {
+    return { status: 400, payload: { error: "Unsupported mode. Use single_drug, drug_combo, single_crispr, or dual_crispr." } };
+  }
+
+  // 1. Check 10-dataset wet-lab exclusion_index across all datasets for this cell context + perturbation key
+  const uniqKeys = Array.from(new Set(exclusionKeys.filter(Boolean)));
+  if (uniqKeys.length > 0) {
+    const placeholders = uniqKeys.map(() => "?").join(", ");
+    const excl = await db
+      .prepare(
+        `SELECT * FROM exclusion_index
+         WHERE LOWER(cell_context) = LOWER(?)
+           AND LOWER(perturbation_key) IN (${placeholders})
+         LIMIT 1`
+      )
+      .bind(cellContext, ...uniqKeys)
+      .first<ExclusionRow>();
+
+    if (excl) {
+      return {
+        status: 409,
+        payload: {
+          error: `Already measured in wet-lab dataset '${excl.dataset}' (${excl.source_paper}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+          exclusion: excl,
+        },
+      };
+    }
+  }
+
+  // 1b. Check full 2,679-entry wetlab_catalog.json (Tahoe-100M, Replogle-Nadig, sci-Plex3, Parse 10M, Dong)
+  if (catalogCandidates.length > 0) {
+    const wetlabCatalog = await loadWetlabCatalog(env, origin);
+    const catalogHit = checkWetlabCatalogExclusion(wetlabCatalog, {
+      dataset,
+      cellContext,
+      mode,
+      candidates: catalogCandidates,
+    });
+    if (catalogHit) {
+      return {
+        status: 409,
+        payload: {
+          error: catalogHit.message,
+          exclusion: {
+            dataset: catalogHit.dataset,
+            dataset_label: catalogHit.dataset_label,
+            perturbation_key: catalogHit.matched_name,
+            source: "wetlab_catalog.json",
+          },
+        },
+      };
+    }
+  }
+
+  const canonicalPrompt = `${dataset}|${cellContext.toUpperCase()}|${perturbationType}|${label.toLowerCase()}`;
+  const promptSha = await sha256Hex(canonicalPrompt);
+  const taskId = `custom-${slugBase}`.slice(0, 64);
+
+  // 2. Check existing tasks (by id, prompt_sha256, or matching dataset + cell_context + label)
+  const existingRows = (
+    await db
+      .prepare(
+        `SELECT id, status, dataset, cell_context, perturbation_type, perturbation_json, prompt_sha256
+         FROM tasks
+         WHERE id = ? OR prompt_sha256 = ? OR (LOWER(dataset) = LOWER(?) AND LOWER(cell_context) = LOWER(?))
+         LIMIT 200`
+      )
+      .bind(taskId, promptSha, dataset, cellContext)
+      .all<TaskRow>()
+  ).results ?? [];
+
+  const matchedExisting = existingRows.find((t) => {
+    if (t.id === taskId || t.prompt_sha256 === promptSha) return true;
+    return perturbationLabel(t.perturbation_json, t.id).toLowerCase() === label.toLowerCase();
+  });
+
+  if (matchedExisting) {
+    if (isPublishedStatus(matchedExisting.status)) {
+      return {
+        status: 200,
+        payload: {
+          ok: true,
+          already_published: true,
+          already_consensus: true,
+          created: false,
+          task_id: matchedExisting.id,
+          status: "published",
+          dataset: matchedExisting.dataset,
+          cell_context: matchedExisting.cell_context,
+          perturbation_type: matchedExisting.perturbation_type,
+          label: perturbationLabel(matchedExisting.perturbation_json, matchedExisting.id),
+          atlas_url: `/atlas?task=${encodeURIComponent(matchedExisting.id)}`,
+          message: "Already published in the In Silico Atlas — no GPU power needed!",
+        },
+      };
+    }
+    return {
+      status: 200,
+      payload: {
+        ok: true,
+        already_published: false,
+        already_consensus: false,
+        already_queued: true,
+        created: false,
+        task_id: matchedExisting.id,
+        status: matchedExisting.status,
+        reward_points: pointsForTaskId(matchedExisting.id),
+        dataset: matchedExisting.dataset,
+        cell_context: matchedExisting.cell_context,
+        perturbation_type: matchedExisting.perturbation_type,
+        label: perturbationLabel(matchedExisting.perturbation_json, matchedExisting.id),
+        perturbation: JSON.parse(matchedExisting.perturbation_json),
+      },
+    };
+  }
+
+  // 3. Insert new queued custom task (+5 pts upon immediate publish)
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO tasks
+       (id, campaign_id, status, dataset, cell_context, perturbation_type, perturbation_json,
+        prompt_sha256, r2_consensus_key, mean_rbo, mean_pearson_r, top_up_preview, top_down_preview,
+        consensus_stage1_b64, consensus_at, created_at, updated_at)
+       VALUES (?, 'open-biologist-bounties', 'queued', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?)`
+    )
+    .bind(
+      taskId,
+      dataset,
+      cellContext,
+      perturbationType,
+      JSON.stringify(perturbationObj),
+      promptSha,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  return {
+    status: 201,
+    payload: {
+      ok: true,
+      already_published: false,
+      already_consensus: false,
+      created: true,
+      task_id: taskId,
+      campaign_id: "open-biologist-bounties",
+      source: "user-custom",
+      status: "queued",
+      reward_points: CUSTOM_POINTS,
+      priority_queue_points: PRIORITY_POINTS,
+      dataset,
+      cell_context: cellContext,
+      perturbation_type: perturbationType,
+      label,
+      perturbation: perturbationObj,
+    },
+  };
+}
+
+const FEEDBACK_CATEGORIES = new Set(["bug", "feature", "dataset", "anomaly"]);
+const FEEDBACK_RATE_LIMIT_PER_HOUR = 5;
+
+async function handleFeedback(
+  db: D1Database,
+  request: Request,
+  body: Record<string, unknown>
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const category = typeof body.category === "string" ? body.category.trim().toLowerCase() : "";
+  if (!FEEDBACK_CATEGORIES.has(category)) {
+    return {
+      status: 400,
+      payload: { error: "Invalid category. Use one of: bug, feature, dataset, anomaly." },
+    };
+  }
+
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (message.length < 10 || message.length > 2000) {
+    return {
+      status: 400,
+      payload: { error: "Message must be between 10 and 2000 characters." },
+    };
+  }
+
+  const rawHandle = typeof body.handle === "string" ? body.handle.trim() : "";
+  const handle = rawHandle || "anonymous";
+  if (rawHandle && !HANDLE_RE.test(rawHandle)) {
+    return {
+      status: 400,
+      payload: { error: "Invalid handle (alphanumeric, -, _, max 39 chars)." },
+    };
+  }
+
+  const pageUrl =
+    typeof body.page_url === "string" && body.page_url.trim()
+      ? body.page_url.trim().slice(0, 300)
+      : null;
+
+  const ipHash = await hashRequestIp(request);
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const recent = await db
+    .prepare("SELECT COUNT(*) AS cnt FROM feedback WHERE ip_hash = ? AND created_at >= ?")
+    .bind(ipHash, oneHourAgo)
+    .first<{ cnt: number }>();
+
+  if (Number(recent?.cnt ?? 0) >= FEEDBACK_RATE_LIMIT_PER_HOUR) {
+    return {
+      status: 429,
+      payload: { error: "Rate limit exceeded (max 5 feedback submissions per hour). Please try again later." },
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const ins = await db
+    .prepare(
+      `INSERT INTO feedback (category, handle, message, page_url, ip_hash, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .bind(category, handle, message, pageUrl, ipHash, nowIso)
+    .run();
+
+  return {
+    status: 201,
+    payload: {
+      ok: true,
+      id: ins.meta.last_row_id,
+      category,
+      handle,
+      created_at: nowIso,
+    },
+  };
+}
+
+function buildLlmsTxt(origin: string): string {
+  return `# VirtualCellAtHome
+> Distributed volunteer GPU compute for open-science single-cell perturbation prediction (@advancedsuperintelligence).
+> Code License: 0BSD | Data License: CC0-1.0 | Epistemic Notice: In Silico Research Prediction Only — Not Medical Advice.
+
+## Endpoints
+- Home: ${origin}/
+- Interactive Atlas Explorer (12-Gauge Pathway Fingerprint & Drug Twins): ${origin}/atlas
+- Unified Literature + Atlas Coverage & Gap Explorer: ${origin}/coverage
+- Reverse-Gene Search (20,000 genes, zero top-50 cutoff): ${origin}/gene/{SYMBOL}
+- Drug Explainer (NIH PubChem + Published Perturbations): ${origin}/drug/{NAME}
+- Interactive Experiment Builder (Run / Pick Task): ${origin}/run
+- Open Biologist Bounties: ${origin}/bounties
+- Volunteer GPU Guide & Leaderboard: ${origin}/contribute
+- Plain-English How It Works Guide: ${origin}/guide
+- Community Feedback: ${origin}/feedback
+- Health: ${origin}/api/health
+- OpenAPI Spec: ${origin}/openapi.json
+- Streamable HTTP MCP (${MCP_PROTOCOL_VERSION}): POST ${origin}/mcp
+
+## API Summary
+- GET /api/coverage — Unified catalog merging 10 canonical wet-lab literature datasets + exclusion_index + published VirtualCellAtHome predictions + queued unmapped gaps.
+- GET /api/atlas — List published in silico perturbation predictions.
+- GET /api/atlas/{task_id} — Fetch a published prediction + packed Stage-1 int16 payload + 12-gauge pathway fingerprint.
+- GET /api/gene/{symbol} — Reverse-gene lookup across all published perturbations.
+- GET /api/info/gene/{symbol} — Edge-cached (30d) NIH/MyGene.info human gene summary (0 bytes D1 storage).
+- GET /api/info/drug/{name} — Edge-cached (30d) NIH PubChem drug description & molecular properties (0 bytes D1 storage).
+- GET /api/bounties | POST /api/bounties — List or nominate panels (checked against 10-dataset wet-lab exclusion_index).
+- POST /api/custom-task — Strictly validates canonical drug + CanonicalSMILES (FDA catalog / NIH PubChem) and HGNC gene symbols (auto-resolving aliases like P53 -> TP53), checks 10 wet-lab datasets + Published Atlas, and queues unmeasured custom experiments (+5 pts on publish vs +25 pts for Frontier Priority Queue).
+- POST /api/feedback — Submit bug report, feature request, dataset/decoder request, or biological anomaly (rate-limited).
+- POST /api/lease — Lease up to 50 queued tasks (Frontier Priority Queue first, then custom-* tasks). Already-published tasks are skipped so GPUs focus 100% on unmapped biology.
+- POST /api/submit — Batch upload of packed Stage-1 receipts. Every valid single GPU run is immediately published live to /atlas and awards +25 pts (Frontier) or +5 pts (custom-*) immediately — no multi-GPU wait.
+
+## Empirically Proven RTX 4090 Speedup & Reliability Rules (google/cellgemma-e4b)
+1. Run Batch=4 (~18.2 GB VRAM, ~4x speedup) or Batch=8 (~20.9 GB VRAM, ~7.4x speedup) instead of Batch=1 (~15.5 GB, 15 tok/s).
+2. Use client/virtualcell_worker.py with built-in 100% lossless sign-token speculative decoding (100% accept rate on alternating +/- tokens -> ~115-120 agg tok/s on RTX 4090, ~70s/task).
+3. If writing a custom runner: call past.activate_past_recording() right after prefill so Gemma 4's sliding-window cache supports past.crop() cleanly.
+4. Always keep bf16, sdpa, temperature=0.7, do_sample=True, max_new_tokens=8192 and upload only the ~8 KB packed signed-int16 gzip Stage-1 receipt (stage1_int16_gz_b64).
+
+## MCP Tools (POST /mcp)
+- list_campaigns
+- get_consensus_perturbation
+- search_reverse_gene
+- lease_gpu_batch
+`;
+}
+
+function buildOpenApiSpec(origin: string): Record<string, unknown> {
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "VirtualCellAtHome API",
+      version: "0.3.0",
+      description:
+        "Distributed volunteer GPU control plane and open in silico virtual cell perturbation atlas (@advancedsuperintelligence). Every valid single GPU run publishes immediately to /atlas. In Silico Research Prediction Only — Not Medical Advice.",
+      license: { name: "0BSD (code) / CC0-1.0 (data)" },
+    },
+    servers: [{ url: origin }],
+    paths: {
+      "/api/health": { get: { summary: "Health & telemetry check", responses: { "200": { description: "OK" } } } },
+      "/api/coverage": {
+        get: {
+          summary: "Unified catalog of 10 wet-lab datasets, exclusion_index anchors, published in silico predictions, and queued unmapped gaps",
+          responses: { "200": { description: "Unified coverage catalog JSON" } },
+        },
+      },
+      "/api/atlas": { get: { summary: "List published in silico perturbations", responses: { "200": { description: "Published perturbations list" } } } },
+      "/api/atlas/{task_id}": {
+        get: {
+          summary: "Get a published perturbation prediction + Stage-1 payload + 12-gauge pathway fingerprint",
+          parameters: [{ name: "task_id", in: "path", required: true, schema: { type: "string" } }],
+          responses: {
+            "200": { description: "Published task + Stage-1 payload" },
+            "404": { description: "Not found or not yet published" },
+          },
+        },
+      },
+      "/api/gene/{symbol}": {
+        get: {
+          summary: "Reverse-gene lookup across all published perturbations",
+          parameters: [{ name: "symbol", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Matching perturbations" } },
+        },
+      },
+      "/api/info/gene/{symbol}": {
+        get: {
+          summary: "Edge-cached NIH/MyGene.info human gene explainer (30d TTL, 0 B D1)",
+          parameters: [{ name: "symbol", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Gene summary and external links" } },
+        },
+      },
+      "/api/info/drug/{name}": {
+        get: {
+          summary: "Edge-cached NIH PubChem drug explainer (30d TTL, 0 B D1)",
+          parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Drug description and molecular properties" } },
+        },
+      },
+      "/api/bounties": {
+        get: { summary: "List biologist panel bounties", responses: { "200": { description: "Bounties list" } } },
+        post: {
+          summary: "Nominate a panel (checked against 10-dataset wet-lab exclusion_index)",
+          responses: {
+            "201": { description: "Bounty queued" },
+            "409": { description: "Already measured in wet-lab exclusion_index" },
+          },
+        },
+      },
+      "/api/custom-task": {
+        post: {
+          summary: "Check wet-lab exclusion_index & Published Atlas and create a custom user task (+5 pts on publish)",
+          responses: {
+            "200": { description: "Already published (returns atlas_url) or already queued" },
+            "201": { description: "Custom task queued" },
+            "409": { description: "Already measured in 10 wet-lab datasets" },
+          },
+        },
+      },
+      "/api/feedback": {
+        post: {
+          summary: "Submit community feedback (bug, feature, dataset, anomaly; rate-limited)",
+          responses: {
+            "201": { description: "Feedback recorded" },
+            "400": { description: "Validation error" },
+            "429": { description: "Rate limit exceeded" },
+          },
+        },
+      },
+      "/api/lease": { post: { summary: "Claim a batch micro-lease of queued tasks (1..50 tasks or specific task_id)", responses: { "200": { description: "Leased tasks" } } } },
+      "/api/submit": { post: { summary: "Upload packed Stage-1 receipts — immediately publishes live to /atlas and awards points", responses: { "200": { description: "Submission receipts" } } } },
+      "/mcp": { post: { summary: `Streamable HTTP MCP (${MCP_PROTOCOL_VERSION})`, responses: { "200": { description: "JSON-RPC 2.0 response" } } } },
+    },
+  };
+}
+
+async function handleMcpRequest(env: Env, request: Request): Promise<Response> {
+  let msg: { jsonrpc?: string; id?: unknown; method?: string; params?: Record<string, unknown> };
+  try {
+    msg = (await request.json()) as typeof msg;
+  } catch {
+    return jsonResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
+  }
+
+  const id = msg.id ?? null;
+  const method = msg.method ?? "";
+  const params = msg.params ?? {};
+
+  if (method === "initialize") {
+    return jsonResponse({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        capabilities: { tools: {} },
+        serverInfo: { name: "virtualcellathome", version: "0.1.0" },
+      },
+    });
+  }
+
+  if (method === "tools/list") {
+    return jsonResponse({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        tools: [
+          {
+            name: "list_campaigns",
+            description: "List active VirtualCellAtHome frontier campaigns with published and queued task counts.",
+            inputSchema: { type: "object", properties: {}, additionalProperties: false },
+          },
+          {
+            name: "get_consensus_perturbation",
+            description: "Fetch a published in silico perturbation prediction and decoded gene table.",
+            inputSchema: {
+              type: "object",
+              properties: { task_id: { type: "string", description: "Task ID (e.g. tahoe-panobinostat-a549)" } },
+              required: ["task_id"],
+              additionalProperties: false,
+            },
+          },
+          {
+            name: "search_reverse_gene",
+            description: "Search all published perturbations for a target HGNC gene symbol (zero top-50 cutoff).",
+            inputSchema: {
+              type: "object",
+              properties: { symbol: { type: "string", description: "HGNC gene symbol (e.g. CDKN1A, MYC, DUSP6)" } },
+              required: ["symbol"],
+              additionalProperties: false,
+            },
+          },
+          {
+            name: "lease_gpu_batch",
+            description: "Claim a batch micro-lease of queued perturbation tasks for a volunteer GPU worker.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                worker_handle: { type: "string", description: "Volunteer handle" },
+                n: { type: "integer", minimum: 1, maximum: 50, description: "Batch size (default 8)" },
+                campaign_id: { type: "string", description: "Optional campaign filter" },
+              },
+              required: ["worker_handle"],
+              additionalProperties: false,
+            },
+          },
+        ],
+      },
+    });
+  }
+
+  if (method === "tools/call") {
+    const toolName = String(params.name ?? "");
+    const args = (params.arguments ?? {}) as Record<string, unknown>;
+
+    if (toolName === "list_campaigns") {
+      const campaigns = await getCampaignsWithCounts(env.DB);
+      return jsonResponse({
+        jsonrpc: "2.0",
+        id,
+        result: { content: [{ type: "text", text: JSON.stringify({ campaigns }, null, 2) }] },
+      });
+    }
+
+    if (toolName === "get_consensus_perturbation") {
+      const taskId = String(args.task_id ?? "").trim();
+      const task = await env.DB.prepare("SELECT * FROM tasks WHERE id = ?").bind(taskId).first<TaskRow>();
+      if (!task) {
+        return jsonResponse({
+          jsonrpc: "2.0",
+          id,
+          result: { isError: true, content: [{ type: "text", text: `Task ${taskId} not found` }] },
+        });
+      }
+      if (!isPublishedStatus(task.status)) {
+        return jsonResponse({
+          jsonrpc: "2.0",
+          id,
+          result: {
+            isError: true,
+            content: [{ type: "text", text: `Task ${taskId} is not published yet (current status: ${task.status}).` }],
+          },
+        });
+      }
+      const reqOrigin = new URL(request.url).origin;
+      const unpackOpts = await loadDatasetUnpackOptions(env, reqOrigin, task.dataset);
+      const decoded = task.consensus_stage1_b64
+        ? decodeStage1Entries((await unpackStage1Base64(task.consensus_stage1_b64, unpackOpts)).entries)
+        : [];
+      const fingerprint = decoded.length > 0 ? scorePathwayFingerprint(decoded) : null;
+      return jsonResponse({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  task_id: task.id,
+                  status: task.status,
+                  dataset: task.dataset,
+                  cell_context: task.cell_context,
+                  mean_rbo: task.mean_rbo,
+                  mean_pearson_r: task.mean_pearson_r,
+                  pathway_fingerprint: fingerprint,
+                  decoded_genes: decoded,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        },
+      });
+    }
+
+    if (toolName === "search_reverse_gene") {
+      const symbol = String(args.symbol ?? "").trim();
+      const hits = await searchReverseGene(env, new URL(request.url).origin, symbol);
+      return jsonResponse({
+        jsonrpc: "2.0",
+        id,
+        result: { content: [{ type: "text", text: JSON.stringify({ symbol: symbol.toUpperCase(), hits }, null, 2) }] },
+      });
+    }
+
+    if (toolName === "lease_gpu_batch") {
+      const leased = await handleLease(env.DB, args);
+      return jsonResponse({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          isError: leased.status >= 400,
+          content: [{ type: "text", text: JSON.stringify(leased.payload, null, 2) }],
+        },
+      });
+    }
+
+    return jsonResponse({
+      jsonrpc: "2.0",
+      id,
+      error: { code: -32601, message: `Unknown tool: ${toolName}` },
+    });
+  }
+
+  return jsonResponse({
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32601, message: `Method not found: ${method}` },
+  });
+}
+
+/**
+ * Bounded hourly cron: expires stale leases (max 200/run), requeues leased tasks back to queued,
+ * and logs compaction stats to cron_runs.
+ */
+async function runHourlyCron(env: Env): Promise<{ expired_leases: number; requeued_tasks: number; duration_ms: number }> {
+  const t0 = Date.now();
+  const nowIso = new Date().toISOString();
+
+  const expired = await env.DB.prepare(
+    "SELECT lease_id, task_ids_json FROM leases WHERE expires_at <= ? ORDER BY expires_at ASC LIMIT 200"
+  )
+    .bind(nowIso)
+    .all<{ lease_id: string; task_ids_json: string }>();
+
+  const rows = expired.results ?? [];
+  const stmts: D1PreparedStatement[] = [];
+  let requeuedTasks = 0;
+
+  for (const r of rows) {
+    stmts.push(env.DB.prepare("DELETE FROM leases WHERE lease_id = ?").bind(r.lease_id));
+    try {
+      const ids = JSON.parse(r.task_ids_json) as string[];
+      for (const tid of ids) {
+        stmts.push(
+          env.DB.prepare("UPDATE tasks SET status = 'queued', updated_at = ? WHERE id = ? AND status = 'leased'")
+            .bind(nowIso, tid)
+        );
+        requeuedTasks++;
+      }
+    } catch {
+      // ignore malformed json
+    }
+  }
+
+  if (stmts.length > 0) {
+    await env.DB.batch(stmts);
+  }
+
+  const durationMs = Date.now() - t0;
+  await env.DB.prepare(
+    "INSERT INTO cron_runs (ran_at, expired_leases, requeued_tasks, duration_ms, notes) VALUES (?, ?, ?, ?, ?)"
+  )
+    .bind(nowIso, rows.length, requeuedTasks, durationMs, "Hourly bounded lease reaper & stats check")
+    .run();
+
+  return { expired_leases: rows.length, requeued_tasks: requeuedTasks, duration_ms: durationMs };
+}
+
+async function loadCoverageCatalog(db: D1Database) {
+  const [exclRes, pubRes, queuedRes] = await Promise.all([
+    db.prepare("SELECT * FROM exclusion_index ORDER BY id ASC LIMIT 500").all<ExclusionRow>(),
+    db
+      .prepare(
+        `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type,
+                perturbation_json, prompt_sha256, r2_consensus_key, mean_rbo, mean_pearson_r,
+                top_up_preview, top_down_preview, NULL AS consensus_stage1_b64, consensus_at
+         FROM tasks WHERE ${PUBLISHED_STATUS_SQL}
+         ORDER BY consensus_at DESC LIMIT 500`
+      )
+      .all<TaskRow>(),
+    db
+      .prepare(
+        `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type,
+                perturbation_json, prompt_sha256, r2_consensus_key, mean_rbo, mean_pearson_r,
+                top_up_preview, top_down_preview, NULL AS consensus_stage1_b64, consensus_at
+         FROM tasks WHERE status = 'queued'
+         ORDER BY created_at ASC LIMIT 500`
+      )
+      .all<TaskRow>(),
+  ]);
+
+  return buildCoverageCatalog(
+    exclRes.results ?? [],
+    pubRes.results ?? [],
+    queuedRes.results ?? []
+  );
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method.toUpperCase();
+    const openboundsUrl = env.OPENBOUNDS_URL || DEFAULT_OPENBOUNDS_URL;
+
+    // Serve static assets (e.g. /assets/decoder.js, /favicon.svg) if ASSETS binding is configured
+    if (method === "GET" && (path.startsWith("/assets/") || path === "/favicon.svg") && env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+
+    // Ensure schema upgrades (ip_hash, feedback table) & frontier queued tasks exist on local or remote D1
+    await ensureSchemaUpgrades(env.DB);
+    await ensureSeeded(env.DB);
+
+    // Check caches.default for safe GET endpoints
+    const isCacheableGet =
+      method === "GET" &&
+      (path === "/llms.txt" ||
+        path === "/openapi.json" ||
+        path === "/api/health" ||
+        path === "/api/atlas" ||
+        path === "/api/coverage");
+    const cfCaches = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }) : null;
+    const cache = cfCaches?.default ?? null;
+    if (isCacheableGet && cache) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+    }
+
+    let response: Response;
+
+    try {
+      // ---------- Discovery & Health ----------
+      if (method === "GET" && path === "/api/health") {
+        const telemetry = await getTelemetry(env.DB);
+        response = jsonResponse(
+          {
+            ok: true,
+            service: "virtualcellathome",
+            identity: "@advancedsuperintelligence",
+            license: { code: "0BSD", data: "CC0-1.0" },
+            publish_mode: "immediate_single_run",
+            points: { frontier: PRIORITY_POINTS, custom: CUSTOM_POINTS },
+            telemetry,
+            timestamp: new Date().toISOString(),
+          },
+          200,
+          { "Cache-Control": "public, max-age=15" }
+        );
+      } else if (method === "GET" && path === "/llms.txt") {
+        response = textResponse(buildLlmsTxt(url.origin));
+      } else if (method === "GET" && path === "/openapi.json") {
+        response = jsonResponse(buildOpenApiSpec(url.origin), 200, { "Cache-Control": "public, max-age=60" });
+      } else if (method === "POST" && path === "/mcp") {
+        response = await handleMcpRequest(env, request);
+      }
+      // ---------- REST API ----------
+      else if (method === "POST" && path === "/api/lease") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleLease(env.DB, body);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/submit") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleSubmit(env, url.origin, request, body);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/custom-task") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleCustomTask(env, url.origin, body, cache, ctx);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/feedback") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleFeedback(env.DB, request, body);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "GET" && path.startsWith("/api/info/gene/")) {
+        const sym = decodeURIComponent(path.slice("/api/info/gene/".length));
+        response = await handleGeneInfo(sym, cache, ctx);
+      } else if (method === "GET" && path.startsWith("/api/info/drug/")) {
+        const drugName = decodeURIComponent(path.slice("/api/info/drug/".length));
+        response = await handleDrugInfo(drugName, cache, ctx);
+      } else if (method === "GET" && path === "/api/coverage") {
+        const catalog = await loadCoverageCatalog(env.DB);
+        response = jsonResponse(catalog, 200, { "Cache-Control": "public, max-age=15" });
+      } else if (method === "GET" && path === "/api/atlas") {
+        const campaign = url.searchParams.get("campaign");
+        const dataset = url.searchParams.get("dataset");
+        const ptype = url.searchParams.get("type");
+        const clauses = [PUBLISHED_STATUS_SQL];
+        const binds: string[] = [];
+        if (campaign) {
+          clauses.push("campaign_id = ?");
+          binds.push(campaign);
+        }
+        if (dataset) {
+          clauses.push("dataset = ?");
+          binds.push(dataset);
+        }
+        if (ptype) {
+          clauses.push("perturbation_type = ?");
+          binds.push(ptype);
+        }
+        const sql = `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type,
+                            perturbation_json, mean_rbo, mean_pearson_r, top_up_preview, top_down_preview,
+                            r2_consensus_key, consensus_at
+                     FROM tasks WHERE ${clauses.join(" AND ")}
+                     ORDER BY consensus_at DESC LIMIT 200`;
+        const rows = (await env.DB.prepare(sql).bind(...binds).all<TaskRow>()).results ?? [];
+        response = jsonResponse(
+          {
+            count: rows.length,
+            epistemic_notice: "In Silico Research Prediction Only — Not Medical Advice",
+            tasks: rows.map((t) => ({
+              id: t.id,
+              campaign_id: t.campaign_id,
+              status: t.status,
+              dataset: t.dataset,
+              cell_context: t.cell_context,
+              perturbation_type: t.perturbation_type,
+              label: perturbationLabel(t.perturbation_json, t.id),
+              perturbation: JSON.parse(t.perturbation_json),
+              mean_rbo: t.mean_rbo,
+              mean_pearson_r: t.mean_pearson_r,
+              top_up_preview: t.top_up_preview ? JSON.parse(t.top_up_preview) : [],
+              top_down_preview: t.top_down_preview ? JSON.parse(t.top_down_preview) : [],
+              r2_consensus_key: t.r2_consensus_key,
+              consensus_at: t.consensus_at,
+            })),
+          },
+          200,
+          { "Cache-Control": "public, max-age=15" }
+        );
+      } else if (method === "GET" && path.startsWith("/api/atlas/")) {
+        const taskId = decodeURIComponent(path.slice("/api/atlas/".length));
+        const task = await env.DB.prepare("SELECT * FROM tasks WHERE id = ?").bind(taskId).first<TaskRow>();
+        if (!task) {
+          response = jsonResponse({ error: "Task not found" }, 404);
+        } else if (!isPublishedStatus(task.status)) {
+          response = jsonResponse(
+            {
+              error: `Task is not published yet (current status: ${task.status}).`,
+              task_id: task.id,
+              status: task.status,
+            },
+            404
+          );
+        } else {
+          const unpackOpts = await loadDatasetUnpackOptions(env, url.origin, task.dataset);
+          const decoded = task.consensus_stage1_b64
+            ? decodeStage1Entries((await unpackStage1Base64(task.consensus_stage1_b64, unpackOpts)).entries)
+            : [];
+          const fingerprint = decoded.length > 0 ? scorePathwayFingerprint(decoded) : null;
+          response = jsonResponse({
+            id: task.id,
+            campaign_id: task.campaign_id,
+            status: task.status,
+            dataset: task.dataset,
+            cell_context: task.cell_context,
+            perturbation_type: task.perturbation_type,
+            label: perturbationLabel(task.perturbation_json, task.id),
+            perturbation: JSON.parse(task.perturbation_json),
+            mean_rbo: task.mean_rbo,
+            mean_pearson_r: task.mean_pearson_r,
+            r2_consensus_key: task.r2_consensus_key,
+            consensus_stage1_b64: task.consensus_stage1_b64,
+            consensus_at: task.consensus_at,
+            epistemic_notice: "In Silico Research Prediction Only — Not Medical Advice",
+            pathway_fingerprint: fingerprint,
+            decoded_genes: decoded,
+          });
+        }
+      } else if (method === "GET" && path.startsWith("/api/gene/")) {
+        const symbol = decodeURIComponent(path.slice("/api/gene/".length)).trim().toUpperCase();
+        const hits = await searchReverseGene(env, url.origin, symbol);
+        response = jsonResponse({
+          symbol,
+          count: hits.length,
+          epistemic_notice: "In Silico Research Prediction Only — Not Medical Advice",
+          hits,
+        });
+      } else if (method === "GET" && path === "/api/bounties") {
+        const rows = (
+          await env.DB.prepare("SELECT * FROM bounties ORDER BY created_at DESC LIMIT 100").all<BountyRow>()
+        ).results ?? [];
+        response = jsonResponse({ count: rows.length, bounties: rows });
+      } else if (method === "POST" && path === "/api/bounties") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const title = typeof body.title === "string" ? body.title.trim() : "";
+        const requester = typeof body.requester_handle === "string" ? body.requester_handle.trim() : "";
+        const dataset = typeof body.dataset === "string" ? body.dataset.trim().toLowerCase() : "";
+        const cellContext = typeof body.cell_context === "string" ? body.cell_context.trim() : "";
+        const ptype = typeof body.perturbation_type === "string" ? body.perturbation_type.trim() : "drug";
+        const pKey = typeof body.perturbation_key === "string" ? body.perturbation_key.trim() : "";
+        const rationale = typeof body.rationale === "string" ? body.rationale.trim() : "";
+
+        if (!title || !HANDLE_RE.test(requester) || !dataset || !cellContext || !rationale) {
+          response = jsonResponse(
+            { error: "Missing or invalid required fields (title, requester_handle, dataset, cell_context, rationale)" },
+            400
+          );
+        } else {
+          // Check 10-dataset wet-lab exclusion_index before accepting
+          const excl = pKey
+            ? await env.DB.prepare(
+                `SELECT * FROM exclusion_index
+                 WHERE LOWER(dataset) = LOWER(?) AND LOWER(perturbation_key) = LOWER(?)
+                 LIMIT 1`
+              )
+                .bind(dataset, pKey)
+                .first<ExclusionRow>()
+            : null;
+
+          if (excl) {
+            response = jsonResponse(
+              {
+                error: "Already measured in wet-lab exclusion_index; skipping redundant in silico screening.",
+                exclusion: excl,
+              },
+              409
+            );
+          } else {
+            const pJson = JSON.stringify(body.perturbation_json ?? { label: pKey || title });
+            const nowIso = new Date().toISOString();
+            const ins = await env.DB.prepare(
+              `INSERT INTO bounties
+               (title, requester_handle, dataset, cell_context, perturbation_type, perturbation_json, rationale, status, exclusion_checked, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_review', 1, ?)`
+            )
+              .bind(title, requester, dataset, cellContext, ptype, pJson, rationale, nowIso)
+              .run();
+
+            response = jsonResponse(
+              {
+                ok: true,
+                id: ins.meta.last_row_id,
+                status: "pending_review",
+                exclusion_checked: true,
+              },
+              201
+            );
+          }
+        }
+      }
+      // ---------- Dark-Lab Web Pages ----------
+      else if (method === "GET" && path === "/") {
+        const [telemetry, campaigns, recent] = await Promise.all([
+          getTelemetry(env.DB),
+          getCampaignsWithCounts(env.DB),
+          env.DB.prepare(
+            `SELECT * FROM tasks WHERE ${PUBLISHED_STATUS_SQL} ORDER BY consensus_at DESC LIMIT 10`
+          ).all<TaskRow>(),
+        ]);
+        response = htmlResponse(
+          renderHomePage(telemetry, campaigns, recent.results ?? [], openboundsUrl)
+        );
+      } else if (method === "GET" && path === "/run") {
+        response = htmlResponse(renderRunPage(openboundsUrl, PUBLIC_API_URL));
+      } else if (method === "GET" && path === "/coverage") {
+        const catalog = await loadCoverageCatalog(env.DB);
+        response = htmlResponse(renderCoveragePage(catalog, openboundsUrl));
+      } else if (method === "GET" && path === "/guide") {
+        response = htmlResponse(renderGuidePage(openboundsUrl), 200, "public, max-age=60");
+      } else if (method === "GET" && path === "/feedback") {
+        response = htmlResponse(renderFeedbackPage(openboundsUrl));
+      } else if (method === "GET" && path === "/atlas") {
+        const [tasksRes, campaigns] = await Promise.all([
+          env.DB.prepare(
+            `SELECT * FROM tasks WHERE ${PUBLISHED_STATUS_SQL} ORDER BY consensus_at DESC LIMIT 200`
+          ).all<TaskRow>(),
+          getCampaignsWithCounts(env.DB),
+        ]);
+        response = htmlResponse(
+          renderAtlasPage(
+            tasksRes.results ?? [],
+            campaigns,
+            url.searchParams.get("task"),
+            url.searchParams.get("campaign"),
+            openboundsUrl
+          )
+        );
+      } else if (method === "GET" && (path === "/gene" || path.startsWith("/gene/"))) {
+        const symFromPath = path.startsWith("/gene/") ? decodeURIComponent(path.slice("/gene/".length)) : "";
+        const symbol = (symFromPath || url.searchParams.get("symbol") || "").trim();
+        const hits = symbol ? await searchReverseGene(env, url.origin, symbol) : [];
+        response = htmlResponse(renderGenePage(symbol || null, hits, openboundsUrl));
+      } else if (method === "GET" && path.startsWith("/drug/")) {
+        const drugName = decodeURIComponent(path.slice("/drug/".length)).trim();
+        if (!drugName) {
+          response = jsonResponse({ error: "Missing drug name" }, 400);
+        } else {
+          const matchingTasks = await findDrugPublishedTasks(env, url.origin, drugName);
+          response = htmlResponse(renderDrugPage(drugName, matchingTasks, openboundsUrl));
+        }
+      } else if (method === "GET" && path === "/bounties") {
+        const [bountiesRes, exclRes] = await Promise.all([
+          env.DB.prepare("SELECT * FROM bounties ORDER BY created_at DESC LIMIT 100").all<BountyRow>(),
+          env.DB.prepare("SELECT * FROM exclusion_index ORDER BY id ASC LIMIT 20").all<ExclusionRow>(),
+        ]);
+        response = htmlResponse(
+          renderBountiesPage(bountiesRes.results ?? [], exclRes.results ?? [], openboundsUrl)
+        );
+      } else if (method === "GET" && path === "/contribute") {
+        const contributors = (
+          await env.DB.prepare("SELECT * FROM contributors ORDER BY points DESC, consensus_matches DESC LIMIT 100").all<ContributorRow>()
+        ).results ?? [];
+        response = htmlResponse(renderContributePage(contributors, openboundsUrl));
+      } else if (method === "GET" && path.startsWith("/a/")) {
+        const handle = decodeURIComponent(path.slice("/a/".length)).trim();
+        const contributor = await env.DB.prepare("SELECT * FROM contributors WHERE handle = ?")
+          .bind(handle)
+          .first<ContributorRow>();
+        response = htmlResponse(
+          renderProfilePage(contributor ?? null, handle, openboundsUrl, url.origin),
+          contributor ? 200 : 404
+        );
+      } else {
+        response = jsonResponse({ error: "Not found", path }, 404);
+      }
+    } catch (err) {
+      response = jsonResponse({ error: "Internal server error", detail: String(err) }, 500);
+    }
+
+    if (isCacheableGet && cache && response.status === 200) {
+      ctx.waitUntil(cache.put(request, response.clone()));
+    }
+    return response;
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
+    await runHourlyCron(env);
+  },
+};
