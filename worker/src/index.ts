@@ -86,6 +86,25 @@ const HANDLE_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})$/;
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const PUBLISHED_STATUS_SQL = "status IN ('published', 'consensus_3')";
 
+export const ALLOWED_RUNTIME_PRECISIONS = [
+  "pytorch-bf16",
+  "mlx-8bit-ple-safe",
+  "llamacpp-q8-bf16ffn",
+  "other-unbenchmarked",
+] as const;
+
+export type RuntimePrecision = (typeof ALLOWED_RUNTIME_PRECISIONS)[number];
+
+export function normalizeRuntimePrecision(raw: unknown): RuntimePrecision {
+  if (typeof raw !== "string") return "pytorch-bf16";
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return "pytorch-bf16";
+  if ((ALLOWED_RUNTIME_PRECISIONS as readonly string[]).includes(cleaned)) {
+    return cleaned as RuntimePrecision;
+  }
+  return "other-unbenchmarked";
+}
+
 function isPublishedStatus(status: string): boolean {
   return status === "published" || status === "consensus_3";
 }
@@ -177,6 +196,16 @@ async function ensureSchemaUpgrades(db: D1Database): Promise<void> {
       await db.prepare("ALTER TABLE submissions ADD COLUMN ip_hash TEXT").run();
     } catch {
       // Column already exists or submissions table not created yet
+    }
+    try {
+      await db.prepare("ALTER TABLE submissions ADD COLUMN runtime_precision TEXT DEFAULT 'pytorch-bf16'").run();
+    } catch {
+      // Column already exists or submissions table not created yet
+    }
+    try {
+      await db.prepare("ALTER TABLE tasks ADD COLUMN runtime_precision TEXT DEFAULT 'pytorch-bf16'").run();
+    } catch {
+      // Column already exists or tasks table not created yet
     }
     try {
       await db.prepare("CREATE INDEX IF NOT EXISTS idx_submissions_task_ip ON submissions(task_id, ip_hash)").run();
@@ -841,6 +870,7 @@ async function handleSubmit(
   const handle = typeof body.worker_handle === "string" ? body.worker_handle.trim() : "";
   const gpuModel = typeof body.gpu_model === "string" && body.gpu_model.trim() ? body.gpu_model.trim().slice(0, 80) : "Unknown GPU";
   const modelSha = typeof body.model_sha === "string" && body.model_sha.trim() ? body.model_sha.trim().slice(0, 64) : "cellgemma-bf16";
+  const defaultRuntimePrecision = normalizeRuntimePrecision(body.runtime_precision);
 
   if (!HANDLE_RE.test(handle)) {
     return { status: 400, payload: { error: "Invalid worker_handle" } };
@@ -922,11 +952,20 @@ async function handleSubmit(
 
     const packedBytes = Math.ceil((stage1B64.length * 3) / 4);
     const r2Key = `receipts/${taskId}/${handle}.vcah.b64`;
+    const runtimePrecision =
+      item.runtime_precision != null
+        ? normalizeRuntimePrecision(item.runtime_precision)
+        : defaultRuntimePrecision;
 
     if (env.ATLAS_BUCKET) {
       try {
         await env.ATLAS_BUCKET.put(r2Key, stage1B64, {
-          customMetadata: { task_id: taskId, worker_handle: handle, model_sha: modelSha },
+          customMetadata: {
+            task_id: taskId,
+            worker_handle: handle,
+            model_sha: modelSha,
+            runtime_precision: runtimePrecision,
+          },
         });
       } catch {
         // Non-fatal in local dev without R2 credentials
@@ -939,10 +978,23 @@ async function handleSubmit(
     try {
       await env.DB.prepare(
         `INSERT INTO submissions
-         (task_id, worker_handle, gpu_model, model_sha, r2_receipt_key, n_up, n_down, packed_bytes, stage1_b64, ip_hash, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (task_id, worker_handle, gpu_model, model_sha, r2_receipt_key, n_up, n_down, packed_bytes, stage1_b64, ip_hash, runtime_precision, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(taskId, handle, gpuModel, modelSha, r2Key, nUp, nDown, packedBytes, stage1B64, ipHash, nowIso)
+        .bind(
+          taskId,
+          handle,
+          gpuModel,
+          modelSha,
+          r2Key,
+          nUp,
+          nDown,
+          packedBytes,
+          stage1B64,
+          ipHash,
+          runtimePrecision,
+          nowIso
+        )
         .run();
     } catch {
       if (alreadyPublished) {
@@ -990,6 +1042,7 @@ async function handleSubmit(
             task_id: taskId,
             worker_handle: handle,
             model_sha: modelSha,
+            runtime_precision: runtimePrecision,
           },
         });
       } catch {
@@ -1015,6 +1068,7 @@ async function handleSubmit(
              top_down_preview = ?,
              consensus_stage1_b64 = ?,
              consensus_at = ?,
+             runtime_precision = ?,
              updated_at = ?
          WHERE id = ?`
       ).bind(
@@ -1024,6 +1078,7 @@ async function handleSubmit(
         JSON.stringify(evaluation.decoded_preview_down),
         stage1B64,
         nowIso,
+        runtimePrecision,
         nowIso,
         taskId
       ),
@@ -1054,6 +1109,7 @@ async function handleSubmit(
       ok: true,
       status: "published",
       public_visible: true,
+      runtime_precision: runtimePrecision,
       reward_points: rewardPoints,
       atlas_url: `/atlas?task=${encodeURIComponent(taskId)}`,
       reason: evaluation.reason,
@@ -1981,11 +2037,17 @@ export function buildLlmsTxt(origin: string): string {
 - POST /api/custom-task — Strictly validates canonical drug + CanonicalSMILES (FDA catalog / NIH PubChem) and HGNC gene symbols (auto-resolving aliases like P53 -> TP53), checks 10 wet-lab datasets + Published Atlas, and queues unmeasured custom experiments (+5 pts on publish vs +25 pts for Frontier Priority Queue).
 - POST /api/feedback — Submit bug report, feature request, dataset/decoder request, or biological anomaly (rate-limited).
 - POST /api/lease — Lease up to 50 queued Full Stage 1+2 tasks (Frontier Priority Queue first, then custom-* tasks). Already-published tasks are skipped so GPUs focus 100% on unmapped biology.
-- POST /api/submit — Batch upload of packed Stage-1 receipts. Every valid single GPU run is immediately published live to /atlas and awards +25 pts (Frontier) or +5 pts (custom-*) immediately — no multi-GPU wait.
+- POST /api/submit — Batch upload of packed Stage-1 receipts (optional runtime_precision: pytorch-bf16 | mlx-8bit-ple-safe | llamacpp-q8-bf16ffn | other-unbenchmarked, default pytorch-bf16). Every valid single GPU run is immediately published live to /atlas and awards +25 pts (Frontier) or +5 pts (custom-*) immediately — no multi-GPU wait.
 
 ## 2-Tier Fast Logit Screen & User-Side Packing
 - Tier A (Fast Logit Screen, 2-Step): Lease disjoint 250-drug cell-line blocks via POST /api/blocks/lease, pack Top 50 UP + Top 50 DOWN + pathway markers + 12-gauge pathway scores locally with client/pack_screen_block.py (schema: ${LOGIT_SCREEN_SCHEMA}), and upload via POST /api/blocks/submit.
 - Tier B (Full 8,192-Token Stage 1+2): Lease single tasks via POST /api/lease and upload ~8 KB packed signed-int16 gzip receipts via POST /api/submit.
+
+## Verified Volunteer Runtimes (NVIDIA · Apple Silicon Mac · Windows llama.cpp)
+- NVIDIA CUDA (pytorch-bf16): Official client/virtualcell_worker.py (use_kernels=False, Batch=4 + lossless sign-spec, or --mode logit-screen at 3,038 sims/hr).
+- Apple Silicon Mac (mlx-8bit-ple-safe): Must use PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in bf16, e.g. pratikgx/cellgemma-e4b-MLX-8bit) + pass startup MYC single-token canary.
+- Windows/CPU/Vulkan llama.cpp (llamacpp-q8-bf16ffn): Must retype the ~20k gene tokens to USER_DEFINED (preventing MYC subword splitting) and keep ffn_down in bf16 (preventing Q8_0 NaNs after ~25 tokens).
+- Attribution Rule: External dataset imports always ask the contributor's preferred handle and default to their X (Twitter) handle.
 
 ## Empirically Proven RTX 4090 Speedup & Reliability Rules (google/cellgemma-e4b)
 1. Run Batch=4 (~18.2 GB VRAM, ~4x speedup) or Batch=8 (~20.9 GB VRAM, ~7.4x speedup) instead of Batch=1 (~15.5 GB, 15 tok/s).
@@ -2251,6 +2313,7 @@ async function handleMcpRequest(env: Env, request: Request): Promise<Response> {
                   status: task.status,
                   dataset: task.dataset,
                   cell_context: task.cell_context,
+                  runtime_precision: normalizeRuntimePrecision(task.runtime_precision),
                   mean_rbo: task.mean_rbo,
                   mean_pearson_r: task.mean_pearson_r,
                   pathway_fingerprint: fingerprint,
@@ -2503,7 +2566,7 @@ export default {
         }
         const sql = `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type,
                             perturbation_json, mean_rbo, mean_pearson_r, top_up_preview, top_down_preview,
-                            r2_consensus_key, consensus_at
+                            r2_consensus_key, consensus_at, runtime_precision
                      FROM tasks WHERE ${clauses.join(" AND ")}
                      ORDER BY consensus_at DESC LIMIT 200`;
         const rows = (await env.DB.prepare(sql).bind(...binds).all<TaskRow>()).results ?? [];
@@ -2518,6 +2581,7 @@ export default {
               dataset: t.dataset,
               cell_context: t.cell_context,
               perturbation_type: t.perturbation_type,
+              runtime_precision: normalizeRuntimePrecision(t.runtime_precision),
               label: perturbationLabel(t.perturbation_json, t.id),
               perturbation: JSON.parse(t.perturbation_json),
               mean_rbo: t.mean_rbo,
@@ -2558,6 +2622,7 @@ export default {
             dataset: task.dataset,
             cell_context: task.cell_context,
             perturbation_type: task.perturbation_type,
+            runtime_precision: normalizeRuntimePrecision(task.runtime_precision),
             label: perturbationLabel(task.perturbation_json, task.id),
             perturbation: JSON.parse(task.perturbation_json),
             mean_rbo: task.mean_rbo,

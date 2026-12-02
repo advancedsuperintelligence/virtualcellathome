@@ -33,10 +33,12 @@ import {
   resolveCanonicalGene,
 } from "../src/validation";
 import {
+  ALLOWED_RUNTIME_PRECISIONS,
   buildLlmsTxt,
   buildOpenApiSpec,
   buildWetlabCatalogIndex,
   checkWetlabCatalogExclusion,
+  normalizeRuntimePrecision,
 } from "../src/index";
 import {
   BLOCK_COMPLETION_POINTS,
@@ -1044,6 +1046,77 @@ async function runTests() {
   assert.ok("/api/blocks/submit" in openapi.paths, "/openapi.json must document /api/blocks/submit");
   assert.ok("/api/screens" in openapi.paths, "/openapi.json must document /api/screens");
   console.log(`[PASS] Block-Partitioned 2-Tier Fast Logit Screen (disjoint 10m/overnight leases, exp_key dedup, vcah-logit-screen-v1, /atlas & /llms.txt)`);
+
+  // 14. Community-Driven Provenance, Promote-to-Full, Knowledge-Graph Cypher/JSON Export & Verified Runtimes
+  assert.deepEqual([...ALLOWED_RUNTIME_PRECISIONS], [
+    "pytorch-bf16",
+    "mlx-8bit-ple-safe",
+    "llamacpp-q8-bf16ffn",
+    "other-unbenchmarked",
+  ]);
+  assert.equal(normalizeRuntimePrecision(undefined), "pytorch-bf16");
+  assert.equal(normalizeRuntimePrecision(null), "pytorch-bf16");
+  assert.equal(normalizeRuntimePrecision(""), "pytorch-bf16");
+  assert.equal(normalizeRuntimePrecision("  PYTORCH-BF16 "), "pytorch-bf16");
+  assert.equal(normalizeRuntimePrecision("mlx-8bit-ple-safe"), "mlx-8bit-ple-safe");
+  assert.equal(normalizeRuntimePrecision("llamacpp-q8-bf16ffn"), "llamacpp-q8-bf16ffn");
+  assert.equal(normalizeRuntimePrecision("other-unbenchmarked"), "other-unbenchmarked");
+  assert.equal(normalizeRuntimePrecision("custom-int4-quant"), "other-unbenchmarked");
+
+  // /atlas with runtime_precision provenance, Promote-to-Full, and Graph/Cypher export
+  const atlasWithProvHtml = renderAtlasPage(
+    [
+      {
+        id: "tahoe-panobinostat-a549",
+        campaign_id: "fda-repurposing-tahoe",
+        status: "published",
+        dataset: "tahoe",
+        cell_context: "A549",
+        perturbation_type: "drug",
+        perturbation_json: JSON.stringify({ label: "Panobinostat (1 uM)", drug: "Panobinostat", dose: "1 uM" }),
+        prompt_sha256: "abc",
+        r2_consensus_key: null,
+        mean_rbo: null,
+        mean_pearson_r: null,
+        top_up_preview: null,
+        top_down_preview: null,
+        consensus_stage1_b64: null,
+        consensus_at: "2026-12-02T00:00:00Z",
+        runtime_precision: "mlx-8bit-ple-safe",
+      },
+    ],
+    [],
+    "tahoe-panobinostat-a549",
+    null,
+    openboundsUrl
+  );
+  assert.ok(atlasWithProvHtml.includes("mlx-8bit-ple-safe"), "/atlas payload must carry runtime_precision");
+  assert.ok(atlasWithProvHtml.includes("MLX-8bit PLE-safe"), "/atlas must render MLX-8bit PLE-safe provenance pill");
+  assert.ok(atlasWithProvHtml.includes("llama.cpp Q8+bf16"), "/atlas must render llama.cpp Q8+bf16 provenance pill");
+  assert.ok(atlasWithProvHtml.includes("Promote to Full 8,192-Token Verification"), "/atlas must include Promote-to-Full button");
+  assert.ok(atlasWithProvHtml.includes("/api/custom-task"), "/atlas Promote button must call POST /api/custom-task");
+  assert.ok(atlasWithProvHtml.includes("IsomericSMILES"), "/atlas Promote bar must note exact PubChem IsomericSMILES validation");
+  assert.ok(atlasWithProvHtml.includes('id="btn-export-graph"'), "/atlas must include Export Graph button (#btn-export-graph)");
+  assert.ok(atlasWithProvHtml.includes("Export Graph (Cypher/JSON)"), "/atlas must label Export Graph (Cypher/JSON)");
+  assert.ok(atlasWithProvHtml.includes("UPREGULATES") && atlasWithProvHtml.includes("DOWNREGULATES"), "/atlas graph export must emit UPREGULATES/DOWNREGULATES edges");
+  assert.ok(atlasWithProvHtml.includes("cypher_statements"), "/atlas graph export must emit cypher_statements");
+  assert.ok(atlasWithProvHtml.includes("vcah-cell-kg-v1"), "/atlas graph export must tag vcah-cell-kg-v1 schema");
+  for (const m of atlasWithProvHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    new Function(m[1]);
+  }
+
+  // /contribute & /llms.txt Verified Volunteer Runtimes + Attribution Rule checks
+  assert.ok(contribHtml.includes("Verified Volunteer Runtimes"), "/contribute must include Verified Volunteer Runtimes card");
+  assert.ok(contribHtml.includes("pytorch-bf16") && contribHtml.includes("use_kernels=False") && contribHtml.includes("3,038 sims/hr"));
+  assert.ok(contribHtml.includes("mlx-8bit-ple-safe") && contribHtml.includes("pratikgx/cellgemma-e4b-MLX-8bit") && contribHtml.includes("Per-Layer Embeddings"));
+  assert.ok(contribHtml.includes("llamacpp-q8-bf16ffn") && contribHtml.includes("USER_DEFINED") && contribHtml.includes("ffn_down") && contribHtml.includes("Q8_0"));
+  assert.ok(contribHtml.includes("Attribution Rule") && contribHtml.includes("X (Twitter) handle"));
+
+  assert.ok(llmsTxt.includes("Verified Volunteer Runtimes"), "/llms.txt must document Verified Volunteer Runtimes");
+  assert.ok(llmsTxt.includes("pytorch-bf16") && llmsTxt.includes("mlx-8bit-ple-safe") && llmsTxt.includes("llamacpp-q8-bf16ffn"));
+  assert.ok(llmsTxt.includes("pratikgx/cellgemma-e4b-MLX-8bit") && llmsTxt.includes("USER_DEFINED") && llmsTxt.includes("ffn_down"));
+  assert.ok(llmsTxt.includes("Attribution Rule"));
+  console.log(`[PASS] Runtime/Precision Provenance, /atlas Promote-to-Full & Cypher/JSON Graph Export, and Verified Volunteer Runtimes`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

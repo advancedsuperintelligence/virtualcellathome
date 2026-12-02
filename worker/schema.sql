@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   top_down_preview TEXT,
   consensus_stage1_b64 TEXT,
   consensus_at TEXT,
+  runtime_precision TEXT DEFAULT 'pytorch-bf16',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -69,6 +70,7 @@ CREATE TABLE IF NOT EXISTS submissions (
   packed_bytes INTEGER NOT NULL,
   stage1_b64 TEXT NOT NULL,
   ip_hash TEXT,
+  runtime_precision TEXT DEFAULT 'pytorch-bf16',
   created_at TEXT NOT NULL,
   UNIQUE(task_id, worker_handle)
 );

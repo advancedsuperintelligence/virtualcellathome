@@ -833,6 +833,7 @@ def build_submit_payload(
     sha256_hex: str = "",
     elapsed_sec: float = 0.0,
     duration: str = "",
+    runtime_precision: str = "",
 ) -> dict[str, Any]:
     """Build a server-validated `vcah-logit-screen-v1` JSON payload for `POST /api/blocks/submit`."""
     clean_handle = sanitize_worker_handle(worker_handle)
@@ -854,6 +855,8 @@ def build_submit_payload(
         payload["model_id"] = model_id
     if model_sha:
         payload["model_sha"] = model_sha
+    if runtime_precision:
+        payload["runtime_precision"] = runtime_precision
     if packed_bytes > 0:
         payload["packed_bytes"] = packed_bytes
     if sha256_hex:

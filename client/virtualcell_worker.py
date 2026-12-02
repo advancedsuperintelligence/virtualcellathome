@@ -45,6 +45,8 @@ CLIENT_VERSION = "1.0"
 USER_AGENT = f"VirtualCellAtHome-Worker/{CLIENT_VERSION}"
 DEFAULT_API_URL = "https://virtualcellathome.advancedsuperintelligence.workers.dev"
 DEFAULT_MODEL_ID = "google/cellgemma-e4b"
+DEFAULT_RUNTIME_PRECISION = "pytorch-bf16"
+CANARY_GENE_SYMBOLS: tuple[str, ...] = ("MYC", "TP53", "CDKN1A", "HSPA5", "ALAS2")
 DURATION_BUDGET_SECONDS: dict[str, int] = {
     "10m": 600,
     "1h": 3600,
@@ -901,6 +903,74 @@ def score_logit_screen_single_or_batch(
 
 
 # ---------------------------------------------------------------------------
+# Startup Worker Integrity Canary
+# ---------------------------------------------------------------------------
+
+def run_startup_integrity_canary(
+    tokenizer: Any,
+    model: Any = None,
+) -> dict[str, Any]:
+    """Fail-fast startup check verifying CellGemma single-token gene vocabulary and `<turn|>`.
+
+    Catches broken BPE/GGUF/SentencePiece conversions that silently split human gene symbols
+    (e.g., `MYC`, `TP53`, `CDKN1A`, `HSPA5`, `ALAS2`) into multiple subword tokens or drop
+    the Gemma 4 `<turn|>` end-of-turn special token.
+    """
+    unk_id = getattr(tokenizer, "unk_token_id", None)
+    gene_token_ids: dict[str, int] = {}
+    broken_genes: list[str] = []
+
+    for gene in CANARY_GENE_SYMBOLS:
+        enc = tokenizer.encode(gene, add_special_tokens=False)
+        if not isinstance(enc, list) or len(enc) != 1 or enc[0] is None or int(enc[0]) < 0 or (unk_id is not None and int(enc[0]) == unk_id):
+            broken_genes.append(f"{gene}->{enc!r}")
+        else:
+            gene_token_ids[gene] = int(enc[0])
+
+    if broken_genes:
+        raise RuntimeError(
+            "Startup integrity canary FAILED: critical human gene symbol(s) did not tokenize to "
+            f"exactly 1 valid token ({', '.join(broken_genes)}). "
+            "This usually indicates a broken BPE/GGUF tokenizer or non-CellGemma checkpoint. "
+            "Use the official `google/cellgemma-e4b` tokenizer in PyTorch bf16."
+        )
+
+    eot_id = tokenizer.convert_tokens_to_ids("<turn|>")
+    if not isinstance(eot_id, int) or eot_id < 0 or (unk_id is not None and eot_id == unk_id):
+        raise RuntimeError(
+            f"Startup integrity canary FAILED: `<turn|>` resolved to invalid token ID {eot_id!r} "
+            f"(unk_token_id={unk_id!r}). Ensure the official Gemma 4 / `google/cellgemma-e4b` "
+            "tokenizer is loaded."
+        )
+
+    vocab_size: int | None = None
+    if model is not None:
+        cfg = getattr(model, "config", None)
+        if cfg is not None:
+            raw_vs = getattr(cfg, "vocab_size", None)
+            if raw_vs is None and hasattr(cfg, "text_config"):
+                raw_vs = getattr(cfg.text_config, "vocab_size", None)
+            if isinstance(raw_vs, int) and raw_vs > 0:
+                vocab_size = raw_vs
+                max_canary_id = max(max(gene_token_ids.values()), eot_id)
+                if max_canary_id >= vocab_size:
+                    raise RuntimeError(
+                        f"Startup integrity canary FAILED: canary token ID {max_canary_id} >= "
+                        f"model vocab_size {vocab_size}."
+                    )
+
+    summary = {
+        "ok": True,
+        "gene_token_ids": gene_token_ids,
+        "eot_token_id": int(eot_id),
+        "vocab_size": vocab_size,
+    }
+    gene_str = ", ".join(f"{g}={tid}" for g, tid in gene_token_ids.items())
+    print(f"[canary] PASS | <turn|>={eot_id} | single-token genes: {gene_str}", flush=True)
+    return summary
+
+
+# ---------------------------------------------------------------------------
 # Control Plane HTTP Client
 # ---------------------------------------------------------------------------
 
@@ -985,12 +1055,14 @@ class VirtualCellClient:
         gpu_model: str,
         model_sha: str,
         results: list[dict[str, Any]],
+        runtime_precision: str = DEFAULT_RUNTIME_PRECISION,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "lease_id": lease_id,
             "worker_handle": worker_handle,
             "gpu_model": gpu_model,
             "model_sha": model_sha,
+            "runtime_precision": runtime_precision or DEFAULT_RUNTIME_PRECISION,
             "client_version": CLIENT_VERSION,
             "submissions": results,
         }
@@ -1038,6 +1110,7 @@ class VirtualCellClient:
         source_license: str = "CC-BY-4.0",
         elapsed_sec: float = 0.0,
         duration: str = "",
+        runtime_precision: str = DEFAULT_RUNTIME_PRECISION,
     ) -> dict[str, Any]:
         """Upload a user-side compressed `vcah-logit-screen-v1` block to `POST /api/blocks/submit`."""
         sha256_hex = hashlib.sha256(gz_bytes).hexdigest()
@@ -1055,6 +1128,7 @@ class VirtualCellClient:
             sha256_hex=sha256_hex,
             elapsed_sec=elapsed_sec,
             duration=duration,
+            runtime_precision=runtime_precision or DEFAULT_RUNTIME_PRECISION,
         )
         return self._post_json("/api/blocks/submit", payload)
 
@@ -1114,6 +1188,7 @@ def run_worker_loop(args: argparse.Namespace) -> None:
 
     t_load = time.time()
     tokenizer = AutoTokenizer.from_pretrained(args.model_id)
+    run_startup_integrity_canary(tokenizer)
     model = AutoModelForCausalLM.from_pretrained(
         args.model_id,
         device_map="auto",
@@ -1121,6 +1196,7 @@ def run_worker_loop(args: argparse.Namespace) -> None:
         attn_implementation="sdpa",
         use_kernels=False,
     ).eval()
+    run_startup_integrity_canary(tokenizer, model)
     vram_gb = torch.cuda.memory_allocated() / 1e9
     print(f"Model loaded in {time.time() - t_load:.1f}s | Allocated VRAM={vram_gb:.2f} GB", flush=True)
 
@@ -1283,6 +1359,7 @@ def run_worker_loop(args: argparse.Namespace) -> None:
                 gpu_model=gpu_model,
                 model_sha=model_sha,
                 results=results,
+                runtime_precision=args.runtime_precision,
             )
         except Exception as e:
             print(f"[error] Submit failed for lease {lease_id}: {e}", flush=True)
@@ -1394,6 +1471,7 @@ def run_logit_screen_loop(args: argparse.Namespace) -> None:
 
     t_load = time.time()
     tokenizer = AutoTokenizer.from_pretrained(args.model_id)
+    run_startup_integrity_canary(tokenizer)
     model = AutoModelForCausalLM.from_pretrained(
         args.model_id,
         device_map="auto",
@@ -1401,6 +1479,7 @@ def run_logit_screen_loop(args: argparse.Namespace) -> None:
         attn_implementation="sdpa",
         use_kernels=False,
     ).eval()
+    run_startup_integrity_canary(tokenizer, model)
     vram_gb = torch.cuda.memory_allocated() / 1e9
     print(f"Model loaded in {time.time() - t_load:.1f}s | Allocated VRAM={vram_gb:.2f} GB", flush=True)
 
@@ -1566,6 +1645,7 @@ def run_logit_screen_loop(args: argparse.Namespace) -> None:
                 source_license=args.source_license,
                 elapsed_sec=block_sec,
                 duration=args.duration,
+                runtime_precision=args.runtime_precision,
             )
         except Exception as e:
             print(f"[error] Block submit failed for {block_id} (lease={lease_id}): {e}", flush=True)
@@ -1631,6 +1711,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--temperature", type=float, default=0.7, help="Sampling temperature (default: 0.7).")
     parser.add_argument("--max-new-tokens", type=int, default=8192, help="Max output tokens per task (default: 8192).")
     parser.add_argument("--model-id", default=DEFAULT_MODEL_ID, help="HuggingFace model ID (default: google/cellgemma-e4b).")
+    parser.add_argument(
+        "--runtime-precision",
+        default=DEFAULT_RUNTIME_PRECISION,
+        help=f"Runtime precision tag reported in submissions (default: {DEFAULT_RUNTIME_PRECISION}).",
+    )
     parser.add_argument("--poll-interval", type=int, default=15, help="Seconds to wait when queue is empty (default: 15).")
     parser.add_argument("--source-credit", default="", help="Optional source credit for logit-screen blocks.")
     parser.add_argument("--source-license", default="CC-BY-4.0", help="License tag for logit-screen blocks (default: CC-BY-4.0).")

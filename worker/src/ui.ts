@@ -40,6 +40,7 @@ export interface TaskRow {
   top_down_preview: string | null;
   consensus_stage1_b64: string | null;
   consensus_at: string | null;
+  runtime_precision?: string | null;
 }
 
 export interface ContributorRow {
@@ -1270,6 +1271,7 @@ export function renderAtlasPage(
       mean_rbo: t.mean_rbo,
       mean_pearson_r: t.mean_pearson_r,
       consensus_at: t.consensus_at,
+      runtime_precision: t.runtime_precision || "pytorch-bf16",
       stage1_b64: t.consensus_stage1_b64,
     }))
   ).replace(/</g, "\\u003c");
@@ -1404,8 +1406,11 @@ export function renderAtlasPage(
         <div class="btn-row">
           <button class="btn" id="btn-export-csv" type="button">Export CSV</button>
           <button class="btn" id="btn-export-json" type="button">Export JSON</button>
+          <button class="btn" id="btn-export-graph" type="button" title="Export top 80 movers as Knowledge Graph JSON + Cypher statements (Neo4j / Cell-KG / Cytoscape)">Export Graph (Cypher/JSON)</button>
         </div>
       </div>
+
+      <div id="promote-fast-bar" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:11px;border:1px solid rgba(52,211,153,0.38);background:rgba(16,185,129,0.08);"></div>
 
       <div class="grid grid-4" style="margin-bottom:18px;">
         <div class="card" style="padding:12px;">
@@ -1923,29 +1928,120 @@ export function renderAtlasPage(
         renderTask(pick);
       }
 
+      function formatRuntimePrecisionLabel(rp) {
+        const key = String(rp || "pytorch-bf16").trim().toLowerCase();
+        if (key === "mlx-8bit-ple-safe") return "MLX-8bit PLE-safe";
+        if (key === "llamacpp-q8-bf16ffn") return "llama.cpp Q8+bf16";
+        if (key === "other-unbenchmarked") return "unbenchmarked";
+        return "bf16";
+      }
+
+      function formatCreditHandle(credit, workerHandle) {
+        const raw = String(credit || "").trim();
+        if (raw) {
+          if (raw.startsWith("@") || /\\s|\\/|\\./.test(raw)) return raw;
+          return "@" + raw;
+        }
+        const wh = String(workerHandle || "community").trim();
+        return wh.startsWith("@") ? wh : ("@" + wh);
+      }
+
+      async function promoteFastHitToFull(task, btn, statusEl) {
+        if (!task || !task.drug) return;
+        const origLabel = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Validating PubChem & Queuing...";
+        statusEl.style.color = "var(--cyan)";
+        statusEl.textContent = "Validating exact PubChem IsomericSMILES and queuing Full 8,192-Token Stage 1+2 task...";
+        try {
+          const cellName = String(task.cell_context || "A549").trim();
+          const dataset = cellName.toUpperCase() === "K562" ? "k562" : "tahoe";
+          const dose = task.dose_um != null ? (task.dose_um + " uM") : "0.5 uM";
+          const resp = await fetch("/api/custom-task", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              dataset,
+              cell_context: cellName,
+              mode: "single_drug",
+              drug: task.drug,
+              dose,
+            }),
+          });
+          const data = await resp.json();
+          if (resp.ok && data && data.task_id) {
+            const runUrl = "/run?q=" + encodeURIComponent(task.drug);
+            if (data.already_published && data.atlas_url) {
+              statusEl.style.color = "var(--emerald)";
+              statusEl.innerHTML =
+                'Already published in Full Stage 1+2 Atlas: <code>' + esc(data.task_id) + '</code> ' +
+                '<a href="' + esc(data.atlas_url) + '" style="font-weight:600;margin-left:6px;">Open Full Prediction &rarr;</a> ' +
+                '<a href="' + esc(runUrl) + '" style="margin-left:8px;">Open /run &rarr;</a>';
+            } else {
+              statusEl.style.color = "var(--emerald)";
+              statusEl.innerHTML =
+                (data.created ? "Queued Full Stage 1+2 verification task: " : "Already queued for Full Stage 1+2 verification: ") +
+                '<code>' + esc(data.task_id) + '</code> ' +
+                '<a href="' + esc(runUrl) + '" style="font-weight:600;margin-left:8px;">Run on your GPU at /run &rarr;</a>';
+            }
+          } else {
+            statusEl.style.color = resp.status === 409 ? "var(--amber)" : "var(--rose)";
+            statusEl.textContent = (data && data.error) ? data.error : "Could not queue Full Stage 1+2 task.";
+          }
+        } catch (err) {
+          statusEl.style.color = "var(--rose)";
+          statusEl.textContent = "Network error while promoting task: " + String(err);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origLabel;
+        }
+      }
+
       async function renderTask(task) {
         currentTask = task;
         const isWetLab = task.source_tier === "wet_lab_ground_truth";
         const isFastScreen = task.source_tier === "fast_logit_screen";
         el("detail-title").textContent = task.label;
 
+        const promoteBar = el("promote-fast-bar");
         if (isWetLab) {
           const srcUrl = task.source_url || "https://huggingface.co/datasets/tahoebio/Tahoe-100M";
           el("detail-source-badge").innerHTML =
             '<span class="badge badge-wetlab" style="font-size:0.78rem;padding:4px 10px;">Wet-Lab Ground Truth &middot; Tahoe-100M Measured</span>' +
             '<a class="btn btn-sm" style="border-color:rgba(56,189,248,0.45);color:var(--cyan);" href="' + esc(srcUrl) + '" target="_blank" rel="noopener">Tahoe-100M Dataset (HuggingFace) &#8599;</a>';
+          if (promoteBar) { promoteBar.style.display = "none"; promoteBar.innerHTML = ""; }
         } else if (isFastScreen) {
-          const creditPill = task.source_credit
-            ? '<span class="badge" style="font-size:0.74rem;padding:3px 9px;border-color:rgba(251,191,36,0.35);color:#fde68a;">Credit: ' + esc(task.source_credit) + '</span>'
-            : '';
+          const creditDisplay = formatCreditHandle(task.source_credit, task.worker_handle);
+          const creditPill = '<span class="badge" style="font-size:0.74rem;padding:3px 9px;border-color:rgba(251,191,36,0.42);color:#fde68a;">Credit: ' + esc(creditDisplay) + '</span>';
           const licensePill = '<span class="badge" style="font-size:0.74rem;padding:3px 9px;">License: ' + esc(task.source_license || "CC0-1.0") + '</span>';
           el("detail-source-badge").innerHTML =
             '<span class="badge badge-baseline" style="font-size:0.78rem;padding:4px 10px;">Fast Logit Screen &middot; 2-Step</span>' +
             creditPill +
             licensePill;
+          if (promoteBar) {
+            promoteBar.style.display = "block";
+            promoteBar.innerHTML =
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
+                '<div style="font-size:0.84rem;color:#cbd5e1;">' +
+                  '<strong style="color:var(--emerald);">Promote Fast Hit &rarr; Full 8,192-Token Stage 1+2 Verification</strong>' +
+                  '<div class="muted" style="font-size:0.78rem;">Validates exact PubChem <code>IsomericSMILES</code> and queues <code>' + esc(task.drug || task.label) + '</code> (' + esc(task.dose_um != null ? (task.dose_um + " uM") : "0.5 uM") + ') in <code>' + esc(task.cell_context) + '</code> for full 20,000-gene CellGemma decoding.</div>' +
+                '</div>' +
+                '<button type="button" class="btn btn-primary" id="btn-promote-full" style="background:linear-gradient(135deg,#10b981,#34d399);color:#03111c;font-weight:700;">Promote to Full 8,192-Token Verification &rarr;</button>' +
+              '</div>' +
+              '<div id="promote-fast-status" class="mono" style="font-size:0.80rem;margin-top:8px;"></div>';
+            const promoteBtn = el("btn-promote-full");
+            const promoteStatus = el("promote-fast-status");
+            if (promoteBtn && promoteStatus) {
+              promoteBtn.addEventListener("click", () => promoteFastHitToFull(task, promoteBtn, promoteStatus));
+            }
+          }
         } else {
+          const rpRaw = task.runtime_precision || "pytorch-bf16";
+          const rpLabel = formatRuntimePrecisionLabel(rpRaw);
           el("detail-source-badge").innerHTML =
-            '<span class="badge badge-consensus" style="font-size:0.78rem;padding:4px 10px;">VirtualCellAtHome &middot; Full Stage 1+2 (CellGemma)</span>';
+            '<span class="badge badge-consensus" style="font-size:0.78rem;padding:4px 10px;">VirtualCellAtHome &middot; Full Stage 1+2 (CellGemma)</span>' +
+            '<span class="badge" style="font-size:0.72rem;padding:3px 9px;border-color:rgba(148,163,184,0.34);color:#cbd5e1;" title="Runtime precision provenance: ' + esc(rpRaw) + '">' + esc(rpLabel) + '</span>';
+          if (promoteBar) { promoteBar.style.display = "none"; promoteBar.innerHTML = ""; }
         }
 
         el("detail-drugs").innerHTML = (task.drugs || []).map(d =>
@@ -2477,6 +2573,7 @@ export function renderAtlasPage(
         downloadFile(currentTask.id + ".json", JSON.stringify({
           task_id: currentTask.id,
           source_tier: currentTask.source_tier,
+          runtime_precision: currentTask.runtime_precision || null,
           label: currentTask.label,
           moa: currentTask.moa || null,
           targets: currentTask.targets || null,
@@ -2487,6 +2584,68 @@ export function renderAtlasPage(
           n_genes_significant: currentTask.n_genes_significant ?? null,
           fingerprint: fingerprintCache.get(currentTask.id) || null,
           rows: currentDecoded
+        }, null, 2), "application/json");
+      });
+      el("btn-export-graph").addEventListener("click", () => {
+        if (!currentTask || !currentDecoded.length) return;
+        const cypherStr = (v) => String(v == null ? "" : v).replace(/\\\\/g, "\\\\\\\\").replace(/'/g, "\\\\'");
+        const topMovers = [...currentDecoded]
+          .sort((a, b) => Math.abs(Number(b.predicted_lfc || 0)) - Math.abs(Number(a.predicted_lfc || 0)))
+          .slice(0, 80);
+        const pertNode = {
+          id: currentTask.id,
+          type: "Perturbation",
+          label: currentTask.label,
+          dataset: currentTask.dataset,
+          cell_context: currentTask.cell_context,
+          perturbation_type: currentTask.perturbation_type,
+          source_tier: currentTask.source_tier,
+          runtime_precision: currentTask.runtime_precision || null,
+        };
+        const nodes = [pertNode];
+        const edges = [];
+        const cypher_statements = [
+          "MERGE (p:Perturbation {id: '" + cypherStr(currentTask.id) + "'}) " +
+          "SET p.label = '" + cypherStr(currentTask.label) + "', " +
+          "p.dataset = '" + cypherStr(currentTask.dataset) + "', " +
+          "p.cell_context = '" + cypherStr(currentTask.cell_context) + "', " +
+          "p.source_tier = '" + cypherStr(currentTask.source_tier) + "';"
+        ];
+        for (const r of topMovers) {
+          const sym = String(r.gene || "").toUpperCase();
+          if (!sym) continue;
+          const rel = r.direction === "up" ? "UPREGULATES" : "DOWNREGULATES";
+          const lfc = Number(Number(r.predicted_lfc || 0).toFixed(4));
+          const rank = Number(r.rank || 0);
+          nodes.push({ id: "gene:" + sym, type: "Gene", symbol: sym, label: sym });
+          edges.push({
+            source: currentTask.id,
+            target: "gene:" + sym,
+            relation: rel,
+            lfc,
+            rank,
+            cell_context: currentTask.cell_context,
+            source_tier: currentTask.source_tier,
+          });
+          cypher_statements.push(
+            "MERGE (g:Gene {symbol: '" + cypherStr(sym) + "'}) " +
+            "WITH g MATCH (p:Perturbation {id: '" + cypherStr(currentTask.id) + "'}) " +
+            "MERGE (p)-[r:" + rel + " {cell_context: '" + cypherStr(currentTask.cell_context) + "', source_tier: '" + cypherStr(currentTask.source_tier) + "'}]->(g) " +
+            "SET r.lfc = " + lfc + ", r.rank = " + rank + ";"
+          );
+        }
+        const safeName = String(currentTask.id || "perturbation").replace(/[^a-zA-Z0-9._-]+/g, "_");
+        downloadFile(safeName + ".graph.json", JSON.stringify({
+          schema: "vcah-cell-kg-v1",
+          task_id: currentTask.id,
+          label: currentTask.label,
+          cell_context: currentTask.cell_context,
+          source_tier: currentTask.source_tier,
+          runtime_precision: currentTask.runtime_precision || null,
+          mover_count: edges.length,
+          nodes,
+          edges,
+          cypher_statements,
         }, null, 2), "application/json");
       });
 
@@ -2984,6 +3143,45 @@ export function renderContributePage(
           <li><strong>Zero Wasted Compute:</strong> Already-published tasks are automatically skipped by the leaser, and all 10 public wet-lab datasets are excluded up front so GPUs stay 100% focused on unmapped biology.</li>
           <li><strong>Instant Point Rewards:</strong> <strong><code>+25 pts</code></strong> immediately upon publishing a Frontier Priority Queue task; <strong><code>+5 pts</code></strong> for Custom User tasks (<code>custom-*</code>).</li>
         </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;border-color:rgba(56,189,248,0.36);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <h3 style="margin:0;">Verified Volunteer Runtimes (NVIDIA &middot; Apple Silicon Mac &middot; Windows <code>llama.cpp</code>)</h3>
+        <span class="badge badge-wetlab">Provenance-Tagged via <code>runtime_precision</code></span>
+      </div>
+      <div class="grid grid-3" style="margin-bottom:12px;">
+        <div class="tier-card" style="border-color:rgba(52,211,153,0.38);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:var(--emerald);">NVIDIA CUDA</strong>
+            <span class="badge badge-consensus">pytorch-bf16</span>
+          </div>
+          <p class="muted" style="margin:0;font-size:0.83rem;">
+            Official <code>client/virtualcell_worker.py</code> (<code>use_kernels=False</code>, <code>Batch=4</code> + lossless sign-spec, or <code>--mode logit-screen</code> at <strong>3,038 sims/hr</strong>).
+          </p>
+        </div>
+        <div class="tier-card" style="border-color:rgba(56,189,248,0.38);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:var(--cyan);">Apple Silicon Mac</strong>
+            <span class="badge badge-wetlab">mlx-8bit-ple-safe</span>
+          </div>
+          <p class="muted" style="margin:0;font-size:0.83rem;">
+            Must use PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in <code>bf16</code>, e.g. <code>pratikgx/cellgemma-e4b-MLX-8bit</code>) + pass startup <code>MYC</code> single-token canary.
+          </p>
+        </div>
+        <div class="tier-card" style="border-color:rgba(251,191,36,0.38);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:var(--amber);">Windows / CPU / Vulkan <code>llama.cpp</code></strong>
+            <span class="badge badge-baseline">llamacpp-q8-bf16ffn</span>
+          </div>
+          <p class="muted" style="margin:0;font-size:0.83rem;">
+            Must retype the ~20k gene tokens to <code>USER_DEFINED</code> (preventing <code>MYC</code> subword splitting) and keep <code>ffn_down</code> in <code>bf16</code> (preventing <code>Q8_0</code> NaNs after ~25 tokens).
+          </p>
+        </div>
+      </div>
+      <div class="callout-box callout-emerald" style="margin:0;font-size:0.84rem;">
+        <strong>Attribution Rule:</strong> External dataset imports always ask the contributor's preferred handle and default to their X (Twitter) handle (e.g. <code>@TheMemeticist</code>) alongside the dataset license (<code>CC BY 4.0</code> / <code>CC0-1.0</code>).
       </div>
     </div>
 
