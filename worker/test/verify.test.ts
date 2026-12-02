@@ -1383,6 +1383,7 @@ async function runTests() {
 
   assert.ok(atlasHtml.includes("duplicate_gene_policy"), "/atlas .ipynb export must declare duplicate_gene_policy");
   assert.ok(atlasHtml.includes("union_genes_with_missingness_mask"), "/atlas .ipynb export must include 3-way missingness mask");
+  assert.ok(!atlasHtml.includes("unionGenes = Array.from(new Set([...mapA.keys(), ...mapB.keys()])).slice(0, 120)"), "/atlas .ipynb export must NOT truncate union_genes_with_missingness_mask to 120 genes");
 
   // 501-task gene_postings index test (proves zero 500-receipt reverse-gene ceiling)
   const postingIndex = new Map<string, Array<{ task_id: string; rank: number; predicted_lfc: number }>>();

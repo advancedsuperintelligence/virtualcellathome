@@ -2681,7 +2681,7 @@ export function renderAtlasPage(
             return Math.abs(val) < 1e-12 ? "zero" : "measured";
           };
           const sameDs = String(taskA.dataset || "").toLowerCase() === String(taskB.dataset || "").toLowerCase();
-          const unionGenes = Array.from(new Set([...mapA.keys(), ...mapB.keys()])).slice(0, 120);
+          const unionGenes = Array.from(new Set([...mapA.keys(), ...mapB.keys()])).sort();
           return unionGenes.map((sym) => {
             const vA = mapA.has(sym) ? mapA.get(sym) : null;
             const vB = mapB.has(sym) ? mapB.get(sym) : null;
@@ -2737,8 +2737,12 @@ export function renderAtlasPage(
           "\\n",
           "PAIR_DATA = json.loads(" + jsonLiteral + ")\\n",
           "df_pathways = pd.DataFrame(PAIR_DATA['pathway_table_12'])\\n",
+          "df_union = pd.DataFrame(PAIR_DATA['union_genes_with_missingness_mask'])\\n",
           "df_shared = pd.DataFrame(PAIR_DATA['shared_top_genes'])\\n",
           "df_opposite = pd.DataFrame(PAIR_DATA['opposite_top_genes'])\\n",
+          "print('Union genes exported (complete, untruncated):', len(df_union))\\n",
+          "if len(df_union):\\n",
+          "    print('Status counts A:', df_union['status_a'].value_counts().to_dict(), '| B:', df_union['status_b'].value_counts().to_dict())\\n",
           "df_genes = pd.concat([\\n",
           "    df_shared.assign(group='shared') if len(df_shared) else pd.DataFrame(columns=['gene','lfc_a','lfc_b','group']),\\n",
           "    df_opposite.assign(group='opposite') if len(df_opposite) else pd.DataFrame(columns=['gene','lfc_a','lfc_b','group']),\\n",
