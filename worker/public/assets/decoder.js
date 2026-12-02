@@ -67,6 +67,56 @@
     return { rawOut, ...act };
   }
 
+  /**
+   * Exact official Google DeepMind ExpressionDecoder MLP forward pass
+   * (matching google/cellgemma-e4b README.md ExpressionDecoder & reconstruct()).
+   */
+  function runOfficialExpressionDecoder(features, baselineVal, ctrlExprVal, decoder) {
+    const cfg = decoder.config || {};
+    const bnEps = cfg.bn_eps ?? 1e-5;
+    const eps = cfg.eps ?? 1e-6;
+    const maxExpArg = cfg.max_exp_arg ?? 88.0;
+
+    // 1. BatchNorm1d
+    const bn = decoder.bn;
+    const nFeat = features.length;
+    let h = new Float64Array(nFeat);
+    for (let i = 0; i < nFeat; i++) {
+      const denom = Math.sqrt(bn.running_var[i] + bnEps);
+      h[i] = ((features[i] - bn.running_mean[i]) / denom) * bn.weight[i] + bn.bias[i];
+    }
+
+    // 2. Sequential MLP layers (ReLU on hidden layers, no ReLU on final layer)
+    const layers = decoder.layers;
+    for (let l = 0; l < layers.length; l++) {
+      const layer = layers[l];
+      const W = layer.weight;
+      const b = layer.bias;
+      const outDim = W.length;
+      const isHidden = l < layers.length - 1;
+      const next = new Float64Array(outDim);
+      for (let o = 0; o < outDim; o++) {
+        const row = W[o];
+        let acc = b[o];
+        for (let i = 0; i < row.length; i++) {
+          acc += row[i] * h[i];
+        }
+        next[o] = isHidden ? (acc > 0 ? acc : 0) : acc;
+      }
+      h = next;
+    }
+
+    // 3. Positive-preserving activation in log1p space
+    const x = h[0];
+    const ctrlSafe = baselineVal - (x >= 0 ? eps : -eps);
+    const expTerm = Math.min(x / ctrlSafe, maxExpArg);
+    const negDelta = ctrlSafe * (Math.exp(expTerm) - 1.0);
+    const delta = (x > 0 ? x : negDelta) + eps;
+    const predictedExpr = Math.max(0.0, baselineVal + delta);
+    const predictedLfc = predictedExpr - ctrlExprVal;
+    return { rawOut: x, delta, predictedExpr, predictedLfc };
+  }
+
   function base64ToBytes(b64) {
     const binary = atob(b64);
     const out = new Uint8Array(binary.length);
@@ -119,10 +169,22 @@
   async function unpackMinimalInt16Gzip(bytes, opts, t0) {
     let genes = opts && opts.genes ? opts.genes : null;
     let ctrlArr = opts && opts.baselineCtrlExpr ? opts.baselineCtrlExpr : null;
-    if (!genes) {
+    let baselineArr = opts && opts.baselineExpr ? opts.baselineExpr : null;
+    let decoder = opts && opts.decoder ? opts.decoder : null;
+    let datasetKey = opts && opts.dataset ? normalizeDatasetKey(opts.dataset) : "tahoe";
+    if (!genes || !decoder || !baselineArr || !ctrlArr) {
       const assets = await loadDatasetAssets(opts && opts.dataset ? opts.dataset : "tahoe");
-      genes = assets.genes;
-      ctrlArr = assets.baseline && Array.isArray(assets.baseline.ctrl_expr) ? assets.baseline.ctrl_expr : null;
+      datasetKey = assets.key || datasetKey;
+      if (!genes) genes = assets.genes;
+      if (!ctrlArr && assets.baseline && Array.isArray(assets.baseline.ctrl_expr)) {
+        ctrlArr = assets.baseline.ctrl_expr;
+      }
+      if (!baselineArr && assets.baseline && Array.isArray(assets.baseline.baseline)) {
+        baselineArr = assets.baseline.baseline;
+      }
+      if (!decoder && assets.decoder) {
+        decoder = assets.decoder;
+      }
     }
     const raw = await gunzipBytes(bytes);
     if (raw.byteLength % 2 !== 0) {
@@ -130,38 +192,84 @@
     }
     const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
     const count = raw.byteLength / 2;
-    const upRows = [];
-    const downRows = [];
     const nGenes = genes.length;
 
-    let upRank = 0;
-    let downRank = 0;
-
+    const upIndices = [];
+    const downIndices = [];
     for (let i = 0; i < count; i++) {
       const v = view.getInt16(i * 2, true);
       if (v === 0) continue;
       const isUp = v > 0;
       const idx = isUp ? v - 1 : -v - 1;
       if (idx < 0 || idx >= nGenes) continue;
-      const rankInDir = isUp ? upRank++ : downRank++;
-      const score = Math.max(0.18, 2.65 * Math.exp(-rankInDir / 450));
-      const signedScore = isUp ? score : -score;
-      const rawCtrl = ctrlArr && idx < ctrlArr.length ? Number(ctrlArr[idx]) : 1.0;
-      const ctrl_expr = rawCtrl > 0 ? rawCtrl : 0.25;
-      const ctrlSafe = Math.max(ctrl_expr, CTRL_EPS);
-      const x = signedScore >= 0 ? ctrlSafe * (Math.pow(2, signedScore) - 1) : signedScore * ctrlSafe * Math.LN2;
-      const act = positivePreservingActivation(x, ctrlSafe);
-      const row = {
-        rank: 0,
-        gene: genes[idx],
-        direction: isUp ? "up" : "down",
-        raw_score: Number(signedScore.toFixed(4)),
-        ctrl_expr: Number(ctrl_expr.toFixed(4)),
-        predicted_expr: Number(act.predictedExpr.toFixed(4)),
-        predicted_lfc: Number(act.predictedLfc.toFixed(4)),
+      if (isUp) upIndices.push(idx);
+      else downIndices.push(idx);
+    }
+
+    const hasOfficialDecoder = Boolean(
+      decoder &&
+      decoder.bn &&
+      Array.isArray(decoder.layers) &&
+      decoder.layers.length > 0 &&
+      Array.isArray(baselineArr) &&
+      baselineArr.length > 0 &&
+      Array.isArray(ctrlArr) &&
+      ctrlArr.length > 0
+    );
+
+    const upRows = [];
+    const downRows = [];
+    const nUp = upIndices.length;
+    const nDown = downIndices.length;
+
+    if (hasOfficialDecoder) {
+      const decodeList = (indices, isUp, target) => {
+        const isUpFloat = isUp ? 1.0 : 0.0;
+        const dir = isUp ? "up" : "down";
+        for (let rank = 0; rank < indices.length; rank++) {
+          const idx = indices[rank];
+          const bVal = idx < baselineArr.length ? Number(baselineArr[idx]) : 0.0;
+          const cVal = idx < ctrlArr.length ? Number(ctrlArr[idx]) : 0.0;
+          const feat = [isUpFloat, rank, nUp, nDown, 0, 0, 0, 0, 0, 0, 0, 1, bVal];
+          const res = runOfficialExpressionDecoder(feat, bVal, cVal, decoder);
+          target.push({
+            rank: 0,
+            gene: genes[idx],
+            direction: dir,
+            raw_score: Number(res.rawOut.toFixed(4)),
+            ctrl_expr: Number(cVal.toFixed(4)),
+            predicted_expr: Number(res.predictedExpr.toFixed(4)),
+            predicted_lfc: Number(res.predictedLfc.toFixed(4)),
+          });
+        }
       };
-      if (isUp) upRows.push(row);
-      else downRows.push(row);
+      decodeList(upIndices, true, upRows);
+      decodeList(downIndices, false, downRows);
+    } else {
+      const fallbackList = (indices, isUp, target) => {
+        const dir = isUp ? "up" : "down";
+        for (let rank = 0; rank < indices.length; rank++) {
+          const idx = indices[rank];
+          const score = Math.max(0.18, 2.65 * Math.exp(-rank / 450));
+          const signedScore = isUp ? score : -score;
+          const rawCtrl = ctrlArr && idx < ctrlArr.length ? Number(ctrlArr[idx]) : 1.0;
+          const ctrl_expr = rawCtrl > 0 ? rawCtrl : 0.25;
+          const ctrlSafe = Math.max(ctrl_expr, CTRL_EPS);
+          const x = signedScore >= 0 ? ctrlSafe * (Math.pow(2, signedScore) - 1) : signedScore * ctrlSafe * Math.LN2;
+          const act = positivePreservingActivation(x, ctrlSafe);
+          target.push({
+            rank: 0,
+            gene: genes[idx],
+            direction: dir,
+            raw_score: Number(signedScore.toFixed(4)),
+            ctrl_expr: Number(ctrl_expr.toFixed(4)),
+            predicted_expr: Number(act.predictedExpr.toFixed(4)),
+            predicted_lfc: Number(act.predictedLfc.toFixed(4)),
+          });
+        }
+      };
+      fallbackList(upIndices, true, upRows);
+      fallbackList(downIndices, false, downRows);
     }
 
     const rows = upRows.concat(downRows);
@@ -179,6 +287,9 @@
       n_down: downRows.length,
       packed_bytes: bytes.byteLength,
       decode_ms: decodeMs,
+      lfc_method: hasOfficialDecoder ? "official_expression_decoder" : "rank_estimate_fallback",
+      decoder_id: hasOfficialDecoder ? (decoder.dataset || datasetKey || "tahoe") : null,
+      expression_units: "log1p_normalized_delta",
       rows,
     };
   }
@@ -251,6 +362,9 @@
       n_down,
       packed_bytes: bytes.byteLength,
       decode_ms: decodeMs,
+      lfc_method: "rank_estimate_fallback",
+      decoder_id: null,
+      expression_units: "log1p_normalized_delta",
       rows: entries,
     };
   }
@@ -271,6 +385,7 @@
     batchNorm1d,
     linearLayer,
     runExpressionDecoderMLP,
+    runOfficialExpressionDecoder,
     loadDatasetAssets,
     unpackStage1Base64,
     toCsv,

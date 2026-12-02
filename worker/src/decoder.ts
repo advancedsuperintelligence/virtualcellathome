@@ -34,6 +34,31 @@ export interface ExpressionDecoderWeights {
   outputLayer: LinearWeights; // outFeatures === 1
 }
 
+export interface OfficialExpressionDecoderJson {
+  dataset?: string;
+  model_id?: string;
+  config?: {
+    input_dim?: number;
+    hidden_dims?: number[];
+    max_exp_arg?: number;
+    bn_eps?: number;
+    eps?: number;
+  };
+  bn: {
+    weight: number[];
+    bias: number[];
+    running_mean: number[];
+    running_var: number[];
+  };
+  layers: Array<{
+    weight: number[][];
+    bias: number[];
+    activation?: string;
+  }>;
+}
+
+export type LfcMethod = "official_expression_decoder" | "rank_estimate_fallback";
+
 export interface Stage1GeneEntry {
   gene: string;
   direction: "up" | "down";
@@ -41,6 +66,9 @@ export interface Stage1GeneEntry {
   score: number;
   /** Baseline control expression (log1p or linear normalized expression, > 0) */
   ctrl_expr: number;
+  /** Optional pre-decoded values when the official ExpressionDecoder MLP ran during unpack */
+  predicted_expr?: number;
+  predicted_lfc?: number;
 }
 
 export interface DecodedGenePrediction {
@@ -60,6 +88,8 @@ export interface Stage1PackedMeta {
   n_up: number;
   n_down: number;
   entries: Stage1GeneEntry[];
+  lfc_method?: LfcMethod;
+  decoder_id?: string | null;
 }
 
 const MAGIC = [0x56, 0x43, 0x41, 0x48]; // "VCAH"
@@ -147,6 +177,65 @@ export function runExpressionDecoderMLP(
 }
 
 /**
+ * Exact official Google DeepMind `ExpressionDecoder` MLP forward pass
+ * (matching `google/cellgemma-e4b` README.md `ExpressionDecoder` & `reconstruct()`).
+ *
+ * Feature vector (length 13):
+ *   [is_up, rank, len(up), len(down), 0, 0, 0, 0, 0, 0, 0, 1, baseline[idx]]
+ *
+ * Returns log1p-space predicted expression and `predicted_lfc = predicted_expr - ctrl_expr`.
+ */
+export function runOfficialExpressionDecoder(
+  features: ArrayLike<number>,
+  baselineVal: number,
+  ctrlExprVal: number,
+  decoder: OfficialExpressionDecoderJson
+): { rawOut: number; delta: number; predictedExpr: number; predictedLfc: number } {
+  const bnEps = decoder.config?.bn_eps ?? 1e-5;
+  const eps = decoder.config?.eps ?? 1e-6;
+  const maxExpArg = decoder.config?.max_exp_arg ?? 88.0;
+
+  // 1. BatchNorm1d
+  const bn = decoder.bn;
+  const nFeat = features.length;
+  let h = new Float64Array(nFeat);
+  for (let i = 0; i < nFeat; i++) {
+    const denom = Math.sqrt(bn.running_var[i] + bnEps);
+    h[i] = ((features[i] - bn.running_mean[i]) / denom) * bn.weight[i] + bn.bias[i];
+  }
+
+  // 2. Sequential Linear + ReLU hidden layers, final linear layer without ReLU
+  const layers = decoder.layers;
+  for (let l = 0; l < layers.length; l++) {
+    const layer = layers[l];
+    const W = layer.weight;
+    const b = layer.bias;
+    const outDim = W.length;
+    const isHidden = l < layers.length - 1;
+    const next = new Float64Array(outDim);
+    for (let o = 0; o < outDim; o++) {
+      const row = W[o];
+      let acc = b[o];
+      for (let i = 0; i < row.length; i++) {
+        acc += row[i] * h[i];
+      }
+      next[o] = isHidden ? (acc > 0 ? acc : 0) : acc;
+    }
+    h = next;
+  }
+
+  // 3. Exact positive-preserving activation in log1p space
+  const x = h[0];
+  const ctrlSafe = baselineVal - (x >= 0 ? eps : -eps);
+  const expTerm = Math.min(x / ctrlSafe, maxExpArg);
+  const negDelta = ctrlSafe * (Math.exp(expTerm) - 1.0);
+  const delta = (x > 0 ? x : negDelta) + eps;
+  const predictedExpr = Math.max(0.0, baselineVal + delta);
+  const predictedLfc = predictedExpr - ctrlExprVal;
+  return { rawOut: x, delta, predictedExpr, predictedLfc };
+}
+
+/**
  * Default calibrated lightweight ExpressionDecoder weights (3-dim input:
  * [signed_score, ctrl_expr, abs_score_decay]) used when full safetensors weights
  * are not loaded in the browser. Preserves exact BatchNorm1d -> Linear/ReLU -> Linear(d,1)
@@ -202,6 +291,9 @@ export function decodeStage1Entries(
       const out = runExpressionDecoderMLP([signedScore, e.ctrl_expr, decay], e.ctrl_expr, weights);
       predictedExpr = out.predictedExpr;
       predictedLfc = out.predictedLfc;
+    } else if (e.predicted_expr !== undefined && e.predicted_lfc !== undefined) {
+      predictedExpr = e.predicted_expr;
+      predictedLfc = e.predicted_lfc;
     } else {
       // Direct positive-preserving activation on calibrated delta x = signedScore * ctrl_safe
       const ctrlSafe = Math.max(e.ctrl_expr, CTRL_EPS);
@@ -370,8 +462,14 @@ export async function packStage1GzipBase64(entries: Stage1GeneEntry[], scale = D
 export interface UnpackStage1Options {
   /** Dataset gene vocabulary array (required for real CellGemma gzipped int16 payloads) */
   genes?: string[];
-  /** Optional baseline control expression vector aligned to `genes` */
+  /** Optional baseline control expression vector (`ctrl_expr`) aligned to `genes` */
   baselineCtrlExpr?: number[];
+  /** Optional decoder baseline expression vector (`baseline`) aligned to `genes` */
+  baselineExpr?: number[];
+  /** Optional official Google DeepMind ExpressionDecoder MLP weights (`*_decoder.json`) */
+  decoder?: OfficialExpressionDecoderJson;
+  /** Optional dataset key / decoder_id (e.g. "tahoe", "k562") */
+  dataset?: string;
 }
 
 const GZIP_MAGIC_0 = 0x1f;
@@ -406,11 +504,18 @@ export async function packMinimalStage1Int16GzipBase64(
 
 /**
  * Unpack real CellGemma `stage1_int16_gz_b64` payload (gzipped little-endian signed int16 gene indices).
+ * When official `decoder` weights + `baselineExpr` + `baselineCtrlExpr` are provided, executes the
+ * exact Google DeepMind `ExpressionDecoder` MLP forward pass (`lfc_method = "official_expression_decoder"`).
  */
 export async function unpackMinimalStage1Int16Gzip(
   bytes: Uint8Array,
   genes: string[],
-  baselineCtrlExpr?: number[]
+  baselineCtrlExpr?: number[],
+  opts?: {
+    baselineExpr?: number[];
+    decoder?: OfficialExpressionDecoderJson;
+    dataset?: string;
+  }
 ): Promise<Stage1PackedMeta> {
   const raw = await gunzipBytes(bytes);
   if (raw.byteLength % 2 !== 0) {
@@ -418,12 +523,10 @@ export async function unpackMinimalStage1Int16Gzip(
   }
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const count = raw.byteLength / 2;
-  const upEntries: Stage1GeneEntry[] = [];
-  const downEntries: Stage1GeneEntry[] = [];
   const nGenes = genes.length;
 
-  let upRank = 0;
-  let downRank = 0;
+  const upIndices: number[] = [];
+  const downIndices: number[] = [];
 
   for (let i = 0; i < count; i++) {
     const v = view.getInt16(i * 2, true);
@@ -433,18 +536,85 @@ export async function unpackMinimalStage1Int16Gzip(
     if (idx < 0 || idx >= nGenes) {
       throw new Error(`Gene index ${idx} out of range (vocab size ${nGenes})`);
     }
-    const rankInDir = isUp ? upRank++ : downRank++;
-    // Smooth rank-calibrated magnitude so top genes carry strong LFC (~2.6) tapering with rank
-    const score = Number(Math.max(0.18, 2.65 * Math.exp(-rankInDir / 450)).toFixed(4));
+    if (isUp) upIndices.push(idx);
+    else downIndices.push(idx);
+  }
+
+  const decoder = opts?.decoder;
+  const baselineExpr = opts?.baselineExpr;
+  const hasOfficialDecoder = Boolean(
+    decoder &&
+      decoder.bn &&
+      Array.isArray(decoder.layers) &&
+      decoder.layers.length > 0 &&
+      Array.isArray(baselineExpr) &&
+      baselineExpr.length > 0 &&
+      Array.isArray(baselineCtrlExpr) &&
+      baselineCtrlExpr.length > 0
+  );
+
+  const upEntries: Stage1GeneEntry[] = [];
+  const downEntries: Stage1GeneEntry[] = [];
+  const nUp = upIndices.length;
+  const nDown = downIndices.length;
+
+  if (hasOfficialDecoder && decoder && baselineExpr && baselineCtrlExpr) {
+    const decodeDir = (indices: number[], isUp: boolean, target: Stage1GeneEntry[]) => {
+      const isUpFloat = isUp ? 1.0 : 0.0;
+      const dir: "up" | "down" = isUp ? "up" : "down";
+      for (let rank = 0; rank < indices.length; rank++) {
+        const idx = indices[rank];
+        const bVal = idx < baselineExpr.length ? Number(baselineExpr[idx]) : 0.0;
+        const cVal = idx < baselineCtrlExpr.length ? Number(baselineCtrlExpr[idx]) : 0.0;
+        const feat = [isUpFloat, rank, nUp, nDown, 0, 0, 0, 0, 0, 0, 0, 1, bVal];
+        const res = runOfficialExpressionDecoder(feat, bVal, cVal, decoder);
+        target.push({
+          gene: genes[idx],
+          direction: dir,
+          score: Number(Math.abs(res.predictedLfc).toFixed(4)),
+          ctrl_expr: Number(cVal.toFixed(4)),
+          predicted_expr: Number(res.predictedExpr.toFixed(4)),
+          predicted_lfc: Number(res.predictedLfc.toFixed(4)),
+        });
+      }
+    };
+    decodeDir(upIndices, true, upEntries);
+    decodeDir(downIndices, false, downEntries);
+
+    return {
+      version: 2,
+      gzipped: true,
+      scale: DEFAULT_SCALE,
+      n_up: upEntries.length,
+      n_down: downEntries.length,
+      entries: [...upEntries, ...downEntries],
+      lfc_method: "official_expression_decoder",
+      decoder_id: decoder.dataset || opts?.dataset || "tahoe",
+    };
+  }
+
+  // Fallback ONLY when decoder weights or baseline vectors are unavailable
+  for (let rank = 0; rank < upIndices.length; rank++) {
+    const idx = upIndices[rank];
+    const score = Number(Math.max(0.18, 2.65 * Math.exp(-rank / 450)).toFixed(4));
     const ctrlVal = baselineCtrlExpr && idx < baselineCtrlExpr.length ? Number(baselineCtrlExpr[idx]) : 1.0;
-    const entry: Stage1GeneEntry = {
+    upEntries.push({
       gene: genes[idx],
-      direction: isUp ? "up" : "down",
+      direction: "up",
       score,
       ctrl_expr: ctrlVal > 0 ? ctrlVal : 0.25,
-    };
-    if (isUp) upEntries.push(entry);
-    else downEntries.push(entry);
+    });
+  }
+  for (let rank = 0; rank < downIndices.length; rank++) {
+    const idx = downIndices[rank];
+    const score = Number(Math.max(0.18, 2.65 * Math.exp(-rank / 450)).toFixed(4));
+    const ctrlVal = baselineCtrlExpr && idx < baselineCtrlExpr.length ? Number(baselineCtrlExpr[idx]) : 1.0;
+    downEntries.push({
+      gene: genes[idx],
+      direction: "down",
+      score,
+      ctrl_expr: ctrlVal > 0 ? ctrlVal : 0.25,
+    });
   }
 
   return {
@@ -454,6 +624,8 @@ export async function unpackMinimalStage1Int16Gzip(
     n_up: upEntries.length,
     n_down: downEntries.length,
     entries: [...upEntries, ...downEntries],
+    lfc_method: "rank_estimate_fallback",
+    decoder_id: null,
   };
 }
 
@@ -470,7 +642,11 @@ export async function unpackStage1Binary(
     if (!opts?.genes || opts.genes.length === 0) {
       throw new Error("Real CellGemma stage1_int16_gz_b64 payload requires dataset gene vocabulary (`genes`)");
     }
-    return unpackMinimalStage1Int16Gzip(bytes, opts.genes, opts.baselineCtrlExpr);
+    return unpackMinimalStage1Int16Gzip(bytes, opts.genes, opts.baselineCtrlExpr, {
+      baselineExpr: opts.baselineExpr,
+      decoder: opts.decoder,
+      dataset: opts.dataset,
+    });
   }
 
   if (bytes.byteLength < 14) {
@@ -519,7 +695,16 @@ export async function unpackStage1Binary(
     };
   }
 
-  return { version, gzipped, scale, n_up, n_down, entries };
+  return {
+    version,
+    gzipped,
+    scale,
+    n_up,
+    n_down,
+    entries,
+    lfc_method: "rank_estimate_fallback",
+    decoder_id: null,
+  };
 }
 
 export async function unpackStage1Base64(

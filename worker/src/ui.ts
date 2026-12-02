@@ -159,6 +159,9 @@ export interface CoverageCatalog {
   summary: {
     wetlab_datasets_count: number;
     wetlab_measured_entries: number;
+    wetlab_catalog_perturbations: number;
+    wetlab_viewable_a549_profiles: number;
+    summary_label: string;
     published_predictions: number;
     queued_gaps: number;
     total_entries: number;
@@ -1366,6 +1369,7 @@ export function renderAtlasPage(
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <span id="cmp-cosine-badge" class="badge" style="font-size:0.84rem;padding:5px 12px;">Pathway Cosine: —</span>
           <button type="button" class="btn btn-sm" id="btn-cmp-swap">Swap A &harr; B</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-cmp-export-ipynb">Export Matched Pair (.ipynb)</button>
           <button type="button" class="btn btn-sm" id="btn-cmp-close">Close Compare &times;</button>
         </div>
       </div>
@@ -1660,12 +1664,26 @@ export function renderAtlasPage(
           return res;
         }
         if (!task.stage1_b64 || !window.VCAHDecoder) {
-          const empty = { rows: [], all_rows: [], decode_ms: 0, packed_bytes: 0 };
+          const empty = {
+            rows: [],
+            all_rows: [],
+            decode_ms: 0,
+            packed_bytes: 0,
+            lfc_method: "rank_estimate_fallback",
+            decoder_id: null,
+            expression_units: "log1p_normalized_delta",
+          };
+          task.lfc_method = empty.lfc_method;
+          task.decoder_id = empty.decoder_id;
+          task.expression_units = empty.expression_units;
           decodedCache.set(task.id, empty);
           return empty;
         }
         const res = await window.VCAHDecoder.unpackStage1Base64(task.stage1_b64, { dataset: task.dataset });
         res.all_rows = res.rows || [];
+        task.lfc_method = res.lfc_method || "rank_estimate_fallback";
+        task.decoder_id = res.decoder_id || null;
+        task.expression_units = res.expression_units || "log1p_normalized_delta";
         decodedCache.set(task.id, res);
         if (window.VCAHPathways) {
           const fp = window.VCAHPathways.scorePathwayFingerprint(res.rows);
@@ -2120,6 +2138,16 @@ export function renderAtlasPage(
           if (!isWetLab && !isFastScreen) {
             el("m-decode-ms").textContent = res.decode_ms != null ? res.decode_ms + " ms" : "—";
             el("m-bytes").textContent = res.packed_bytes ? res.packed_bytes + " B" : "—";
+            const rpRaw = task.runtime_precision || "pytorch-bf16";
+            const rpLabel = formatRuntimePrecisionLabel(rpRaw);
+            const isOfficialDec = res.lfc_method === "official_expression_decoder";
+            const decPill = isOfficialDec
+              ? '<span class="badge badge-consensus" style="font-size:0.72rem;padding:3px 9px;" title="Exact Google DeepMind ExpressionDecoder MLP (log1p_normalized_delta)">Official ExpressionDecoder (' + esc(res.decoder_id || task.dataset || "tahoe") + ')</span>'
+              : '<span class="badge badge-baseline" style="font-size:0.72rem;padding:3px 9px;" title="Fallback rank-derived LFC estimate (decoder weights unavailable)">Rank-Derived Estimate</span>';
+            el("detail-source-badge").innerHTML =
+              '<span class="badge badge-consensus" style="font-size:0.78rem;padding:4px 10px;">VirtualCellAtHome &middot; Full Stage 1+2 (CellGemma)</span>' +
+              '<span class="badge" style="font-size:0.72rem;padding:3px 9px;border-color:rgba(148,163,184,0.34);color:#cbd5e1;" title="Runtime precision provenance: ' + esc(rpRaw) + '">' + esc(rpLabel) + '</span>' +
+              decPill;
           }
           renderPathwayFingerprint(task);
           renderDrugTwins(task);
@@ -2178,17 +2206,21 @@ export function renderAtlasPage(
         }
       }
 
+      let lastComparePair = null;
+
       async function renderComparisonPanel() {
         const panel = el("compare-panel");
         const sel = el("compare-select");
         if (!panel || !sel) return;
         const compareId = sel.value;
         if (!compareId || !currentTask) {
+          lastComparePair = null;
           panel.style.display = "none";
           return;
         }
         const taskB = ATLAS_TASKS.find(x => x.id === compareId);
         if (!taskB) {
+          lastComparePair = null;
           panel.style.display = "none";
           return;
         }
@@ -2211,9 +2243,11 @@ export function renderAtlasPage(
         const [resA, resB] = await Promise.all([ensureTaskDecoded(currentTask), ensureTaskDecoded(taskB)]);
         const fpA = fingerprintCache.get(currentTask.id);
         const fpB = fingerprintCache.get(taskB.id);
+        let pairCosine = null;
 
         if (fpA && fpB && window.VCAHPathways) {
           const cos = window.VCAHPathways.cosineSimilarity(fpA.vector, fpB.vector);
+          pairCosine = Number(cos.toFixed(4));
           const pct = Math.round(cos * 100);
           const cosColor = cos >= 0.5 ? "var(--emerald)" : (cos < 0 ? "var(--rose)" : "var(--cyan)");
           const badge = el("cmp-cosine-badge");
@@ -2300,6 +2334,17 @@ export function renderAtlasPage(
           "mover-opposite",
           "No overlapping genes moving in opposite directions across these two profiles."
         );
+        lastComparePair = {
+          taskA: currentTask,
+          taskB,
+          resA,
+          resB,
+          fpA,
+          fpB,
+          cosine: pairCosine,
+          shared,
+          opposite,
+        };
 
         panel.querySelectorAll(".mover-chip[data-gene]").forEach(btn => {
           btn.addEventListener("click", () => openGeneExplainer(btn.getAttribute("data-gene")));
@@ -2537,7 +2582,130 @@ export function renderAtlasPage(
       });
       el("btn-cmp-close").addEventListener("click", () => {
         el("compare-select").value = "";
+        lastComparePair = null;
         el("compare-panel").style.display = "none";
+      });
+      el("btn-cmp-export-ipynb").addEventListener("click", () => {
+        if (!lastComparePair || !lastComparePair.taskA || !lastComparePair.taskB) return;
+        const { taskA, taskB, resA, resB, fpA, fpB, cosine, shared, opposite } = lastComparePair;
+        const buildMeta = (t, r) => ({
+          task_id: t.id,
+          label: t.label,
+          dataset: t.dataset,
+          cell_context: t.cell_context,
+          source_tier: t.source_tier,
+          decoder_id: (r && r.decoder_id) || t.decoder_id || null,
+          lfc_method: (r && r.lfc_method) || t.lfc_method || (t.source_tier === "wet_lab_ground_truth" ? "measured_wet_lab_lfc" : (t.source_tier === "fast_logit_screen" ? "fast_logit_screen_2step" : "rank_estimate_fallback")),
+          expression_units: (r && r.expression_units) || t.expression_units || (t.source_tier === "wet_lab_ground_truth" ? "measured_log2_fold_change" : "log1p_normalized_delta"),
+          runtime_precision: t.runtime_precision || null,
+          source_credit: t.source_credit || (t.worker_handle ? "@" + t.worker_handle : (t.source_paper || "@advancedsuperintelligence")),
+          source_license: t.source_license || "CC0-1.0",
+        });
+        const metaA = buildMeta(taskA, resA);
+        const metaB = buildMeta(taskB, resB);
+        const pathwayRows = (fpA && fpB && Array.isArray(fpA.gauges))
+          ? fpA.gauges.map((gA, idx) => {
+              const gB = fpB.gauges[idx];
+              const sA = gA ? Number(gA.score) : 0;
+              const sB = gB ? Number(gB.score) : 0;
+              return {
+                id: gA.id,
+                pathway: gA.name,
+                run_a: sA,
+                run_b: sB,
+                delta: Number((sB - sA).toFixed(2)),
+              };
+            })
+          : [];
+        const embeddedPayload = {
+          epistemic_notice: "In Silico Research Only — Not Medical Advice",
+          pathway_cosine_similarity: cosine,
+          run_a: metaA,
+          run_b: metaB,
+          pathway_table_12: pathwayRows,
+          shared_top_genes: (shared || []).slice(0, 40).map(m => ({ gene: m.gene, lfc_a: Number(m.lfcA.toFixed(4)), lfc_b: Number(m.lfcB.toFixed(4)) })),
+          opposite_top_genes: (opposite || []).slice(0, 40).map(m => ({ gene: m.gene, lfc_a: Number(m.lfcA.toFixed(4)), lfc_b: Number(m.lfcB.toFixed(4)) })),
+        };
+        const bt = String.fromCharCode(96);
+        const mdLines = [
+          "# VirtualCellAtHome — Matched Perturbation Pair Analysis\\n",
+          "\\n",
+          "> **In Silico Research Only — Not Medical Advice**\\n",
+          "\\n",
+          "Generated directly from " + bt + "/atlas" + bt + " Side-by-Side Compare Two Runs.\\n",
+          "\\n",
+          "| Field | Run A | Run B |\\n",
+          "|---|---|---|\\n",
+          "| " + bt + "task_id" + bt + " | " + bt + metaA.task_id + bt + " | " + bt + metaB.task_id + bt + " |\\n",
+          "| " + bt + "label" + bt + " | " + metaA.label + " | " + metaB.label + " |\\n",
+          "| " + bt + "dataset / cell_context" + bt + " | " + bt + metaA.dataset + " / " + metaA.cell_context + bt + " | " + bt + metaB.dataset + " / " + metaB.cell_context + bt + " |\\n",
+          "| " + bt + "source_tier" + bt + " | " + bt + metaA.source_tier + bt + " | " + bt + metaB.source_tier + bt + " |\\n",
+          "| " + bt + "decoder_id" + bt + " | " + bt + String(metaA.decoder_id) + bt + " | " + bt + String(metaB.decoder_id) + bt + " |\\n",
+          "| " + bt + "lfc_method" + bt + " | " + bt + metaA.lfc_method + bt + " | " + bt + metaB.lfc_method + bt + " |\\n",
+          "| " + bt + "expression_units" + bt + " | " + bt + metaA.expression_units + bt + " | " + bt + metaB.expression_units + bt + " |\\n",
+          "| " + bt + "runtime_precision" + bt + " | " + bt + String(metaA.runtime_precision) + bt + " | " + bt + String(metaB.runtime_precision) + bt + " |\\n",
+          "| " + bt + "source_credit" + bt + " | " + metaA.source_credit + " | " + metaB.source_credit + " |\\n",
+          "| " + bt + "source_license" + bt + " | " + bt + metaA.source_license + bt + " | " + bt + metaB.source_license + bt + " |\\n",
+          "\\n",
+          "**12-Gauge Pathway Cosine Similarity:** " + bt + (cosine != null ? cosine : "N/A") + bt + "\\n"
+        ];
+        const jsonLiteral = JSON.stringify(JSON.stringify(embeddedPayload, null, 2));
+        const codeLines = [
+          "import json\\n",
+          "import pandas as pd\\n",
+          "import matplotlib.pyplot as plt\\n",
+          "\\n",
+          "PAIR_DATA = json.loads(" + jsonLiteral + ")\\n",
+          "df_pathways = pd.DataFrame(PAIR_DATA['pathway_table_12'])\\n",
+          "df_shared = pd.DataFrame(PAIR_DATA['shared_top_genes'])\\n",
+          "df_opposite = pd.DataFrame(PAIR_DATA['opposite_top_genes'])\\n",
+          "df_genes = pd.concat([\\n",
+          "    df_shared.assign(group='shared') if len(df_shared) else pd.DataFrame(columns=['gene','lfc_a','lfc_b','group']),\\n",
+          "    df_opposite.assign(group='opposite') if len(df_opposite) else pd.DataFrame(columns=['gene','lfc_a','lfc_b','group']),\\n",
+          "], ignore_index=True)\\n",
+          "\\n",
+          "print('Run A:', PAIR_DATA['run_a']['label'], '|', PAIR_DATA['run_a']['lfc_method'])\\n",
+          "print('Run B:', PAIR_DATA['run_b']['label'], '|', PAIR_DATA['run_b']['lfc_method'])\\n",
+          "print('Pathway Cosine Similarity:', PAIR_DATA['pathway_cosine_similarity'])\\n",
+          "if len(df_pathways) >= 2:\\n",
+          "    print('Pathway Pearson r:', round(float(df_pathways['run_a'].corr(df_pathways['run_b'])), 4))\\n",
+          "if len(df_genes) >= 2:\\n",
+          "    print('Matched-Gene Pearson r:', round(float(df_genes['lfc_a'].corr(df_genes['lfc_b'])), 4))\\n",
+          "display(df_pathways)\\n",
+          "\\n",
+          "fig, axes = plt.subplots(1, 2, figsize=(13, 5))\\n",
+          "if len(df_pathways):\\n",
+          "    axes[0].scatter(df_pathways['run_a'], df_pathways['run_b'], color='#38bdf8', s=65)\\n",
+          "    for _, row in df_pathways.iterrows():\\n",
+          "        axes[0].annotate(row['pathway'][:14], (row['run_a'], row['run_b']), fontsize=7, alpha=0.85)\\n",
+          "    axes[0].axhline(0, color='gray', lw=0.7, ls='--'); axes[0].axvline(0, color='gray', lw=0.7, ls='--')\\n",
+          "    axes[0].set_title('12-Gauge Pathway Scores (Run A vs Run B)')\\n",
+          "    axes[0].set_xlabel('Run A'); axes[0].set_ylabel('Run B')\\n",
+          "if len(df_genes):\\n",
+          "    for grp, col in [('shared', '#34d399'), ('opposite', '#fbbf24')]:\\n",
+          "        sub = df_genes[df_genes['group'] == grp]\\n",
+          "        if len(sub):\\n",
+          "            axes[1].scatter(sub['lfc_a'], sub['lfc_b'], label=grp, color=col, alpha=0.85)\\n",
+          "    axes[1].axhline(0, color='gray', lw=0.7, ls='--'); axes[1].axvline(0, color='gray', lw=0.7, ls='--')\\n",
+          "    axes[1].set_title('Matched Top Genes LFC (Shared vs Opposite)')\\n",
+          "    axes[1].set_xlabel('Run A LFC'); axes[1].set_ylabel('Run B LFC'); axes[1].legend()\\n",
+          "plt.tight_layout(); plt.show()\\n"
+        ];
+        const notebook = {
+          nbformat: 4,
+          nbformat_minor: 5,
+          metadata: {
+            kernelspec: { display_name: "Python 3", language: "python", name: "python3" },
+            language_info: { name: "python", version: "3.11" },
+          },
+          cells: [
+            { cell_type: "markdown", metadata: {}, source: mdLines },
+            { cell_type: "code", execution_count: null, metadata: {}, outputs: [], source: codeLines },
+          ],
+        };
+        const safeA = String(taskA.id || "runA").replace(/[^a-zA-Z0-9._-]+/g, "_");
+        const safeB = String(taskB.id || "runB").replace(/[^a-zA-Z0-9._-]+/g, "_");
+        downloadFile(safeA + "_vs_" + safeB + ".ipynb", JSON.stringify(notebook, null, 2), "application/x-ipynb+json");
       });
       el("btn-cmp-swap").addEventListener("click", () => {
         const compareId = el("compare-select").value;
@@ -2574,6 +2742,9 @@ export function renderAtlasPage(
           task_id: currentTask.id,
           source_tier: currentTask.source_tier,
           runtime_precision: currentTask.runtime_precision || null,
+          lfc_method: currentTask.lfc_method || null,
+          decoder_id: currentTask.decoder_id || null,
+          expression_units: currentTask.expression_units || "log1p_normalized_delta",
           label: currentTask.label,
           moa: currentTask.moa || null,
           targets: currentTask.targets || null,
@@ -3940,16 +4111,20 @@ export function renderRunPage(openboundsUrl: string, apiUrl = PUBLIC_API_URL): s
 
             if (resp.status === 409) {
               st.style.color = "var(--amber)";
-              st.textContent = "Already measured in wet-lab ground truth — zero GPU cycles wasted!";
+              st.textContent = "Exact condition already measured in wet-lab ground truth — zero GPU cycles wasted!";
               const ex = data.exclusion || {};
+              const wetlabBtn = data.wetlab_url
+                ? '<div style="margin-top:10px;"><a class="btn btn-sm btn-primary" href="' + esc(data.wetlab_url) + '">Inspect Measured Wet-Lab Profile &rarr;</a></div>'
+                : "";
               box.style.display = "block";
               box.innerHTML =
                 '<div class="card" style="border-color:rgba(251,191,36,0.55);background:rgba(251,191,36,0.08);">' +
-                  '<span class="badge badge-baseline" style="margin-bottom:8px;">Wet-Lab Ground Truth Exists (HTTP 409)</span>' +
+                  '<span class="badge badge-baseline" style="margin-bottom:8px;">Exact Wet-Lab Match (HTTP 409)</span>' +
                   '<h3 style="margin:0 0 6px;">Already Measured in Wet-Lab Reference Dataset</h3>' +
                   '<p style="margin:0 0 8px;color:#fde68a;font-size:0.90rem;">' + esc(data.error) + '</p>' +
                   '<div class="mono muted" style="font-size:0.80rem;">Dataset: <strong>' + esc(ex.dataset || "") + '</strong> · Cell: <strong>' + esc(ex.cell_context || "") + '</strong> · Key: <strong>' + esc(ex.perturbation_key || "") + '</strong> · Cells: ' + esc(ex.wet_lab_n_cells || 0) + '</div>' +
                   '<div style="font-size:0.84rem;margin-top:6px;color:#cbd5e1;">Source: ' + esc(ex.source_paper || "10-dataset wet-lab exclusion index") + '</div>' +
+                  wetlabBtn +
                 '</div>';
               return;
             }
@@ -3983,8 +4158,22 @@ export function renderRunPage(openboundsUrl: string, apiUrl = PUBLIC_API_URL): s
               ? "Task queued (" + data.task_id + ") — ready to run!"
               : "Matching task already queued (" + data.task_id + ") — ready to run!";
 
+            const notice = data.wetlab_notice && data.wetlab_notice.tier === "related_catalog" ? data.wetlab_notice : null;
+            const relatedNoticeHtml = notice
+              ? '<div class="card" style="border-color:rgba(251,191,36,0.52);background:rgba(251,191,36,0.08);margin-bottom:14px;padding:12px 14px;">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
+                    '<div>' +
+                      '<span class="badge badge-baseline" style="margin-bottom:4px;">Related Catalog Mention &middot; Unmeasured Dose/Context Allowed</span>' +
+                      '<div style="font-size:0.86rem;color:#fde68a;">' + esc(notice.message) + '</div>' +
+                    '</div>' +
+                    '<a class="btn btn-sm" style="border-color:rgba(251,191,36,0.55);color:var(--amber);" href="' + esc(notice.coverage_url || "/coverage") + '">Check /coverage &rarr;</a>' +
+                  '</div>' +
+                '</div>'
+              : "";
+
             box.style.display = "block";
             box.innerHTML =
+              relatedNoticeHtml +
               '<div class="card" style="border-color:rgba(52,211,153,0.50);margin-bottom:14px;">' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
                   '<div>' +
@@ -4435,6 +4624,9 @@ export function buildCoverageCatalog(
     summary: {
       wetlab_datasets_count: WET_LAB_DATASETS.length,
       wetlab_measured_entries: exclusionRows.length,
+      wetlab_catalog_perturbations: 2679,
+      wetlab_viewable_a549_profiles: 35,
+      summary_label: `${WET_LAB_DATASETS.length} Wet-Lab Datasets · 2,679+ Catalog Perturbations · 35 Viewable A549 Profiles`,
       published_predictions: publishedTasks.length,
       queued_gaps: queuedTasks.length,
       total_entries: entries.length,
@@ -4534,16 +4726,25 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
       </div>
     </section>
 
+    <div class="card" style="margin-bottom:14px;padding:10px 16px;border-color:rgba(56,189,248,0.32);background:rgba(14,165,233,0.06);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <span class="mono" style="font-size:0.84rem;color:var(--text);">
+        <strong style="color:var(--cyan);">${catalog.summary.wetlab_datasets_count}</strong> Wet-Lab Datasets &middot;
+        <strong style="color:var(--cyan);" id="cov-strip-catalog-count">2,679+</strong> Catalog Perturbations &middot;
+        <strong style="color:var(--cyan);" id="cov-strip-profile-count">${catalog.summary.wetlab_viewable_a549_profiles}</strong> Viewable A549 Profiles
+      </span>
+      <span class="muted" style="font-size:0.78rem;">Exact conditions return HTTP 409; related catalog mentions remain runnable for novel doses/contexts</span>
+    </div>
+
     <section class="grid grid-4" style="margin-bottom:22px;">
       <div class="card">
-        <div class="stat-label">Wet-Lab Reference Datasets</div>
+        <div class="stat-label">Wet-Lab Datasets</div>
         <div class="stat-val" style="color:var(--cyan);">${catalog.summary.wetlab_datasets_count}</div>
         <div class="muted" style="font-size:0.78rem;">Canonical CellGemma training &amp; exclusion atlases</div>
       </div>
       <div class="card">
-        <div class="stat-label">Measured Wet-Lab Perturbations</div>
-        <div class="stat-val" id="cov-stat-wetlab-count" style="color:var(--cyan);">${catalog.summary.wetlab_measured_entries}</div>
-        <div class="muted" id="cov-stat-wetlab-sub" style="font-size:0.78rem;">Loading full 2,679+ wet-lab catalog &amp; 35 viewable profiles...</div>
+        <div class="stat-label">Catalog Perturbations &middot; Viewable A549 Profiles</div>
+        <div class="stat-val" id="cov-stat-wetlab-count" style="color:var(--cyan);">2,679+</div>
+        <div class="muted" id="cov-stat-wetlab-sub" style="font-size:0.78rem;">35 Viewable A549 Profiles &middot; ${catalog.summary.wetlab_measured_entries} D1 exact-condition index rows</div>
       </div>
       <div class="card">
         <div class="stat-label">Published In Silico Atlas</div>
@@ -5036,6 +5237,11 @@ export function renderCoveragePage(catalog: CoverageCatalog, openboundsUrl: stri
           renderRows();
         });
 
+        const initialQuery = new URLSearchParams(window.location.search).get("q");
+        if (initialQuery && searchEl) {
+          searchEl.value = initialQuery;
+          renderRows();
+        }
         loadWetLabAssets();
       })();
     </script>

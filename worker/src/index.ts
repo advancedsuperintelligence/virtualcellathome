@@ -38,6 +38,7 @@ import {
   decodeStage1Entries,
   packStage1Base64,
   unpackStage1Base64,
+  OfficialExpressionDecoderJson,
   Stage1GeneEntry,
   UnpackStage1Options,
 } from "./decoder";
@@ -375,22 +376,29 @@ async function loadDatasetUnpackOptions(
   if (existing) return existing;
 
   const p = (async (): Promise<UnpackStage1Options> => {
-    if (!env.ASSETS) return {};
+    if (!env.ASSETS) return { dataset: key };
     try {
-      const [genesResp, baseResp] = await Promise.all([
+      const [genesResp, baseResp, decResp] = await Promise.all([
         env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_genes.json`)),
         env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_baseline_0.json`)),
+        env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_decoder.json`)),
       ]);
       const genes = genesResp.ok ? ((await genesResp.json()) as string[]) : undefined;
       const baseJson = baseResp.ok
-        ? ((await baseResp.json()) as { ctrl_expr?: number[] })
+        ? ((await baseResp.json()) as { ctrl_expr?: number[]; baseline?: number[] })
+        : undefined;
+      const decoder = decResp.ok
+        ? ((await decResp.json()) as OfficialExpressionDecoderJson)
         : undefined;
       return {
+        dataset: key,
         genes,
         baselineCtrlExpr: Array.isArray(baseJson?.ctrl_expr) ? baseJson.ctrl_expr : undefined,
+        baselineExpr: Array.isArray(baseJson?.baseline) ? baseJson.baseline : undefined,
+        decoder: decoder && decoder.bn && Array.isArray(decoder.layers) ? decoder : undefined,
       };
     } catch {
-      return {};
+      return { dataset: key };
     }
   })();
 
@@ -432,11 +440,26 @@ export interface WetlabCatalogIndex {
   totalIndexed: number;
 }
 
+export type WetlabMatchTier = "exact_condition" | "related_catalog" | "unmeasured_gap";
+
 export interface WetlabCatalogExclusionHit {
+  tier: "related_catalog";
   dataset: "tahoe" | "replogle" | "sciplex" | "parse" | "dong";
   dataset_label: string;
   matched_name: string;
   message: string;
+  coverage_url: string;
+}
+
+export interface WetlabProfileEntry {
+  id: string;
+  dataset?: string;
+  cell_context?: string;
+  drug?: string;
+  dose?: string;
+  label?: string;
+  source_paper?: string;
+  n_cells_trt?: number;
 }
 
 function addCatalogEntry(map: Map<string, string>, rawName: string, stripParenthetical: boolean): void {
@@ -531,10 +554,12 @@ export function checkWetlabCatalogExclusion(
       const hit = lookup(index.tahoeDrugs);
       if (hit) {
         return {
+          tier: "related_catalog",
           dataset: "tahoe",
           dataset_label: "Tahoe-100M",
           matched_name: hit,
-          message: `Already measured in Tahoe-100M wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+          message: `Compound appears in Tahoe-100M (379-drug catalog: ${hit}); check /coverage for measured conditions before running.`,
+          coverage_url: `/coverage?q=${encodeURIComponent(hit)}`,
         };
       }
     }
@@ -542,10 +567,12 @@ export function checkWetlabCatalogExclusion(
       const hit = lookup(index.sciplexDrugs);
       if (hit) {
         return {
+          tier: "related_catalog",
           dataset: "sciplex",
           dataset_label: "sci-Plex3",
           matched_name: hit,
-          message: `Already measured in sci-Plex3 wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+          message: `Compound appears in sci-Plex3 (188-drug catalog: ${hit}); check /coverage for measured conditions before running.`,
+          coverage_url: `/coverage?q=${encodeURIComponent(hit)}`,
         };
       }
     }
@@ -564,10 +591,12 @@ export function checkWetlabCatalogExclusion(
       const hit = lookup(index.replogleGenes);
       if (hit) {
         return {
+          tier: "related_catalog",
           dataset: "replogle",
           dataset_label: "Replogle-Nadig CRISPRi",
           matched_name: hit,
-          message: `Already measured in Replogle-Nadig CRISPRi wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+          message: `Gene appears in Replogle-Nadig CRISPRi (2,023-gene catalog: ${hit}); check /coverage for measured conditions before running.`,
+          coverage_url: `/coverage?q=${encodeURIComponent(hit)}`,
         };
       }
     }
@@ -576,10 +605,12 @@ export function checkWetlabCatalogExclusion(
       const hit = lookup(index.parseCytokines);
       if (hit) {
         return {
+          tier: "related_catalog",
           dataset: "parse",
           dataset_label: "Parse 10M PBMC",
           matched_name: hit,
-          message: `Already measured in Parse 10M PBMC wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+          message: `Cytokine appears in Parse 10M PBMC (wet-lab catalog: ${hit}); check /coverage for measured conditions before running.`,
+          coverage_url: `/coverage?q=${encodeURIComponent(hit)}`,
         };
       }
     }
@@ -587,16 +618,60 @@ export function checkWetlabCatalogExclusion(
       const hit = lookup(index.dongCytokines);
       if (hit) {
         return {
+          tier: "related_catalog",
           dataset: "dong",
           dataset_label: "Dong PBMC Cytokine",
           matched_name: hit,
-          message: `Already measured in Dong PBMC Cytokine wet-lab dataset (${hit}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+          message: `Cytokine appears in Dong PBMC Cytokine (wet-lab catalog: ${hit}); check /coverage for measured conditions before running.`,
+          coverage_url: `/coverage?q=${encodeURIComponent(hit)}`,
         };
       }
     }
   }
 
   return null;
+}
+
+export function findExactWetlabProfileMatch(
+  profiles: readonly WetlabProfileEntry[] | null,
+  opts: { cellContext: string; candidates: string[]; dose?: string }
+): WetlabProfileEntry | null {
+  if (!profiles || !profiles.length || !opts.candidates.length) return null;
+  const ctxNorm = opts.cellContext.trim().toLowerCase();
+  const doseNorm = (opts.dose ?? "").trim().toLowerCase().replace(/\s+/g, "");
+  const candSet = new Set(opts.candidates.map((c) => c.trim().toLowerCase()).filter(Boolean));
+  if (!candSet.size) return null;
+
+  for (const p of profiles) {
+    if (!p || !p.id || !p.drug) continue;
+    const pCtx = String(p.cell_context ?? "").trim().toLowerCase();
+    const pDrug = String(p.drug).trim().toLowerCase();
+    const pDose = String(p.dose ?? "").trim().toLowerCase().replace(/\s+/g, "");
+    if (pCtx !== ctxNorm) continue;
+    if (!candSet.has(pDrug)) continue;
+    if (doseNorm && pDose && pDose !== doseNorm) continue;
+    return p;
+  }
+  return null;
+}
+
+let wetlabProfilesPromise: Promise<WetlabProfileEntry[] | null> | null = null;
+
+export async function loadWetlabProfiles(env: Env, origin: string): Promise<WetlabProfileEntry[] | null> {
+  if (wetlabProfilesPromise) return wetlabProfilesPromise;
+  wetlabProfilesPromise = (async () => {
+    if (!env.ASSETS) return null;
+    try {
+      const resp = await env.ASSETS.fetch(new Request(`${origin}/assets/data/wetlab_profiles.json`));
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as { profiles?: WetlabProfileEntry[] };
+      return Array.isArray(data?.profiles) ? data.profiles : null;
+    } catch {
+      wetlabProfilesPromise = null;
+      return null;
+    }
+  })();
+  return wetlabProfilesPromise;
 }
 
 let wetlabCatalogPromise: Promise<WetlabCatalogIndex | null> | null = null;
@@ -1182,10 +1257,12 @@ async function handleCustomTask(
   let perturbationObj: Record<string, unknown>;
   const exclusionKeys: string[] = [];
   const catalogCandidates: string[] = [];
+  let singleDrugDose = "";
 
   if (mode === "single_drug") {
     const rawDrug = typeof body.drug === "string" ? body.drug.trim().slice(0, 80) : "";
     const dose = typeof body.dose === "string" && body.dose.trim() ? body.dose.trim().slice(0, 32) : "5 uM";
+    singleDrugDose = dose;
     if (!rawDrug) {
       return { status: 400, payload: { error: "Please enter a drug name." } };
     }
@@ -1219,11 +1296,9 @@ async function handleCustomTask(
     };
     exclusionKeys.push(`${drug.toLowerCase()}|${compactDose(dose)}`);
     exclusionKeys.push(`${drug.toLowerCase()}|${dose.toLowerCase()}`);
-    exclusionKeys.push(drug.toLowerCase());
     catalogCandidates.push(drug, rawDrug);
     if (rawDrug.toLowerCase() !== drug.toLowerCase()) {
       exclusionKeys.push(`${rawDrug.toLowerCase()}|${compactDose(dose)}`);
-      exclusionKeys.push(rawDrug.toLowerCase());
     }
   } else if (mode === "drug_combo") {
     const rawDrugA = typeof body.drug_a === "string" ? body.drug_a.trim().slice(0, 80) : "";
@@ -1363,7 +1438,36 @@ async function handleCustomTask(
     return { status: 400, payload: { error: "Unsupported mode. Use single_drug, drug_combo, single_crispr, or dual_crispr." } };
   }
 
-  // 1. Check 10-dataset wet-lab exclusion_index across all datasets for this cell context + perturbation key
+  // 1a. Check exact (drug, cell_context, dose) match in viewable wetlab_profiles.json -> HTTP 409 with direct /atlas link
+  const wetlabProfiles = catalogCandidates.length > 0 ? await loadWetlabProfiles(env, origin) : null;
+  if (mode === "single_drug" && catalogCandidates.length > 0 && wetlabProfiles) {
+    const exactProfile = findExactWetlabProfileMatch(wetlabProfiles, {
+      cellContext,
+      candidates: catalogCandidates,
+      dose: singleDrugDose,
+    });
+    if (exactProfile) {
+      const wetlabUrl = `/atlas?task=${encodeURIComponent(exactProfile.id)}`;
+      return {
+        status: 409,
+        payload: {
+          error: `Exact wet-lab ground-truth profile already exists (${exactProfile.label || exactProfile.id}) — inspect it directly in /atlas instead of re-running.`,
+          match_tier: "exact_condition" as WetlabMatchTier,
+          wetlab_url: wetlabUrl,
+          exclusion: {
+            dataset: exactProfile.dataset || "tahoe",
+            cell_context: exactProfile.cell_context || cellContext,
+            perturbation_key: `${exactProfile.drug || ""}|${exactProfile.dose || ""}`,
+            source_paper: exactProfile.source_paper || "Tahoe-100M (Zhang et al., 2025)",
+            wet_lab_n_cells: exactProfile.n_cells_trt ?? 0,
+            wetlab_profile_id: exactProfile.id,
+          },
+        },
+      };
+    }
+  }
+
+  // 1b. Check exact condition match in D1 10-dataset wet-lab exclusion_index -> HTTP 409
   const uniqKeys = Array.from(new Set(exclusionKeys.filter(Boolean)));
   if (uniqKeys.length > 0) {
     const placeholders = uniqKeys.map(() => "?").join(", ");
@@ -1378,17 +1482,37 @@ async function handleCustomTask(
       .first<ExclusionRow>();
 
     if (excl) {
+      const matchingProf = wetlabProfiles
+        ? findExactWetlabProfileMatch(wetlabProfiles, {
+            cellContext,
+            candidates: catalogCandidates,
+            dose: singleDrugDose || undefined,
+          })
+        : null;
+      const wetlabUrl = matchingProf
+        ? `/atlas?task=${encodeURIComponent(matchingProf.id)}`
+        : `/coverage?q=${encodeURIComponent(excl.perturbation_key)}`;
       return {
         status: 409,
         payload: {
-          error: `Already measured in wet-lab dataset '${excl.dataset}' (${excl.source_paper}) — check /coverage or /atlas to inspect existing data instead of re-running.`,
+          error: `Exact condition already measured in wet-lab dataset '${excl.dataset}' (${excl.source_paper}) — inspect existing data instead of re-running.`,
+          match_tier: "exact_condition" as WetlabMatchTier,
+          wetlab_url: wetlabUrl,
           exclusion: excl,
         },
       };
     }
   }
 
-  // 1b. Check full 2,679-entry wetlab_catalog.json (Tahoe-100M, Replogle-Nadig, sci-Plex3, Parse 10M, Dong)
+  // 1c. Check 2,679-entry wetlab_catalog.json -> related_catalog notice (DO NOT hard-block unmeasured doses/cell lines!)
+  let wetlabNotice: {
+    tier: "related_catalog";
+    dataset: string;
+    dataset_label: string;
+    matched_name: string;
+    message: string;
+    coverage_url: string;
+  } | null = null;
   if (catalogCandidates.length > 0) {
     const wetlabCatalog = await loadWetlabCatalog(env, origin);
     const catalogHit = checkWetlabCatalogExclusion(wetlabCatalog, {
@@ -1398,20 +1522,17 @@ async function handleCustomTask(
       candidates: catalogCandidates,
     });
     if (catalogHit) {
-      return {
-        status: 409,
-        payload: {
-          error: catalogHit.message,
-          exclusion: {
-            dataset: catalogHit.dataset,
-            dataset_label: catalogHit.dataset_label,
-            perturbation_key: catalogHit.matched_name,
-            source: "wetlab_catalog.json",
-          },
-        },
+      wetlabNotice = {
+        tier: "related_catalog",
+        dataset: catalogHit.dataset,
+        dataset_label: catalogHit.dataset_label,
+        matched_name: catalogHit.matched_name,
+        message: catalogHit.message,
+        coverage_url: catalogHit.coverage_url,
       };
     }
   }
+  const wetlabMatchTier: WetlabMatchTier = wetlabNotice ? "related_catalog" : "unmeasured_gap";
 
   const canonicalPrompt = `${dataset}|${cellContext.toUpperCase()}|${perturbationType}|${label.toLowerCase()}`;
   const promptSha = await sha256Hex(canonicalPrompt);
@@ -1471,6 +1592,8 @@ async function handleCustomTask(
         perturbation_type: matchedExisting.perturbation_type,
         label: perturbationLabel(matchedExisting.perturbation_json, matchedExisting.id),
         perturbation: JSON.parse(matchedExisting.perturbation_json),
+        wetlab_match_tier: wetlabMatchTier,
+        ...(wetlabNotice ? { wetlab_notice: wetlabNotice } : {}),
       },
     };
   }
@@ -1515,6 +1638,8 @@ async function handleCustomTask(
       perturbation_type: perturbationType,
       label,
       perturbation: perturbationObj,
+      wetlab_match_tier: wetlabMatchTier,
+      ...(wetlabNotice ? { wetlab_notice: wetlabNotice } : {}),
     },
   };
 }
@@ -2296,9 +2421,10 @@ async function handleMcpRequest(env: Env, request: Request): Promise<Response> {
       }
       const reqOrigin = new URL(request.url).origin;
       const unpackOpts = await loadDatasetUnpackOptions(env, reqOrigin, task.dataset);
-      const decoded = task.consensus_stage1_b64
-        ? decodeStage1Entries((await unpackStage1Base64(task.consensus_stage1_b64, unpackOpts)).entries)
-        : [];
+      const unpacked = task.consensus_stage1_b64
+        ? await unpackStage1Base64(task.consensus_stage1_b64, unpackOpts)
+        : null;
+      const decoded = unpacked ? decodeStage1Entries(unpacked.entries) : [];
       const fingerprint = decoded.length > 0 ? scorePathwayFingerprint(decoded) : null;
       return jsonResponse({
         jsonrpc: "2.0",
@@ -2314,6 +2440,9 @@ async function handleMcpRequest(env: Env, request: Request): Promise<Response> {
                   dataset: task.dataset,
                   cell_context: task.cell_context,
                   runtime_precision: normalizeRuntimePrecision(task.runtime_precision),
+                  lfc_method: unpacked?.lfc_method ?? "rank_estimate_fallback",
+                  decoder_id: unpacked?.decoder_id ?? null,
+                  expression_units: "log1p_normalized_delta",
                   mean_rbo: task.mean_rbo,
                   mean_pearson_r: task.mean_pearson_r,
                   pathway_fingerprint: fingerprint,
@@ -2611,9 +2740,10 @@ export default {
           );
         } else {
           const unpackOpts = await loadDatasetUnpackOptions(env, url.origin, task.dataset);
-          const decoded = task.consensus_stage1_b64
-            ? decodeStage1Entries((await unpackStage1Base64(task.consensus_stage1_b64, unpackOpts)).entries)
-            : [];
+          const unpacked = task.consensus_stage1_b64
+            ? await unpackStage1Base64(task.consensus_stage1_b64, unpackOpts)
+            : null;
+          const decoded = unpacked ? decodeStage1Entries(unpacked.entries) : [];
           const fingerprint = decoded.length > 0 ? scorePathwayFingerprint(decoded) : null;
           response = jsonResponse({
             id: task.id,
@@ -2623,6 +2753,9 @@ export default {
             cell_context: task.cell_context,
             perturbation_type: task.perturbation_type,
             runtime_precision: normalizeRuntimePrecision(task.runtime_precision),
+            lfc_method: unpacked?.lfc_method ?? "rank_estimate_fallback",
+            decoder_id: unpacked?.decoder_id ?? null,
+            expression_units: "log1p_normalized_delta",
             label: perturbationLabel(task.perturbation_json, task.id),
             perturbation: JSON.parse(task.perturbation_json),
             mean_rbo: task.mean_rbo,

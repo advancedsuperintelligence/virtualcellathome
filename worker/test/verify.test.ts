@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   DEFAULT_DECODER_WEIGHTS,
+  OfficialExpressionDecoderJson,
   decodeStage1Entries,
   decodedPredictionsToCsv,
   packMinimalStage1Int16GzipBase64,
@@ -8,6 +12,7 @@ import {
   packStage1GzipBase64,
   positivePreservingActivation,
   runExpressionDecoderMLP,
+  runOfficialExpressionDecoder,
   Stage1GeneEntry,
   unpackStage1Base64,
 } from "../src/decoder";
@@ -38,7 +43,9 @@ import {
   buildOpenApiSpec,
   buildWetlabCatalogIndex,
   checkWetlabCatalogExclusion,
+  findExactWetlabProfileMatch,
   normalizeRuntimePrecision,
+  WetlabProfileEntry,
 } from "../src/index";
 import {
   BLOCK_COMPLETION_POINTS,
@@ -1117,6 +1124,132 @@ async function runTests() {
   assert.ok(llmsTxt.includes("pratikgx/cellgemma-e4b-MLX-8bit") && llmsTxt.includes("USER_DEFINED") && llmsTxt.includes("ffn_down"));
   assert.ok(llmsTxt.includes("Attribution Rule"));
   console.log(`[PASS] Runtime/Precision Provenance, /atlas Promote-to-Full & Cypher/JSON Graph Export, and Verified Volunteer Runtimes`);
+
+  // 15. Real Google DeepMind ExpressionDecoder MLP Parity (< 1e-4 vs PyTorch) + lfc_method/decoder_id Provenance
+  const thisDir = path.dirname(fileURLToPath(import.meta.url));
+  const dataDir = path.resolve(thisDir, "../public/assets/data");
+  const tahoeGenes = JSON.parse(fs.readFileSync(path.join(dataDir, "tahoe_genes.json"), "utf8")) as string[];
+  const tahoeBase = JSON.parse(fs.readFileSync(path.join(dataDir, "tahoe_baseline_0.json"), "utf8")) as {
+    ctrl_expr: number[];
+    baseline: number[];
+  };
+  const tahoeDec = JSON.parse(
+    fs.readFileSync(path.join(dataDir, "tahoe_decoder.json"), "utf8")
+  ) as OfficialExpressionDecoderJson;
+  const tahoeG2I: Record<string, number> = {};
+  tahoeGenes.forEach((g, idx) => (tahoeG2I[g.toUpperCase()] = idx));
+
+  const payloadA = await packMinimalStage1Int16GzipBase64(["PFKFB3", "LTBP4"], ["MYC"], tahoeG2I);
+  const payloadB = await packMinimalStage1Int16GzipBase64(["MSN", "LAMC1"], ["CCND1"], tahoeG2I);
+
+  const officialOpts = {
+    dataset: "tahoe",
+    genes: tahoeGenes,
+    baselineCtrlExpr: tahoeBase.ctrl_expr,
+    baselineExpr: tahoeBase.baseline,
+    decoder: tahoeDec,
+  };
+  const unpackA = await unpackStage1Base64(payloadA, officialOpts);
+  const unpackB = await unpackStage1Base64(payloadB, officialOpts);
+  assert.equal(unpackA.lfc_method, "official_expression_decoder");
+  assert.equal(unpackA.decoder_id, "tahoe");
+  assert.equal(unpackB.lfc_method, "official_expression_decoder");
+  assert.equal(unpackB.decoder_id, "tahoe");
+
+  const decA = decodeStage1Entries(unpackA.entries);
+  const decB = decodeStage1Entries(unpackB.entries);
+  assert.notEqual(decA[0].predicted_lfc, decB[0].predicted_lfc, "Distinct perturbations must produce distinct LFCs");
+  assert.notEqual(decA[0].predicted_lfc, 2.65, "Must never fall back to rank-decay 2.6500 when decoder weights exist");
+  assert.notEqual(decB[0].predicted_lfc, 2.65, "Must never fall back to rank-decay 2.6500 when decoder weights exist");
+
+  // Golden values verified against CPU-only PyTorch nn.BatchNorm1d + nn.Sequential ExpressionDecoder (max abs err < 1e-4)
+  const goldenA = [
+    { gene: "PFKFB3", predExpr: 0.3807238846311569, predLfc: 0.11602388463115693 },
+    { gene: "LTBP4", predExpr: 0.31891674057340624, predLfc: 0.08371674057340625 },
+    { gene: "MYC", predExpr: 0.03323914911524785, predLfc: -0.03976085088475215 },
+  ];
+  const goldenB = [
+    { gene: "MSN", predExpr: 0.534678710711956, predLfc: 0.13427871071195607 },
+    { gene: "LAMC1", predExpr: 0.4032328077325821, predLfc: 0.10983280773258208 },
+    { gene: "CCND1", predExpr: 0.12983205080499421, predLfc: -0.10536794919500578 },
+  ];
+  let maxAbsErr = 0;
+  for (const [rows, golden] of [
+    [decA, goldenA],
+    [decB, goldenB],
+  ] as const) {
+    for (let i = 0; i < golden.length; i++) {
+      assert.equal(rows[i].gene, golden[i].gene);
+      assert.ok(Number.isFinite(rows[i].predicted_lfc) && Number.isFinite(rows[i].predicted_expr));
+      const errExpr = Math.abs(rows[i].predicted_expr - golden[i].predExpr);
+      const errLfc = Math.abs(rows[i].predicted_lfc - golden[i].predLfc);
+      maxAbsErr = Math.max(maxAbsErr, errExpr, errLfc);
+      assert.ok(errExpr < 1e-4, `${golden[i].gene} predExpr err ${errExpr} >= 1e-4`);
+      assert.ok(errLfc < 1e-4, `${golden[i].gene} predLfc err ${errLfc} >= 1e-4`);
+    }
+  }
+  // Also verify direct raw runOfficialExpressionDecoder float precision (< 1e-6)
+  const pfkIdx = tahoeG2I["PFKFB3"];
+  const rawPfk = runOfficialExpressionDecoder(
+    [1.0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, tahoeBase.baseline[pfkIdx]],
+    tahoeBase.baseline[pfkIdx],
+    tahoeBase.ctrl_expr[pfkIdx],
+    tahoeDec
+  );
+  assert.ok(Math.abs(rawPfk.predictedLfc - goldenA[0].predLfc) < 1e-6);
+
+  // Fallback provenance when decoder weights are genuinely omitted
+  const unpackFallback = await unpackStage1Base64(payloadA, {
+    genes: tahoeGenes,
+    baselineCtrlExpr: tahoeBase.ctrl_expr,
+  });
+  assert.equal(unpackFallback.lfc_method, "rank_estimate_fallback");
+  assert.equal(unpackFallback.decoder_id, null);
+
+  console.log(
+    `[PASS] Official Google DeepMind ExpressionDecoder MLP Parity (PFKFB3=+${decA[0].predicted_lfc}, MSN=+${decB[0].predicted_lfc}, max_abs_err=${maxAbsErr.toExponential(2)} < 1e-4)`
+  );
+
+  // 16. Specific Wet-Lab Match Tiers + /coverage Summary Clarity + 1-Click Matched Pair (.ipynb) Export
+  assert.equal(hitTahoe.tier, "related_catalog");
+  assert.ok(hitTahoe.coverage_url.startsWith("/coverage?q="));
+  assert.equal(hitSciplex.tier, "related_catalog");
+
+  const wetlabProfilesData = JSON.parse(
+    fs.readFileSync(path.join(dataDir, "wetlab_profiles.json"), "utf8")
+  ) as { profiles: WetlabProfileEntry[] };
+  const sampleProf = wetlabProfilesData.profiles[0];
+  const exactMatch = findExactWetlabProfileMatch(wetlabProfilesData.profiles, {
+    cellContext: sampleProf.cell_context || "A549",
+    candidates: [sampleProf.drug || ""],
+    dose: sampleProf.dose || "",
+  });
+  assert.ok(exactMatch && exactMatch.id === sampleProf.id, "Exact (drug, cell_context, dose) must match viewable profile");
+  const diffDoseMatch = findExactWetlabProfileMatch(wetlabProfilesData.profiles, {
+    cellContext: sampleProf.cell_context || "A549",
+    candidates: [sampleProf.drug || ""],
+    dose: "99 uM",
+  });
+  assert.equal(diffDoseMatch, null, "Different dose must NOT hard-block as exact_condition");
+  const diffCellMatch = findExactWetlabProfileMatch(wetlabProfilesData.profiles, {
+    cellContext: "K562",
+    candidates: [sampleProf.drug || ""],
+    dose: sampleProf.dose || "",
+  });
+  assert.equal(diffCellMatch, null, "Different cell line must NOT hard-block as exact_condition");
+
+  assert.equal(coverageCatalog.summary.wetlab_catalog_perturbations, 2679);
+  assert.equal(coverageCatalog.summary.wetlab_viewable_a549_profiles, 35);
+  assert.ok(coverageHtml.includes("Wet-Lab Datasets") && coverageHtml.includes("Catalog Perturbations") && coverageHtml.includes("Viewable A549 Profiles"));
+  assert.ok(runHtml.includes("wetlab_notice") && runHtml.includes("Related Catalog Mention"));
+
+  // /atlas ExpressionDecoder provenance pills & 1-Click Matched Pair (.ipynb) Export
+  assert.ok(atlasHtml.includes("Official ExpressionDecoder ("), "/atlas must render Official ExpressionDecoder provenance pill");
+  assert.ok(atlasHtml.includes("Rank-Derived Estimate"), "/atlas must render Rank-Derived Estimate fallback pill");
+  assert.ok(atlasHtml.includes('id="btn-cmp-export-ipynb"'), "/atlas must include #btn-cmp-export-ipynb button");
+  assert.ok(atlasHtml.includes("Export Matched Pair (.ipynb)"), "/atlas must label Export Matched Pair (.ipynb)");
+  assert.ok(atlasHtml.includes("nbformat") && atlasHtml.includes("expression_units") && atlasHtml.includes("In Silico Research Only — Not Medical Advice"));
+  console.log(`[PASS] Specific Wet-Lab Match Tiers, /coverage Summary Clarity & 1-Click Matched Pair (.ipynb) Export`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }
