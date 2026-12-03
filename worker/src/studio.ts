@@ -27,6 +27,13 @@ export function renderStudioContent(): string {
       .marker-down{border-color:rgba(244,63,94,0.55);color:#fda4af;}
       .marker-missing{border-style:dashed;color:#94a3b8;opacity:0.78;}
       .studio-tab-active{background:rgba(56,189,248,0.22)!important;border-color:#38bdf8!important;color:#f8fafc!important;font-weight:700!important;}
+      .cg-stage-figure{margin:0 0 12px;background:#081522;border:1px solid #32475c;border-radius:14px;overflow:hidden;}
+      #scene{width:100%;display:block;touch-action:pan-y;outline:none;}
+      #scene:focus-visible{outline:3px solid #80dcff;}
+      .cg-stage-caption{padding:9px 14px;border-top:1px solid #23384a;color:#becbda;font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+      #cg-genes{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
+      #cg-genes button{font:12.5px var(--mono);padding:5px 9px;border-radius:7px;background:#14283a;border:1px solid #42627a;color:#e5edf4;cursor:pointer;}
+      #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;font-weight:700;}
     </style>
 
     <section class="hero" style="padding-bottom:14px;">
@@ -97,7 +104,30 @@ export function renderStudioContent(): string {
       <div id="st-status-bar" class="mono muted" style="font-size:0.78rem;">Loading Caffeine in PANC-1 at 0.5 uM (0 GPU calls)...</div>
     </section>
 
-    <!-- MAIN STUDIO WORKBENCH -->
+    <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
+    <section class="card" id="studio-canvas-stage" style="margin-bottom:18px;padding:14px;border-color:rgba(56,189,248,0.48);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong id="cg-heading" style="font-size:1.05rem;">Interactive CellGemma Canvas &middot; Baseline View</strong>
+          <span class="badge badge-consensus" id="cg-mode-badge">SAVED RECEIPT REPLAY &middot; 0 GPU</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-sm btn-primary" id="cg-play">Replay prediction</button>
+          <a class="btn btn-sm" id="cg-receipt-link" href="/map" target="_blank" rel="noopener" style="display:none;">Open source receipt &#8599;</a>
+        </div>
+      </div>
+      <figure class="cg-stage-figure">
+        <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate the molecule. Gene buttons follow the diagram."></canvas>
+        <figcaption class="cg-stage-caption">
+          <span>Drag or use arrow keys to rotate the 3D molecule. Click/hover a gene orb or use the gene buttons below to inspect its saved score. Cell geometry and animation are illustrative (no physical timing or spatial measurement).</span>
+          <span class="mono" style="font-size:0.72rem;color:#93c5fd;">Adapted from Google CellGemma Studio (Apache-2.0)</span>
+        </figcaption>
+      </figure>
+      <div id="cg-genes" role="group" aria-label="Top saved genes for keyboard and touch selection"></div>
+      <div id="cg-detail" class="mono" aria-live="polite" style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">Select Replay prediction to reveal the five highest-ranked saved genes in each direction.</div>
+    </section>
+
+    <!-- MAIN STUDIO WORKBENCH (PATHWAY DETAILS + GAP/CONTRIBUTION FLOW BELOW) -->
     <div class="studio-shell" style="margin-bottom:18px;">
       <!-- LEFT: INTERACTIVE ILLUSTRATIVE CELL SCHEMATIC -->
       <section class="card" style="padding:14px;">
@@ -149,6 +179,17 @@ export function renderStudioContent(): string {
       <div id="st-evidence-body" style="font-size:0.84rem;">Loading saved evidence...</div>
     </section>
 
+    <footer class="muted" style="font-size:0.78rem;margin-bottom:20px;line-height:1.5;">
+      <strong>Attribution &amp; License:</strong> Interactive cell membrane, nucleus, optical engine, 3D molecule, and gene-orb canvas routines adapted from
+      <a href="https://huggingface.co/spaces/google/cellgemma/tree/328fef021e6f56f780da3a6f27a67b7c7a2c3d1d" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);">Google&rsquo;s CellGemma Perturbation Studio</a>
+      (<a href="/assets/studio/LICENSE" target="_blank" rel="noopener" style="color:var(--cyan);">Apache-2.0 LICENSE</a>). Saved replay uses zero GPU time and conveys no physical timing or spatial measurement.
+    </footer>
+
+    <script src="/assets/studio/optics.js"></script>
+    <script>
+      window.appState = { stageMode: "before" };
+      window.isTransmitting = function () { return false; };
+    </script>
     <script>
       (function () {
         const el = (id) => document.getElementById(id);
@@ -180,6 +221,213 @@ export function renderStudioContent(): string {
         let selectedPwIdx = 0;
         let activeEvidenceTab = "fast";
         let wetlabCache = null;
+        let moleculesCache = null;
+
+        // Interactive CellGemma Canvas Controller (wired directly to primaryState)
+        const FALLBACK_MOL = {
+          atoms: [
+            { el: "C", x: 1.2, y: 0.0, z: 0.0 }, { el: "C", x: 0.6, y: 1.04, z: 0.1 },
+            { el: "N", x: -0.6, y: 1.04, z: -0.1 }, { el: "C", x: -1.2, y: 0.0, z: 0.0 },
+            { el: "C", x: -0.6, y: -1.04, z: 0.1 }, { el: "O", x: 0.6, y: -1.04, z: -0.1 },
+          ],
+          bonds: [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1]],
+        };
+        const cgScene = el("scene");
+        const cgCtx = cgScene ? cgScene.getContext("2d") : null;
+        const cgReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+        let cgYaw = 0.54, cgPitch = 0.28, cgSelectedGene = "", cgStarted = 0, cgHits = [], cgMolBox = null, cgDrag = null;
+
+        function cgGeneList() {
+          if (!primaryState.fast || !primaryState.fast.compact_genes) return [];
+          const up = normGeneList(primaryState.fast.compact_genes.top_up).slice(0, 5);
+          const dn = normGeneList(primaryState.fast.compact_genes.top_down).slice(0, 5);
+          return up.concat(dn);
+        }
+        function cgSigned(v) { return Number(v) > 0 ? ("+" + Number(v).toFixed(2)) : Number(v).toFixed(2); }
+        function cgSelectGene(g) {
+          cgSelectedGene = g.gene;
+          const f = primaryState.fast;
+          el("cg-detail").textContent =
+            g.gene + " · " + cgSigned(g.score) + " signed 2-step logit score · " +
+            (f ? (f.cell_name + " · " + f.drug_name + " · " + f.dose_um + " µM · baseline=" + (f.baseline_id || "default")) : "");
+          const box = el("cg-genes");
+          if (box) {
+            Array.from(box.children).forEach(function (b) {
+              b.setAttribute("aria-pressed", String(b.getAttribute("data-gene") === cgSelectedGene));
+            });
+          }
+        }
+        function cgSyncStage(after) {
+          const hasExact = Boolean(primaryState.fast);
+          const showAfter = Boolean(after && hasExact);
+          window.appState.stageMode = showAfter ? "after" : "before";
+          cgStarted = performance.now();
+          cgSelectedGene = "";
+          cgHits = [];
+
+          const playBtn = el("cg-play");
+          const recLink = el("cg-receipt-link");
+          const genesBox = el("cg-genes");
+          genesBox.replaceChildren();
+
+          if (!hasExact) {
+            playBtn.disabled = true;
+            playBtn.textContent = "No exact saved receipt";
+            recLink.style.display = "none";
+            el("cg-heading").textContent = "Baseline View · No exact receipt for " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM)";
+            el("cg-detail").textContent = primaryState.fetchError
+              ? primaryState.fetchError
+              : "No exact saved Speedrun receipt at " + primaryState.dose + " µM. Use the gap panel below to request it or switch to an available dose.";
+            return;
+          }
+
+          playBtn.disabled = false;
+          playBtn.textContent = showAfter ? "Return to baseline" : "Replay prediction";
+          recLink.href = "/screen/" + encodeURIComponent(primaryState.fast.exp_key);
+          recLink.style.display = "inline-block";
+          el("cg-heading").textContent = showAfter
+            ? ("Predicted Response · " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM)")
+            : ("Baseline View · " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM)");
+          el("cg-detail").textContent = showAfter
+            ? "Select a gene orb on the predicted cell or a button above to inspect its exact signed logit score."
+            : "Click Replay prediction to animate and reveal the five highest-ranked saved genes in each direction (0 GPU time).";
+
+          if (showAfter) {
+            cgGeneList().forEach(function (g) {
+              const b = document.createElement("button");
+              b.type = "button";
+              b.setAttribute("data-gene", g.gene);
+              b.textContent = g.gene + " " + cgSigned(g.score);
+              b.setAttribute("aria-pressed", "false");
+              b.addEventListener("click", function () { cgSelectGene(g); });
+              genesBox.appendChild(b);
+            });
+          }
+        }
+        function cgCaption(x, y, title, color) {
+          cgCtx.fillStyle = color;
+          cgCtx.font = "600 15px system-ui, sans-serif";
+          cgCtx.textAlign = "center";
+          cgCtx.fillText(title, x, y);
+        }
+        function cgRender(time) {
+          if (!cgCtx || typeof drawLivingCell !== "function") {
+            requestAnimationFrame(cgRender);
+            return;
+          }
+          const width = Math.max(300, cgScene.clientWidth || 960), mobile = width < 700;
+          const W = mobile ? 400 : 1120, H = mobile ? 570 : 380;
+          const scale = width / W, h = Math.round(scale * H), dpr = Math.min(window.devicePixelRatio || 1, 2);
+          if (cgScene.width !== Math.round(width * dpr) || cgScene.height !== Math.round(h * dpr)) {
+            cgScene.width = Math.round(width * dpr);
+            cgScene.height = Math.round(h * dpr);
+            cgScene.style.height = h + "px";
+          }
+          cgCtx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+          cgCtx.clearRect(0, 0, W, H);
+          const pal = THEMES.dark;
+          drawAmbientGeodesicBackdrop(cgCtx, W, H, pal);
+          const x = mobile ? 230 : 235, y = mobile ? 110 : 174, r = mobile ? 64 : 89;
+          const outX = mobile ? 205 : 877, outY = mobile ? 431 : y;
+          const phase = (cgReduced && cgReduced.matches) ? 0 : time * 0.0008;
+          drawLivingCell(cgCtx, x, y, r, "untreated", phase, 1, pal);
+          for (const p of BASELINE_PEARLS) {
+            drawAtomSphere(cgCtx, x + Math.cos(p.a) * p.d * r, y + Math.sin(p.a) * p.d * r, 3.2, "#cbd5e1", "#64748b", "#1e293b");
+          }
+          const mx = mobile ? 75 : 93, my = mobile ? 86 : 119, mr = mobile ? 50 : 57;
+          cgMolBox = { x: mx, y: my, r: mr, scale: scale };
+          cgCtx.beginPath();
+          cgCtx.arc(mx, my, mr, 0, Math.PI * 2);
+          cgCtx.fillStyle = "#0c1c33";
+          cgCtx.fill();
+          cgCtx.strokeStyle = "#498ee1";
+          cgCtx.stroke();
+          const drugKey = String(primaryState.drug || "").trim().toLowerCase();
+          const molStruct = (moleculesCache && moleculesCache[drugKey] && moleculesCache[drugKey].structure) ? moleculesCache[drugKey].structure : FALLBACK_MOL;
+          draw3DMoleculeInside(cgCtx, mx, my, mr, molStruct, cgYaw, cgPitch, true);
+          cgCaption(mx, my + mr + 21, primaryState.drug || "Compound", "#93c5fd");
+          const midX = mobile ? 203 : 557, midY = mobile ? 263 : y;
+          const eng = getEngineBoxMetrics(W, H, midX, midY);
+          drawCellGemmaEngine(cgCtx, eng, midX, midY, mobile ? midX - 112 : x + r + 8, mobile ? midX + 115 : outX - r - 40, r, time, pal);
+          const after = window.appState.stageMode === "after" && Boolean(primaryState.fast);
+          cgHits = [];
+          if (after) {
+            const reveal = (cgReduced && cgReduced.matches) ? 1 : Math.min(1, (time - cgStarted) / 500);
+            drawLivingCell(cgCtx, outX, outY, r, "predicted", phase + 1.5, 1, pal);
+            const gl = cgGeneList();
+            gl.forEach(function (g, i) {
+              const a = (2 * Math.PI * i) / Math.max(1, gl.length) - Math.PI / 2;
+              const rr = r + 13 + reveal * 9;
+              const gx = outX + Math.cos(a) * rr, gy = outY + Math.sin(a) * rr;
+              cgCtx.beginPath();
+              cgCtx.moveTo(outX + Math.cos(a) * r, outY + Math.sin(a) * r);
+              cgCtx.lineTo(gx, gy);
+              cgCtx.strokeStyle = g.score >= 0 ? "#319e85" : "#b45d78";
+              cgCtx.stroke();
+              if (g.gene === cgSelectedGene) {
+                cgCtx.beginPath();
+                cgCtx.arc(gx, gy, 12, 0, Math.PI * 2);
+                cgCtx.strokeStyle = "#fff";
+                cgCtx.stroke();
+              }
+              drawJewelOrb(cgCtx, gx, gy, 8, g.score >= 0, g.gene === cgSelectedGene, pal, g.score >= 0 ? "+" : "−");
+              cgHits.push({ x: gx, y: gy, g: g });
+            });
+          } else {
+            drawBlueprintPlaceholderCell(cgCtx, outX, outY, r, pal);
+          }
+          cgCaption(x, y + r + 32, primaryState.cell + " control", "#f8c869");
+          cgCaption(outX, outY + r + 47, after ? "Predicted response" : (primaryState.fast ? "Awaiting replay" : "No exact receipt"), "#71dfcc");
+          requestAnimationFrame(cgRender);
+        }
+        if (cgScene) {
+          function cgCoords(e) {
+            const b = cgScene.getBoundingClientRect();
+            const sc = (cgMolBox && cgMolBox.scale) || 1;
+            return { x: (e.clientX - b.left) / sc, y: (e.clientY - b.top) / sc };
+          }
+          cgScene.addEventListener("pointerdown", function (e) {
+            if (!cgMolBox) return;
+            const p = cgCoords(e);
+            if (Math.hypot(p.x - cgMolBox.x, p.y - cgMolBox.y) <= cgMolBox.r) {
+              cgScene.setPointerCapture && cgScene.setPointerCapture(e.pointerId);
+              cgDrag = { x: e.clientX, y: e.clientY };
+              return;
+            }
+            const hit = cgHits.find(function (h) { return Math.hypot(h.x - p.x, h.y - p.y) < 15; });
+            if (hit) cgSelectGene(hit.g);
+          });
+          cgScene.addEventListener("pointermove", function (e) {
+            if (cgDrag) {
+              cgYaw += (e.clientX - cgDrag.x) * 0.015;
+              cgPitch += (e.clientY - cgDrag.y) * 0.015;
+              cgDrag = { x: e.clientX, y: e.clientY };
+              return;
+            }
+            if (!cgMolBox) return;
+            const p = cgCoords(e);
+            const hit = cgHits.find(function (h) { return Math.hypot(h.x - p.x, h.y - p.y) < 15; });
+            const overMol = Math.hypot(p.x - cgMolBox.x, p.y - cgMolBox.y) <= cgMolBox.r;
+            cgScene.style.cursor = hit ? "pointer" : (overMol ? "grab" : "default");
+            if (hit && e.pointerType === "mouse" && hit.g.gene !== cgSelectedGene) cgSelectGene(hit.g);
+          });
+          cgScene.addEventListener("pointerup", function () { cgDrag = null; });
+          cgScene.addEventListener("pointercancel", function () { cgDrag = null; });
+          cgScene.addEventListener("keydown", function (e) {
+            if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+              e.preventDefault();
+              if (e.key === "ArrowLeft") cgYaw -= 0.2;
+              if (e.key === "ArrowRight") cgYaw += 0.2;
+              if (e.key === "ArrowUp") cgPitch -= 0.2;
+              if (e.key === "ArrowDown") cgPitch += 0.2;
+            }
+          });
+        }
+        el("cg-play").addEventListener("click", function () {
+          cgSyncStage(window.appState.stageMode === "before");
+        });
+        fetch("/assets/studio/molecules.json").then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { moleculesCache = m; }).catch(function () { moleculesCache = {}; });
+        requestAnimationFrame(cgRender);
 
         function parseDoseUm(str) {
           if (str === null || str === undefined) return null;
@@ -584,6 +832,7 @@ export function renderStudioContent(): string {
             "Fast=" + (primaryState.fast ? "SAVED" : "NONE") + " · Full=" + (primaryState.full ? "SAVED" : "NONE") + " · Wet-Lab=" + (primaryState.wetlab ? "MATCHED" : "NONE") +
             " · 0 GPU calls";
 
+          cgSyncStage(Boolean(primaryState.fast));
           renderSchematic();
           renderPathwayInspector();
           renderComparePanel();
