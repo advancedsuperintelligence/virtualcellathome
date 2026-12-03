@@ -391,505 +391,495 @@ export function renderDrugPillsHtml(drugs: string[]): string {
 }
 
 const BASE_CSS = `
+/* ==========================================================================
+   VirtualCellAtHome Design System v2 — "Bioluminescent Lab Notebook"
+   Chrome recedes, evidence glows. All legacy class names preserved.
+   ========================================================================== */
 :root {
-  --bg: #060911;
-  --bg-elev: #0b1120;
-  --card: rgba(13, 20, 36, 0.86);
-  --card-hover: rgba(18, 28, 49, 0.94);
-  --border: rgba(148, 163, 184, 0.16);
-  --border-strong: rgba(148, 163, 184, 0.30);
-  --text: #e6edf3;
-  --muted: #94a3b8;
-  --emerald: #34d399;
-  --cyan: #38bdf8;
-  --amber: #fbbf24;
-  --rose: #fb7185;
-  --indigo: #818cf8;
-  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  /* Canvas & surfaces */
+  --bg: #05070d;
+  --bg-elev: #0a0e18;
+  --surface-1: #0b101b;
+  --surface-2: #0f1522;
+  --surface-3: #141b2b;
+  --card: linear-gradient(180deg, rgba(20, 27, 43, 0.72), rgba(11, 16, 27, 0.78));
+  --card-hover: rgba(20, 27, 43, 0.92);
+  --edge: rgba(255, 255, 255, 0.06);
+  --edge-hi: rgba(255, 255, 255, 0.10);
+  --border: rgba(148, 163, 184, 0.13);
+  --border-strong: rgba(148, 163, 184, 0.24);
+  /* Text */
+  --text: #e8edf5;
+  --text-2: #c3cddd;
+  --muted: #8a97ab;
+  --faint: #5e6b80;
+  /* Semantic accents (hues kept for inline-style compatibility) */
+  --emerald: #3ee0a5;
+  --cyan: #4cc4ff;
+  --amber: #f7c25c;
+  --rose: #ff7d8f;
+  --indigo: #9aa6ff;
+  --accent-grad: linear-gradient(120deg, #4cc4ff 0%, #3ee0a5 100%);
+  --tier-fast: var(--amber);
+  --tier-full: var(--emerald);
+  --tier-wet: var(--cyan);
+  --up: #3ee0a5;
+  --down: #ff7d8f;
+  /* Type */
+  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mono: var(--font-mono);
+  /* Shape & depth */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --shadow-1: 0 1px 0 var(--edge) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  --shadow-2: 0 1px 0 var(--edge-hi) inset, 0 24px 60px -24px rgba(0, 0, 0, 0.75);
+  --ring: 0 0 0 3px rgba(76, 196, 255, 0.35);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --maxw: 1200px;
 }
+
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 html, body {
   margin: 0; padding: 0;
-  background: radial-gradient(1200px 600px at 15% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
-              radial-gradient(900px 500px at 85% 0%, rgba(52, 211, 153, 0.09), transparent 55%),
-              var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 520px at 12% -8%, rgba(76, 196, 255, 0.09), transparent 62%),
+    radial-gradient(760px 460px at 92% -6%, rgba(62, 224, 165, 0.07), transparent 60%),
+    radial-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: auto, auto, 28px 28px;
+  background-attachment: fixed, fixed, fixed;
   color: var(--text);
   font-family: var(--font-sans);
-  line-height: 1.55;
+  font-size: 15.5px;
+  line-height: 1.6;
+  font-feature-settings: "cv11", "ss01", "tnum";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
 }
-a { color: var(--cyan); text-decoration: none; }
-a:hover { text-decoration: underline; }
+::selection { background: rgba(76, 196, 255, 0.28); color: #fff; }
+h1, h2, h3, h4 { color: var(--text); letter-spacing: -0.01em; }
+h1, h2 { font-family: var(--font-display); font-weight: 600; font-optical-sizing: auto; }
+h3, h4 { font-family: var(--font-sans); font-weight: 650; }
+p { color: var(--text-2); }
+strong { color: var(--text); font-weight: 650; }
+code, kbd, samp {
+  font-family: var(--font-mono); font-size: 0.86em;
+  background: rgba(148, 163, 184, 0.10); border: 1px solid var(--border);
+  padding: 0.08em 0.38em; border-radius: 6px; color: #dbe5f3;
+}
+pre code { background: none; border: 0; padding: 0; }
+a { color: var(--cyan); text-decoration: none; transition: color 0.15s var(--ease); }
+a:hover { color: #8fdcff; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 6px; }
+hr { border: 0; height: 1px; background: var(--border); margin: 24px 0; }
+img, svg, canvas { max-width: 100%; }
+
+/* ---------- Research notice + header ---------- */
 .disclaimer-bar {
-  background: linear-gradient(90deg, rgba(251, 191, 36, 0.14), rgba(251, 113, 133, 0.12));
-  border-bottom: 1px solid rgba(251, 191, 36, 0.30);
-  color: #fde68a;
-  font-size: 0.80rem;
+  background: rgba(247, 194, 92, 0.06);
+  border-bottom: 1px solid rgba(247, 194, 92, 0.16);
+  color: #e9cf95;
+  font-size: 0.74rem;
   text-align: center;
-  padding: 7px 16px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  padding: 5px 16px;
+  letter-spacing: 0.02em;
 }
 .topbar {
-  position: sticky; top: 0; z-index: 40;
-  background: rgba(6, 9, 17, 0.86);
-  backdrop-filter: blur(12px);
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(5, 7, 13, 0.72);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid var(--border);
 }
 .topbar-inner {
-  max-width: 1180px; margin: 0 auto; padding: 12px 20px;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  max-width: var(--maxw); margin: 0 auto; padding: 10px 22px;
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
 }
-.brand-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand-group { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .brand {
-  display: inline-flex; align-items: center; gap: 9px;
-  font-family: var(--font-display); font-weight: 700; font-size: 1.12rem; color: var(--text);
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--font-display); font-weight: 650; font-size: 1.14rem; color: var(--text);
+  letter-spacing: -0.015em; white-space: nowrap;
 }
-.brand:hover { text-decoration: none; }
+.brand:hover { text-decoration: none; color: #fff; }
 .brand-dot {
-  width: 11px; height: 11px; border-radius: 999px;
-  background: linear-gradient(135deg, var(--emerald), var(--cyan));
-  box-shadow: 0 0 12px rgba(52, 211, 153, 0.7);
+  width: 22px; height: 22px; border-radius: 7px; flex: none;
+  background:
+    radial-gradient(circle at 34% 34%, #ffffff 0 9%, transparent 10%),
+    radial-gradient(circle at 50% 50%, rgba(62, 224, 165, 0.95) 0 26%, transparent 27%),
+    conic-gradient(from 210deg, #4cc4ff, #3ee0a5, #4cc4ff);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.08) inset, 0 0 18px rgba(62, 224, 165, 0.35);
 }
 .arena-switcher {
   display: inline-flex; align-items: center; gap: 2px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px; padding: 3px;
-  font-size: 0.76rem; font-family: var(--font-mono);
+  background: rgba(15, 21, 34, 0.8); border: 1px solid var(--border);
+  border-radius: 999px; padding: 2px; font-size: 0.70rem; font-family: var(--font-mono);
 }
-.arena-pill {
-  padding: 4px 10px; border-radius: 999px; color: var(--muted); transition: all 0.15s;
-}
+.arena-pill { padding: 3px 9px; border-radius: 999px; color: var(--muted); transition: all 0.15s var(--ease); }
 .arena-pill:hover { color: var(--text); text-decoration: none; }
-.arena-pill.active {
-  background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(56, 189, 248, 0.22));
-  color: var(--emerald); border: 1px solid rgba(52, 211, 153, 0.40); font-weight: 600;
+.arena-pill.active { background: rgba(62, 224, 165, 0.12); color: var(--emerald); font-weight: 600; }
+.nav { display: flex; align-items: center; gap: 2px; }
+.nav a, .nav summary {
+  color: var(--muted); font-size: 0.875rem; font-weight: 500;
+  padding: 7px 11px; border-radius: 9px; transition: color 0.15s var(--ease), background 0.15s var(--ease);
+  white-space: nowrap; cursor: pointer; list-style: none;
 }
-.nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.nav a {
-  color: var(--muted); font-size: 0.88rem; font-weight: 500;
-  padding: 6px 11px; border-radius: 8px; transition: all 0.15s;
+.nav summary::-webkit-details-marker { display: none; }
+.nav a:hover, .nav summary:hover { color: var(--text); background: rgba(148, 163, 184, 0.08); text-decoration: none; }
+.nav a.active { color: var(--text); background: rgba(148, 163, 184, 0.10); box-shadow: 0 0 0 1px var(--border) inset; }
+.nav a.nav-cta {
+  margin-left: 8px; color: #04130e; font-weight: 650;
+  background: var(--accent-grad);
+  box-shadow: 0 6px 20px -8px rgba(62, 224, 165, 0.7);
 }
-.nav a:hover, .nav a.active {
-  color: var(--text); background: rgba(148, 163, 184, 0.12); text-decoration: none;
+.nav a.nav-cta:hover, .nav a.nav-cta.active { color: #04130e; filter: brightness(1.07); background: var(--accent-grad); }
+.nav a.nav-ghost { color: var(--text-2); box-shadow: 0 0 0 1px var(--border-strong) inset; margin-left: 6px; }
+.nav-more { position: relative; }
+.nav-more[open] > summary { color: var(--text); background: rgba(148, 163, 184, 0.10); }
+.nav-more summary::after { content: "▾"; font-size: 0.7em; margin-left: 5px; opacity: 0.7; }
+.nav-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; z-index: 60;
+  background: rgba(12, 17, 28, 0.98); border: 1px solid var(--border-strong);
+  border-radius: var(--r-md); padding: 6px; box-shadow: var(--shadow-2);
+  display: grid; gap: 1px;
 }
-.container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+.nav-menu a { display: block; padding: 8px 10px; border-radius: 8px; }
+.nav-menu .nav-menu-label {
+  font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--faint); padding: 8px 10px 4px;
+}
+.nav-toggle { display: none; }
+@media (max-width: 1080px) {
+  .arena-switcher { display: none; }
+}
+@media (max-width: 900px) {
+  .topbar-inner { flex-wrap: wrap; padding: 10px 16px; }
+  .nav-toggle { display: inline-flex; }
+  .nav-toggle summary {
+    list-style: none; cursor: pointer; padding: 7px 12px; border-radius: 9px;
+    border: 1px solid var(--border-strong); color: var(--text-2); font-size: 0.86rem; font-weight: 550;
+  }
+  .nav-toggle summary::-webkit-details-marker { display: none; }
+  .nav { display: none; width: 100%; flex-direction: column; align-items: stretch; gap: 2px; padding-top: 6px; }
+  .nav-toggle[open] ~ .nav { display: flex; }
+  .nav a, .nav summary { padding: 11px 12px; font-size: 0.95rem; }
+  .nav a.nav-cta, .nav a.nav-ghost { margin: 6px 0 0; text-align: center; }
+  .nav-more .nav-menu { position: static; box-shadow: none; margin-top: 4px; }
+}
+
+/* ---------- Layout ---------- */
+.container { max-width: var(--maxw); margin: 0 auto; padding: 36px 22px 80px; }
+@media (max-width: 640px) { .container { padding: 22px 14px 64px; } }
+
 .hero {
-  background: linear-gradient(145deg, rgba(13, 20, 36, 0.95), rgba(7, 13, 27, 0.92));
-  border: 1px solid var(--border-strong);
-  border-radius: 18px; padding: 34px 32px; margin-bottom: 24px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(600px 260px at 88% 0%, rgba(62, 224, 165, 0.10), transparent 70%),
+    radial-gradient(520px 260px at 0% 100%, rgba(76, 196, 255, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(20, 27, 43, 0.75), rgba(10, 14, 24, 0.85));
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl); padding: 44px 40px; margin-bottom: 28px;
+  box-shadow: var(--shadow-2);
 }
+.hero::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(148,163,184,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 70% 10%, #000 0%, transparent 65%);
+  -webkit-mask-image: radial-gradient(ellipse at 70% 10%, #000 0%, transparent 65%);
+}
+.hero > * { position: relative; }
 .hero h1 {
-  font-family: var(--font-display); font-size: clamp(1.85rem, 3.4vw, 2.75rem);
-  line-height: 1.12; margin: 0 0 12px; letter-spacing: -0.02em;
+  font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(2.0rem, 4.4vw, 3.35rem); line-height: 1.06; letter-spacing: -0.025em;
+  margin: 0 0 16px; max-width: 22ch;
 }
-.hero p.lead { color: #cbd5e1; font-size: 1.04rem; max-width: 780px; margin: 0 0 20px; }
+.hero h1 em, .hero h1 .grad {
+  font-style: italic; background: var(--accent-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero p.lead { color: var(--text-2); font-size: 1.08rem; line-height: 1.65; max-width: 68ch; margin: 0 0 24px; }
+@media (max-width: 640px) { .hero { padding: 28px 20px; border-radius: var(--r-lg); } }
+
 .eyebrow {
   display: inline-flex; align-items: center; gap: 8px;
-  font-family: var(--font-mono); font-size: 0.76rem; color: var(--emerald);
-  background: rgba(52, 211, 153, 0.10); border: 1px solid rgba(52, 211, 153, 0.32);
-  padding: 4px 10px; border-radius: 999px; margin-bottom: 14px;
+  font-family: var(--font-mono); font-size: 0.70rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--emerald); background: rgba(62, 224, 165, 0.08);
+  border: 1px solid rgba(62, 224, 165, 0.22);
+  padding: 5px 11px; border-radius: 999px; margin-bottom: 16px;
 }
-.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; box-shadow: 0 0 10px currentColor; }
+
+/* ---------- Buttons ---------- */
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .btn {
-  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-  font-family: var(--font-display); font-weight: 600; font-size: 0.92rem;
-  padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border-strong);
-  background: rgba(15, 23, 42, 0.9); color: var(--text); transition: all 0.15s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  font-family: var(--font-sans); font-weight: 600; font-size: 0.9rem; letter-spacing: -0.005em;
+  padding: 10px 17px; min-height: 40px; border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  background: rgba(20, 27, 43, 0.7); color: var(--text);
+  box-shadow: 0 1px 0 var(--edge) inset;
+  transition: transform 0.15s var(--ease), background 0.15s var(--ease), border-color 0.15s var(--ease), filter 0.15s var(--ease);
 }
-.btn:hover { background: rgba(30, 41, 59, 0.95); text-decoration: none; }
-.btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 8px; }
+.btn:hover { background: rgba(30, 39, 60, 0.9); border-color: rgba(148, 163, 184, 0.38); text-decoration: none; color: var(--text); transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn:disabled, .btn[disabled] { opacity: 0.5; cursor: not-allowed; transform: none; }
+.btn-sm { padding: 6px 11px; min-height: 32px; font-size: 0.79rem; border-radius: 9px; }
 .btn-primary {
-  background: linear-gradient(135deg, #10b981, #0ea5e9);
-  border-color: transparent; color: #03111c;
+  background: var(--accent-grad); border-color: transparent; color: #03140e;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.35) inset, 0 10px 28px -12px rgba(62, 224, 165, 0.75);
 }
-.btn-primary:hover { filter: brightness(1.08); }
-.grid { display: grid; gap: 16px; }
-.grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-.grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.grid-4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.btn-primary:hover { filter: brightness(1.06) saturate(1.05); color: #03140e; background: var(--accent-grad); }
+
+/* ---------- Grids & cards ---------- */
+.grid { display: grid; gap: 18px; }
+.grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .card {
   background: var(--card); border: 1px solid var(--border);
-  border-radius: 14px; padding: 20px;
+  border-radius: var(--r-lg); padding: 22px;
+  box-shadow: var(--shadow-1);
+  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
-.card h2, .card h3 { font-family: var(--font-display); margin: 0 0 8px; }
+a.card:hover, .card.is-link:hover { border-color: rgba(148, 163, 184, 0.32); transform: translateY(-2px); box-shadow: var(--shadow-2); text-decoration: none; }
+.card h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.32rem; margin: 0 0 10px; letter-spacing: -0.015em; }
+.card h3 { font-family: var(--font-sans); font-weight: 650; font-size: 1.04rem; margin: 0 0 8px; }
 .stat-val {
-  font-family: var(--font-mono); font-size: 1.75rem; font-weight: 700;
-  color: var(--text); line-height: 1.15;
+  font-family: var(--font-display); font-weight: 600; font-size: 2.1rem;
+  color: var(--text); line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
-.stat-label { font-size: 0.80rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.stat-label { font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+
+/* ---------- Badges & chips ---------- */
 .badge {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600;
-  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border);
-  background: rgba(15, 23, 42, 0.8); color: var(--text);
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em;
+  padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: rgba(20, 27, 43, 0.7); color: var(--text-2); line-height: 1.3;
 }
-.badge-wetlab { color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.12); }
-.badge-consensus { color: #34d399; border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.12); }
-.badge-baseline { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.12); }
-.badge-down { color: #fb7185; border-color: rgba(251, 113, 133, 0.4); background: rgba(251, 113, 133, 0.12); }
+.badge-wetlab { color: var(--cyan); border-color: rgba(76, 196, 255, 0.30); background: rgba(76, 196, 255, 0.08); }
+.badge-consensus { color: var(--emerald); border-color: rgba(62, 224, 165, 0.30); background: rgba(62, 224, 165, 0.08); }
+.badge-baseline { color: var(--amber); border-color: rgba(247, 194, 92, 0.30); background: rgba(247, 194, 92, 0.08); }
+.badge-down { color: var(--rose); border-color: rgba(255, 125, 143, 0.30); background: rgba(255, 125, 143, 0.08); }
 .drug-chip, .gene-chip {
   display: inline-flex; align-items: center; gap: 4px;
-  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600;
-  padding: 2px 8px; border-radius: 999px; cursor: pointer;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  background: rgba(56, 189, 248, 0.10); color: #7dd3fc;
-  transition: all 0.15s;
+  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
+  padding: 2px 8px; border-radius: 7px; cursor: pointer;
+  border: 1px solid rgba(76, 196, 255, 0.24);
+  background: rgba(76, 196, 255, 0.07); color: #9fdcff;
+  transition: all 0.15s var(--ease);
 }
-.drug-chip:hover, .gene-chip:hover {
-  background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.65); text-decoration: none;
-}
-.gene-chip-up { color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.10); }
-.gene-chip-down { color: var(--rose); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.10); }
+.drug-chip:hover, .gene-chip:hover { background: rgba(76, 196, 255, 0.16); border-color: rgba(76, 196, 255, 0.5); text-decoration: none; color: #d4efff; }
+.gene-chip-up { color: var(--up); border-color: rgba(62, 224, 165, 0.26); background: rgba(62, 224, 165, 0.07); }
+.gene-chip-down { color: var(--down); border-color: rgba(255, 125, 143, 0.26); background: rgba(255, 125, 143, 0.07); }
+
 .code-block {
-  background: #03060d; border: 1px solid var(--border-strong); border-radius: 10px;
-  padding: 14px 16px; font-family: var(--font-mono); font-size: 0.83rem;
-  overflow-x: auto; color: #e2e8f0; margin: 10px 0;
+  background: #04060b; border: 1px solid var(--border); border-radius: var(--r-md);
+  padding: 15px 18px; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.6;
+  overflow-x: auto; color: #d7e2f0; margin: 12px 0; box-shadow: 0 1px 0 var(--edge) inset;
 }
 .section-title {
-  font-family: var(--font-display); font-size: 1.32rem; margin: 28px 0 12px;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; letter-spacing: -0.02em;
+  margin: 48px 0 16px;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
+.section-title a { font-family: var(--font-sans); font-size: 0.86rem; font-weight: 550; }
+.section-kicker { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 6px; }
 .muted { color: var(--muted); }
 .mono { font-family: var(--font-mono); }
-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
-th { color: var(--muted); font-family: var(--font-mono); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
-tr:hover td { background: rgba(148, 163, 184, 0.05); }
+
+/* ---------- Tables & forms ---------- */
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+thead th {
+  color: var(--muted); font-family: var(--font-mono); font-size: 0.66rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.09em; background: rgba(11, 16, 27, 0.6);
+  position: sticky; top: 0; z-index: 1;
+}
+tbody tr { transition: background 0.12s var(--ease); }
+tbody tr:hover td { background: rgba(148, 163, 184, 0.045); }
 tr.clickable-row { cursor: pointer; }
 input, select, textarea {
-  width: 100%; padding: 9px 12px; border-radius: 9px;
-  background: #040812; border: 1px solid var(--border-strong);
-  color: var(--text); font-family: var(--font-sans); font-size: 0.90rem;
+  width: 100%; padding: 10px 12px; min-height: 40px; border-radius: 10px;
+  background: rgba(5, 8, 14, 0.85); border: 1px solid var(--border-strong);
+  color: var(--text); font-family: var(--font-sans); font-size: 0.9rem;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
-label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
-.bar-row { display: grid; grid-template-columns: 92px 1fr 72px; align-items: center; gap: 10px; margin: 5px 0; font-family: var(--font-mono); font-size: 0.80rem; }
-.bar-track { height: 10px; background: rgba(148, 163, 184, 0.12); border-radius: 999px; overflow: hidden; }
-.bar-fill-up { height: 100%; background: linear-gradient(90deg, #10b981, #34d399); border-radius: 999px; }
-.bar-fill-down { height: 100%; background: linear-gradient(90deg, #e11d48, #fb7185); border-radius: 999px; }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+input:hover, select:hover, textarea:hover { border-color: rgba(148, 163, 184, 0.36); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(76, 196, 255, 0.6); box-shadow: var(--ring); }
+input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent-color: var(--emerald); }
+select { appearance: none; -webkit-appearance: none; padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 6px; font-weight: 550; }
+.bar-row { display: grid; grid-template-columns: 92px 1fr 72px; align-items: center; gap: 10px; margin: 5px 0; font-family: var(--font-mono); font-size: 0.78rem; }
+.bar-track { height: 8px; background: rgba(148, 163, 184, 0.10); border-radius: 999px; overflow: hidden; }
+.bar-fill-up { height: 100%; background: linear-gradient(90deg, rgba(62,224,165,0.55), var(--up)); border-radius: 999px; }
+.bar-fill-down { height: 100%; background: linear-gradient(90deg, rgba(255,125,143,0.55), var(--down)); border-radius: 999px; }
 
-/* Plain-English Dark-Lab Hover/Focus Tooltips */
-.tip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  border-bottom: 1px dotted rgba(148, 163, 184, 0.7);
-  cursor: help;
-  outline: none;
-}
+/* ---------- Tooltips ---------- */
+.tip { position: relative; display: inline-flex; align-items: center; border-bottom: 1px dotted rgba(148, 163, 184, 0.55); cursor: help; outline: none; }
 .tip::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%) translateY(4px);
-  width: max-content;
-  max-width: 280px;
-  white-space: normal;
-  text-transform: none;
-  letter-spacing: normal;
-  font-family: var(--font-sans);
-  font-size: 0.78rem;
-  font-weight: 400;
-  line-height: 1.45;
-  color: #e6edf3;
-  background: rgba(6, 11, 24, 0.98);
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  border-radius: 9px;
-  padding: 8px 11px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.14s ease, transform 0.14s ease;
-  z-index: 90;
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 9px);
+  transform: translateX(-50%) translateY(4px); width: max-content; max-width: 290px;
+  white-space: normal; text-transform: none; letter-spacing: normal;
+  font-family: var(--font-sans); font-size: 0.78rem; font-weight: 400; line-height: 1.5; color: var(--text);
+  background: rgba(10, 14, 24, 0.98); border: 1px solid var(--border-strong);
+  border-radius: 10px; padding: 9px 12px; box-shadow: var(--shadow-2);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.14s var(--ease), transform 0.14s var(--ease); z-index: 90;
 }
-.tip.tip-below::after {
-  bottom: auto;
-  top: calc(100% + 8px);
-  transform: translateX(-50%) translateY(-4px);
-}
-.tip:hover::after, .tip:focus::after, .tip:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-}
+.tip.tip-below::after { bottom: auto; top: calc(100% + 9px); transform: translateX(-50%) translateY(-4px); }
+.tip:hover::after, .tip:focus::after, .tip:focus-visible::after { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
 
-/* 12-Gauge Diverging Pathway Dashboard */
-.gauge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 10px; }
-.gauge-row {
-  background: rgba(4, 8, 18, 0.72);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-.gauge-head {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  font-size: 0.82rem; margin-bottom: 6px;
-}
-.gauge-track {
-  position: relative; height: 10px; background: rgba(148, 163, 184, 0.12);
-  border-radius: 999px; overflow: hidden; margin-bottom: 6px;
-}
-.gauge-center {
-  position: absolute; left: 50%; top: 0; bottom: 0; width: 1px;
-  background: rgba(226, 232, 240, 0.35);
-}
-.gauge-fill-pos {
-  position: absolute; left: 50%; top: 0; bottom: 0;
-  background: linear-gradient(90deg, #10b981, #34d399); border-radius: 0 999px 999px 0;
-}
-.gauge-fill-neg {
-  position: absolute; right: 50%; top: 0; bottom: 0;
-  background: linear-gradient(270deg, #e11d48, #fb7185); border-radius: 999px 0 0 999px;
-}
+/* ---------- Pathway gauges & compare ---------- */
+.gauge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 10px; }
+.gauge-row { background: rgba(5, 8, 14, 0.55); border: 1px solid var(--border); border-radius: var(--r-md); padding: 11px 13px; }
+.gauge-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.82rem; margin-bottom: 7px; }
+.gauge-track { position: relative; height: 8px; background: rgba(148, 163, 184, 0.10); border-radius: 999px; overflow: hidden; margin-bottom: 7px; }
+.gauge-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(232, 237, 245, 0.32); }
+.gauge-fill-pos { position: absolute; left: 50%; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(62,224,165,0.5), var(--up)); border-radius: 0 999px 999px 0; }
+.gauge-fill-neg { position: absolute; right: 50%; top: 0; bottom: 0; background: linear-gradient(270deg, rgba(255,125,143,0.5), var(--down)); border-radius: 999px 0 0 999px; }
 .gauge-drivers { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 0.72rem; }
 .cmp-dual-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
-.cmp-dual-track {
-  position: relative; height: 6px; background: rgba(148, 163, 184, 0.14);
-  border-radius: 999px; overflow: hidden;
-}
-.cmp-bar-a-pos { position: absolute; left: 50%; top: 0; bottom: 0; background: #38bdf8; border-radius: 0 999px 999px 0; }
-.cmp-bar-a-neg { position: absolute; right: 50%; top: 0; bottom: 0; background: #0284c7; border-radius: 999px 0 0 999px; }
-.cmp-bar-b-pos { position: absolute; left: 50%; top: 0; bottom: 0; background: #fbbf24; border-radius: 0 999px 999px 0; }
-.cmp-bar-b-neg { position: absolute; right: 50%; top: 0; bottom: 0; background: #f43f5e; border-radius: 999px 0 0 999px; }
+.cmp-dual-track { position: relative; height: 6px; background: rgba(148, 163, 184, 0.12); border-radius: 999px; overflow: hidden; }
+.cmp-bar-a-pos { position: absolute; left: 50%; top: 0; bottom: 0; background: var(--cyan); border-radius: 0 999px 999px 0; }
+.cmp-bar-a-neg { position: absolute; right: 50%; top: 0; bottom: 0; background: #2a8fc4; border-radius: 999px 0 0 999px; }
+.cmp-bar-b-pos { position: absolute; left: 50%; top: 0; bottom: 0; background: var(--amber); border-radius: 0 999px 999px 0; }
+.cmp-bar-b-neg { position: absolute; right: 50%; top: 0; bottom: 0; background: #e2566c; border-radius: 999px 0 0 999px; }
 .mover-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .mover-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 9px; border-radius: 8px; font-size: 0.76rem;
-  font-family: var(--font-mono); cursor: pointer;
-  background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border); color: var(--text);
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 8px;
+  font-size: 0.75rem; font-family: var(--font-mono); cursor: pointer;
+  background: rgba(15, 21, 34, 0.85); border: 1px solid var(--border); color: var(--text);
+  transition: border-color 0.15s var(--ease);
 }
-.mover-chip:hover { border-color: rgba(56, 189, 248, 0.55); }
-.mover-shared { border-color: rgba(52, 211, 153, 0.38); }
-.mover-opposite { border-color: rgba(251, 191, 36, 0.42); }
+.mover-chip:hover { border-color: rgba(76, 196, 255, 0.5); }
+.mover-shared { border-color: rgba(62, 224, 165, 0.34); }
+.mover-opposite { border-color: rgba(247, 194, 92, 0.38); }
 
-/* Inline Gene & Drug Explainer Panels */
+/* ---------- Panels & lists ---------- */
 .explainer-panel {
-  background: linear-gradient(145deg, rgba(8, 16, 33, 0.96), rgba(6, 11, 24, 0.96));
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  border-radius: 14px;
-  padding: 18px 20px;
-  margin-bottom: 18px;
+  background: linear-gradient(180deg, rgba(20, 27, 43, 0.8), rgba(10, 14, 24, 0.85));
+  border: 1px solid var(--border-strong); border-radius: var(--r-lg);
+  padding: 20px 22px; margin-bottom: 20px; box-shadow: var(--shadow-1);
 }
-.twin-card {
-  background: rgba(4, 8, 18, 0.75);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px 14px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+.twin-card, .tier-card {
+  background: rgba(5, 8, 14, 0.55); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 14px 15px;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease), transform 0.15s var(--ease);
 }
-.twin-card:hover {
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(15, 23, 42, 0.85);
-}
+.twin-card { cursor: pointer; }
+.twin-card:hover { border-color: rgba(62, 224, 165, 0.4); background: rgba(15, 21, 34, 0.85); transform: translateY(-1px); }
 .rank-item {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding: 8px 12px; border-radius: 9px;
-  background: rgba(4, 8, 18, 0.7); border: 1px solid var(--border);
-  cursor: pointer; transition: border-color 0.15s;
+  padding: 9px 12px; border-radius: 10px; background: rgba(5, 8, 14, 0.55); border: 1px solid var(--border);
+  cursor: pointer; transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
-.rank-item:hover, .rank-item.active {
-  border-color: rgba(52, 211, 153, 0.5);
-  background: rgba(16, 185, 129, 0.08);
-}
-.nav a.nav-cta {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.20), rgba(14, 165, 233, 0.22));
-  border: 1px solid rgba(52, 211, 153, 0.42);
-  color: var(--emerald);
-  font-weight: 600;
-}
-.nav a.nav-cta:hover, .nav a.nav-cta.active {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(14, 165, 233, 0.34));
-  color: #ecfdf5;
-}
-.badge-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 12px;
-}
+.rank-item:hover, .rank-item.active { border-color: rgba(62, 224, 165, 0.42); background: rgba(62, 224, 165, 0.06); }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; }
 .medallion-card {
-  background: rgba(6, 12, 26, 0.88);
-  border: 1px solid rgba(52, 211, 153, 0.35);
-  border-radius: 12px;
-  padding: 14px 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 6px;
+  background: rgba(10, 14, 24, 0.8); border: 1px solid rgba(62, 224, 165, 0.28);
+  border-radius: var(--r-md); padding: 16px 12px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
 }
-.medallion-card.medallion-locked {
-  border-color: var(--border);
-  opacity: 0.56;
-  filter: grayscale(0.75);
-}
-.mode-tabs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 8px;
-  margin-bottom: 14px;
-}
+.medallion-card.medallion-locked { border-color: var(--border); opacity: 0.5; filter: grayscale(0.8); }
+
+/* ---------- Tabs, pills, presets ---------- */
+.mode-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; margin-bottom: 16px; }
 .mode-tab {
-  background: rgba(6, 12, 26, 0.85);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  padding: 10px 12px;
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-size: 0.86rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.15s;
+  background: rgba(10, 14, 24, 0.7); border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  padding: 11px 13px; color: var(--muted); font-family: var(--font-sans); font-size: 0.86rem; font-weight: 600;
+  cursor: pointer; text-align: left; transition: all 0.15s var(--ease);
 }
-.mode-tab:hover { border-color: rgba(56, 189, 248, 0.55); color: var(--text); }
-.mode-tab.active {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(56, 189, 248, 0.18));
-  border-color: rgba(52, 211, 153, 0.65);
-  color: var(--text);
+.mode-tab:hover { border-color: rgba(76, 196, 255, 0.45); color: var(--text); }
+.mode-tab.active { background: rgba(62, 224, 165, 0.08); border-color: rgba(62, 224, 165, 0.5); color: var(--text); box-shadow: 0 0 0 1px rgba(62,224,165,0.18) inset; }
+.preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+.preset-chip, .filter-pill {
+  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600;
+  padding: 6px 11px; border-radius: 999px; cursor: pointer; transition: all 0.14s var(--ease);
+  border: 1px solid var(--border-strong); background: rgba(10, 14, 24, 0.7); color: var(--text-2);
 }
-.preset-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0 14px;
-}
-.preset-chip {
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  background: rgba(56, 189, 248, 0.09);
-  color: #bae6fd;
-  cursor: pointer;
-  transition: all 0.14s;
-}
-.preset-chip:hover {
-  background: rgba(56, 189, 248, 0.22);
-  border-color: rgba(56, 189, 248, 0.7);
-}
-.tier-card {
-  background: rgba(4, 8, 18, 0.78);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px;
-}
+.preset-chip:hover, .filter-pill:hover { color: var(--text); border-color: rgba(76, 196, 255, 0.5); background: rgba(76, 196, 255, 0.08); }
+.filter-pill.active { background: rgba(62, 224, 165, 0.10); border-color: rgba(62, 224, 165, 0.5); color: var(--text); }
+.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .step-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #10b981, #0ea5e9);
-  color: #03111c;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  margin-right: 8px;
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: none;
+  border-radius: 999px; background: var(--accent-grad); color: #03140e;
+  font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; margin-right: 10px;
 }
-.guide-toc {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 14px 0 0;
-}
+
+/* ---------- Guide, callouts, flows ---------- */
+.guide-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
 .guide-toc a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-family: var(--font-mono);
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid var(--border-strong);
-  color: #cbd5e1;
-  transition: all 0.15s;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  font-size: 0.8rem; font-family: var(--font-sans); font-weight: 550;
+  background: rgba(10, 14, 24, 0.7); border: 1px solid var(--border-strong); color: var(--text-2);
+  transition: all 0.15s var(--ease);
 }
-.guide-toc a:hover {
-  border-color: rgba(52, 211, 153, 0.65);
-  color: var(--emerald);
-  text-decoration: none;
-}
-.guide-section {
-  scroll-margin-top: 84px;
-  margin-bottom: 24px;
-}
+.guide-toc a:hover { border-color: rgba(62, 224, 165, 0.5); color: var(--emerald); text-decoration: none; }
+.guide-section { scroll-margin-top: 88px; margin-bottom: 26px; }
+.guide-section p, .guide-section li { max-width: 78ch; }
 .callout-box {
-  border-left: 3px solid var(--cyan);
-  background: rgba(56, 189, 248, 0.07);
-  border-radius: 0 10px 10px 0;
-  padding: 12px 16px;
-  margin: 14px 0;
-  font-size: 0.90rem;
+  border: 1px solid rgba(76, 196, 255, 0.2); border-left: 3px solid var(--cyan);
+  background: rgba(76, 196, 255, 0.05); border-radius: 0 var(--r-md) var(--r-md) 0;
+  padding: 13px 17px; margin: 16px 0; font-size: 0.9rem; color: var(--text-2);
 }
-.callout-box.callout-emerald {
-  border-left-color: var(--emerald);
-  background: rgba(52, 211, 153, 0.08);
-}
-.callout-box.callout-amber {
-  border-left-color: var(--amber);
-  background: rgba(251, 191, 36, 0.08);
-}
+.callout-box.callout-emerald { border-color: rgba(62, 224, 165, 0.2); border-left-color: var(--emerald); background: rgba(62, 224, 165, 0.05); }
+.callout-box.callout-amber { border-color: rgba(247, 194, 92, 0.2); border-left-color: var(--amber); background: rgba(247, 194, 92, 0.05); }
 .flow-diagram {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 14px;
-  background: rgba(3, 6, 13, 0.85);
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  margin: 14px 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px;
+  background: rgba(5, 8, 14, 0.6); border: 1px solid var(--border); border-radius: var(--r-md); margin: 16px 0;
 }
-.flow-node {
-  flex: 1 1 170px;
-  background: rgba(13, 20, 36, 0.92);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 0.84rem;
+.flow-node { flex: 1 1 170px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; font-size: 0.84rem; }
+.flow-arrow { font-family: var(--font-mono); color: var(--emerald); font-weight: 700; font-size: 1.1rem; }
+
+/* ---------- New homepage primitives ---------- */
+.stat-strip {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden;
+  background: rgba(10, 14, 24, 0.6); margin-top: 28px;
 }
-.flow-arrow {
-  font-family: var(--font-mono);
-  color: var(--emerald);
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-.filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.filter-pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: rgba(6, 12, 26, 0.86);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.14s;
-}
-.filter-pill:hover { color: var(--text); border-color: rgba(56, 189, 248, 0.55); }
-.filter-pill.active {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.22));
-  border-color: rgba(52, 211, 153, 0.65);
-  color: var(--text);
-}
-.footer {
-  border-top: 1px solid var(--border); padding: 24px 20px; margin-top: 48px;
-  color: var(--muted); font-size: 0.82rem; text-align: center;
+.stat-strip > div { padding: 16px 18px; border-right: 1px solid var(--border); }
+.stat-strip > div:last-child { border-right: 0; }
+.tier-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+.tier-legend > div { padding: 22px; background: rgba(10, 14, 24, 0.55); border-right: 1px solid var(--border); position: relative; }
+.tier-legend > div:last-child { border-right: 0; }
+.tier-legend > div::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; }
+.tier-legend .t-fast::before { background: var(--tier-fast); }
+.tier-legend .t-full::before { background: var(--tier-full); }
+.tier-legend .t-wet::before { background: var(--tier-wet); }
+.tier-legend h3 { margin: 10px 0 6px; }
+.tier-legend p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+.explore-tile { display: flex; flex-direction: column; gap: 8px; color: var(--text); min-height: 150px; }
+.explore-tile .tile-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 1.05rem; background: rgba(76,196,255,0.10); border: 1px solid rgba(76,196,255,0.22); }
+.explore-tile p { margin: 0; font-size: 0.87rem; color: var(--muted); }
+.explore-tile .tile-go { margin-top: auto; font-size: 0.82rem; font-weight: 600; color: var(--cyan); }
+.campaign-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) auto; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.campaign-row:last-child { border-bottom: 0; }
+.progress { height: 8px; background: rgba(148, 163, 184, 0.10); border-radius: 999px; overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent-grad); border-radius: 999px; }
+@media (max-width: 720px) { .campaign-row { grid-template-columns: 1fr; gap: 8px; } }
+
+/* ---------- Footer ---------- */
+.footer { border-top: 1px solid var(--border); margin-top: 64px; color: var(--muted); font-size: 0.84rem; background: rgba(5, 7, 13, 0.6); }
+.footer-inner { max-width: var(--maxw); margin: 0 auto; padding: 40px 22px 28px; display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 28px; }
+.footer h4 { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin: 0 0 12px; font-weight: 600; }
+.footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.footer a { color: var(--text-2); }
+.footer a:hover { color: var(--text); }
+.footer-base { max-width: var(--maxw); margin: 0 auto; padding: 16px 22px 28px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: space-between; font-size: 0.76rem; color: var(--faint); }
+@media (max-width: 760px) { .footer-inner { grid-template-columns: 1fr 1fr; } .footer-inner > div:first-child { grid-column: 1 / -1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 `;
 
@@ -1007,34 +997,48 @@ export function renderPage(opts: {
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>${BASE_CSS}${BADGE_CSS}</style>
   ${opts.extraHead ?? ""}
 </head>
 <body>
   <div class="disclaimer-bar">
-    In Silico Research Prediction Only — Not Medical Advice &middot; Predictions require independent wet-lab validation.
+    Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation
   </div>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-group">
-        <a class="brand" href="/"><span class="brand-dot"></span>VirtualCellAtHome</a>
+        <a class="brand" href="/" aria-label="VirtualCellAtHome home"><span class="brand-dot" aria-hidden="true"></span>VirtualCellAtHome</a>
         <div class="arena-switcher" aria-label="Cross-Arena Switcher">
           <a class="arena-pill" href="${escHtml(opts.openboundsUrl)}" rel="noopener">OpenBounds</a>
-          <span class="arena-pill active">VirtualCellAtHome</span>
+          <span class="arena-pill active">VirtualCell</span>
         </div>
       </div>
-      <nav class="nav">
-        ${navItem("/", "Home", "home")}
+      <details class="nav-toggle"><summary aria-label="Toggle navigation">Menu</summary></details>
+      <nav class="nav" aria-label="Primary">
         ${navItem("/map", "Co-op Map", "map")}
         ${navItem("/studio", "Cell Studio", "studio")}
         ${navItem("/atlas", "Atlas", "atlas")}
         ${navItem("/findings", "Findings", "findings")}
-        ${navItem("/coverage", "Coverage", "coverage")}
-        ${navItem("/gene", "Genes", "gene")}
-        ${navItem("/run", "Run", "run", "nav-cta")}
-        ${navItem("/contribute", "Contribute", "contribute")}
         ${navItem("/guide", "Guide", "guide")}
+        <details class="nav-more">
+          <summary>More</summary>
+          <div class="nav-menu">
+            <div class="nav-menu-label">Explore data</div>
+            ${navItem("/coverage", "Coverage &amp; gaps", "coverage")}
+            ${navItem("/gene", "Gene search", "gene")}
+            ${navItem("/pdac", "PDAC benchmark panel", "findings")}
+            ${navItem("/di-omics", "di-omics K562 benchmark", "findings")}
+            <div class="nav-menu-label">Community</div>
+            ${navItem("/bounties", "Bounties &amp; requests", "bounties")}
+            ${navItem("/feedback", "Feedback", "feedback")}
+            <div class="nav-menu-label">For agents</div>
+            <a href="/llms.txt">llms.txt</a>
+            <a href="/openapi.json">OpenAPI spec</a>
+          </div>
+        </details>
+        ${navItem("/run", "Request a run", "run", "nav-ghost")}
+        ${navItem("/contribute", "Contribute GPU", "contribute", "nav-cta")}
       </nav>
     </div>
   </header>
@@ -1042,12 +1046,47 @@ export function renderPage(opts: {
     ${opts.bodyHtml}
   </main>
   <footer class="footer">
-    VirtualCellAtHome &middot; Public identity <code>@advancedsuperintelligence</code> &middot;
-    Code: <code>0BSD</code> &middot; Data: <code>CC0-1.0</code> &middot;
-    <a href="/bounties">Bounties</a> &middot;
-    <a href="/guide">Guide</a> &middot;
-    <a href="/feedback">Feedback</a> &middot;
-    Agent discovery: <a href="/llms.txt">/llms.txt</a> &middot; <a href="/openapi.json">/openapi.json</a> &middot; <a href="/api/health">/api/health</a> &middot; <code>POST /mcp</code>
+    <div class="footer-inner">
+      <div>
+        <a class="brand" href="/" style="margin-bottom:10px;"><span class="brand-dot" aria-hidden="true"></span>VirtualCellAtHome</a>
+        <p style="margin:10px 0 0;max-width:42ch;color:var(--muted);font-size:0.86rem;">
+          An open co-op mapping how drugs and genetic perturbations reshape human cells, one volunteer GPU at a time.
+          Probabilistic leads for scientists to verify.
+        </p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="/map">Co-op Map</a></li>
+          <li><a href="/studio">Cell Studio</a></li>
+          <li><a href="/atlas">Atlas</a></li>
+          <li><a href="/coverage">Coverage &amp; gaps</a></li>
+          <li><a href="/gene">Gene search</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Results</h4>
+        <ul>
+          <li><a href="/findings">Findings</a></li>
+          <li><a href="/pdac">PDAC panel</a></li>
+          <li><a href="/di-omics">di-omics benchmark</a></li>
+          <li><a href="/guide">How it works</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Participate</h4>
+        <ul>
+          <li><a href="/contribute">Contribute GPU</a></li>
+          <li><a href="/run">Request a run</a></li>
+          <li><a href="/bounties">Bounties</a></li>
+          <li><a href="/feedback">Feedback</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span>Public identity <code>@advancedsuperintelligence</code> &middot; Code <code>0BSD</code> &middot; Data <code>CC0-1.0</code></span>
+      <span>Agents: <a href="/llms.txt">/llms.txt</a> &middot; <a href="/openapi.json">/openapi.json</a> &middot; <a href="/api/health">/api/health</a> &middot; <code>POST /mcp</code></span>
+    </div>
   </footer>
 </body>
 </html>`;
@@ -1097,95 +1136,171 @@ export function renderHomePage(
     .join("");
 
   const bodyHtml = `
+    <!-- 1. HERO: purpose + two decisive actions + live proof -->
     <section class="hero">
-      <div class="eyebrow">DISTRIBUTED VIRTUAL CELL COMPUTE &middot; 3-TIER OPEN ATLAS &middot; 0BSD / CC0-1.0</div>
-      <h1>Folding@home for Single-Cell Perturbation Biology.</h1>
+      <div class="eyebrow">Open co-op &middot; volunteer GPUs &middot; CC0 data</div>
+      <h1>Mapping how every drug reshapes the human cell &mdash; <em>together.</em></h1>
       <p class="lead">
-        It took decades of wet-lab biology to measure a tiny sliver of how drugs and genetic perturbations affect human cells.
-        Now open-weight virtual cell models like <strong>CellGemma</strong> exist &mdash; and <strong>VirtualCellAtHome</strong> is the open co-op engine
-        where anyone with a GPU or AI agent can help map single drugs, combinations, and doses across human cell lines.
-        Probabilistic in silico leads never replace wet-lab proof, but together they can point real scientists directly to the highest-value experiments to confirm.
+        Decades of wet-lab work have measured only a sliver of how drugs and genetic perturbations change human cells.
+        Open virtual-cell models like <strong>CellGemma</strong> can now sketch the rest. VirtualCellAtHome turns idle GPUs
+        and AI agents into one shared screening engine &mdash; publishing every prediction openly so scientists can choose
+        the highest-value experiments to confirm.
       </p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="/map">Explore Live 3-Tier Co-op Map &rarr;</a>
-        <a class="btn" href="/run" style="border-color:rgba(56,189,248,0.55);color:var(--cyan);">Run / Pick Task</a>
-        <button class="btn" id="home-copy-agent-prompt" type="button" style="border-color:rgba(52,211,153,0.55);color:var(--emerald);">Copy Prompt for My AI Agent</button>
-        <a class="btn" href="/atlas">Explore Published Atlas</a>
-        <a class="btn" href="/contribute">Donate GPU Cycles</a>
+        <a class="btn btn-primary" href="/map">Explore the live map &rarr;</a>
+        <a class="btn" href="/contribute">Contribute a GPU</a>
+        <button class="btn" id="home-copy-agent-prompt" type="button">Copy Prompt for My AI Agent</button>
       </div>
-    </section>
-
-    <section class="grid grid-3" style="margin-bottom:22px;">
-      <div class="card" style="border-color:rgba(251,191,36,0.42);background:rgba(251,191,36,0.04);">
-        <span class="badge" style="margin-bottom:8px;border-color:rgba(251,191,36,0.55);color:var(--amber);">TIER 1 &middot; FAST LOGIT SCREEN (DOTTED)</span>
-        <h3 style="margin:0 0 6px;font-size:1.02rem;">Sketch the Map at ~1,980 Drugs/Hr</h3>
-        <p class="muted" style="margin:0;font-size:0.84rem;line-height:1.52;">
-          Measured live on 1 RTX 4090 (<code>Batch=4</code>, <code>1,569 B/drug</code> packed) plus <strong>2,440 imported CC BY 4.0 compounds</strong>
-          (<code>@TheMemeticist</code>) across 12 cancer programs. High-speed probabilistic triage to spot leads fast.
-        </p>
-      </div>
-      <div class="card" style="border-color:rgba(52,211,153,0.42);background:rgba(52,211,153,0.04);">
-        <span class="badge badge-consensus" style="margin-bottom:8px;">TIER 2 &middot; FULL 8,192-TOKEN CHECK (STRIPED)</span>
-        <h3 style="margin:0 0 6px;font-size:1.02rem;">Official Decoder in &lt; 1 ms In-Browser</h3>
-        <p class="muted" style="margin:0;font-size:0.84rem;line-height:1.52;">
-          Full CellGemma Stage 1+2 generation with pinned per-line baselines, lossless ~8 KB receipts, 12-gauge pathway fingerprints,
-          and reproducible cohort findings (<code>/findings</code> &amp; <code>/pdac</code>).
-        </p>
-      </div>
-      <div class="card" style="border-color:rgba(56,189,248,0.42);background:rgba(14,165,233,0.04);">
-        <span class="badge badge-wetlab" style="margin-bottom:8px;">TIER 3 &middot; WET-LAB GROUND TRUTH (SOLID)</span>
-        <h3 style="margin:0 0 6px;font-size:1.02rem;">Anchored in 2,679+ Measured Experiments</h3>
-        <p class="muted" style="margin:0;font-size:0.84rem;line-height:1.52;">
-          Cross-referenced against 10 canonical public wet-lab atlases (Tahoe-100M, Replogle-Nadig, SciPlex 3, Parse 10M, Dong) +
-          35 viewable ground-truth profiles so volunteers never duplicate already-measured science.
-        </p>
-      </div>
-    </section>
-
-    <div class="card" style="margin-bottom:22px;border-color:rgba(52,211,153,0.45);background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(14,165,233,0.08));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
-      <div style="max-width:740px;">
-        <div class="mono" style="font-size:0.74rem;color:var(--emerald);margin-bottom:4px;">OPEN PUBLIC CALL &middot; USE IT &middot; TEST IT &middot; BREAK IT &middot; CONTRIBUTE</div>
-        <div style="font-size:1.00rem;font-weight:600;color:#f8fafc;">
-          Help us fill in the unmapped perturbation space &mdash; run a 10-minute Fast-Screen batch, promote top leads to Full Verification, or inspect and challenge our data.
+      <div class="stat-strip" aria-label="Live project telemetry">
+        <div>
+          <div class="stat-label">${tip("Published predictions", TIPS.IN_SILICO_RUN, true)}</div>
+          <div class="stat-val">${telemetry.published_tasks}</div>
+        </div>
+        <div>
+          <div class="stat-label">Fast screens live</div>
+          <div class="stat-val" id="home-stat-screens">&mdash;</div>
+        </div>
+        <div>
+          <div class="stat-label">Queued work</div>
+          <div class="stat-val">${telemetry.queued_tasks}</div>
+        </div>
+        <div>
+          <div class="stat-label">Volunteer nodes</div>
+          <div class="stat-val">${telemetry.volunteers}</div>
+        </div>
+        <div>
+          <div class="stat-label">Wet-lab guardrails</div>
+          <div class="stat-val">${telemetry.exclusion_entries}</div>
         </div>
       </div>
-      <div class="btn-row" style="margin:0;">
-        <a class="btn btn-primary" href="/map">Join Co-op Map &rarr;</a>
-        <a class="btn" href="/feedback">Report Bug / Suggest Panel</a>
-      </div>
-    </div>
+    </section>
 
-    <section class="grid grid-2" style="margin-bottom:24px;">
-      <div class="card" style="border-color:rgba(52,211,153,0.42);background:linear-gradient(145deg,rgba(10,22,38,0.94),rgba(6,12,24,0.92));">
-        <span class="badge badge-consensus" style="margin-bottom:8px;">FASTEST WAY TO CONTRIBUTE</span>
-        <h2 style="margin:0 0 10px;font-size:1.18rem;">Send Your AI Agent in 10 Seconds</h2>
-        <ol style="padding-left:18px;margin:0 0 14px;color:#cbd5e1;font-size:0.88rem;display:grid;gap:6px;">
-          <li><strong>Copy prompt</strong> using the 1-click button below.</li>
-          <li><strong>Paste into Antigravity / Claude / Codex / OpenClaw</strong> on any machine with a 16+ GB bf16 GPU.</li>
-          <li><strong>Your GPU runs CellGemma locally</strong> at <code>Batch=4</code> + lossless sign-spec (~115–120 tok/s) and uploads ~8 KB Stage-1 receipts that publish live immediately.</li>
+    <!-- 2. LIVE CAMPAIGNS: urgency + social proof -->
+    <div class="section-title">
+      <span><span class="section-kicker">Happening now</span>Live screening campaigns</span>
+      <a href="/bounties">All requests &rarr;</a>
+    </div>
+    <section class="card" id="home-campaigns" style="padding:8px 22px;">
+      <div class="muted mono" style="padding:16px 0;font-size:0.82rem;">Loading live campaign progress&hellip;</div>
+    </section>
+
+    <!-- 3. HOW IT WORKS: one evidence legend -->
+    <div class="section-title"><span><span class="section-kicker">How to read every result</span>Three tiers of evidence, never mixed</span><a href="/guide">Full guide &rarr;</a></div>
+    <section class="tier-legend">
+      <div class="t-fast">
+        <span class="badge badge-baseline">Tier 1 &middot; Speedrun</span>
+        <h3>Sketch the map at ~1,980 Drugs/Hr</h3>
+        <p>Direct two-step logit screens on one RTX 4090 (<code>Batch=4</code>, ~1.6 KB per drug), plus 2,440 imported CC BY 4.0 compounds from <code>@TheMemeticist</code>. Fast, probabilistic triage.</p>
+      </div>
+      <div class="t-full">
+        <span class="badge badge-consensus">Tier 2 &middot; ${tip("Full decoder", TIPS.IN_SILICO_RUN)}</span>
+        <h3>Full 8,192-token CellGemma runs</h3>
+        <p>Official ExpressionDecoder on pinned per-line baselines, ~8 KB lossless receipts decoded in-browser, pathway fingerprints and reproducible cohort findings.</p>
+      </div>
+      <div class="t-wet">
+        <span class="badge badge-wetlab">Tier 3 &middot; Measured</span>
+        <h3>Anchored in 2,679+ wet-lab experiments</h3>
+        <p>Cross-referenced against Tahoe-100M, Replogle-Nadig, sci-Plex 3, Parse 10M and more, with a ${tip("baseline", TIPS.BASELINE_EXPR)} guard so GPUs never recompute measured science.</p>
+      </div>
+    </section>
+
+    <!-- 4. EXPLORE -->
+    <div class="section-title"><span><span class="section-kicker">Explore</span>Dive into the data</span></div>
+    <section class="grid grid-4">
+      <a class="card explore-tile" href="/map">
+        <span class="tile-icon">&#9638;</span><h3 style="margin:0;">Co-op Map</h3>
+        <p>Watch campaigns fill the drug &times; cell-line search space in real time.</p><span class="tile-go">Open map &rarr;</span>
+      </a>
+      <a class="card explore-tile" href="/studio">
+        <span class="tile-icon">&#9673;</span><h3 style="margin:0;">Cell Studio</h3>
+        <p>Rotate the molecule, replay the predicted response, pin any gene.</p><span class="tile-go">Open studio &rarr;</span>
+      </a>
+      <a class="card explore-tile" href="/atlas">
+        <span class="tile-icon">&#9776;</span><h3 style="margin:0;">Atlas</h3>
+        <p>Every published full-decoder prediction with receipts and pathway gauges.</p><span class="tile-go">Browse atlas &rarr;</span>
+      </a>
+      <a class="card explore-tile" href="/findings">
+        <span class="tile-icon">&#10022;</span><h3 style="margin:0;">Findings</h3>
+        <p>Cohort-level patterns, benchmarks and honest limitations.</p><span class="tile-go">See findings &rarr;</span>
+      </a>
+    </section>
+
+    <section class="card" style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+      <div style="flex:1;min-width:260px;">
+        <span class="badge badge-baseline">What we learned &middot; live cohort finding</span>
+        <h3 style="margin:10px 0 6px;">Cross-drug overlap across 2,016+ A549 pairs</h3>
+        <p class="muted" style="margin:0;font-size:0.9rem;max-width:80ch;">
+          In 64 A549 5&nbsp;&micro;M runs, <strong>Memantine / Baclofen</strong> share 25/40 top signed residual genes before filtering, while structural analogs
+          <strong>Oxcarbazepine / Carbamazepine</strong> rank #1 after removing &ge;50% panel background genes like <code>-FTH1</code> (60.9% of runs).
+        </p>
+      </div>
+      <a class="btn" href="/findings">Explore cohort findings &rarr;</a>
+    </section>
+
+    <!-- 5. CONTRIBUTE (consolidated) -->
+    <div class="section-title"><span><span class="section-kicker">Participate</span>Help fill in the unmapped space</span><a href="/feedback">Report a bug or suggest a panel &rarr;</a></div>
+    <section class="grid grid-2">
+      <div class="card">
+        <span class="badge badge-consensus">Fastest way to contribute</span>
+        <h2 style="margin:12px 0 10px;">Send Your AI Agent in 10 Seconds</h2>
+        <ol style="padding-left:20px;margin:0 0 16px;color:var(--text-2);font-size:0.9rem;display:grid;gap:6px;">
+          <li><strong>Copy the prompt</strong> with one click.</li>
+          <li><strong>Paste into Antigravity, Claude, Codex or OpenClaw</strong> on a machine with a 16+ GB bf16 GPU.</li>
+          <li><strong>Your GPU runs CellGemma locally</strong> and uploads compact receipts that publish live.</li>
         </ol>
         <div class="btn-row">
-          <button class="btn btn-primary" id="home-card-copy-agent-prompt" type="button">Copy Agent Prompt</button>
-          <a class="btn" href="/run">Or Pick a Custom Task &rarr;</a>
+          <button class="btn btn-primary" id="home-card-copy-agent-prompt" type="button">Copy agent prompt</button>
+          <a class="btn" href="/run">Or request a specific run &rarr;</a>
         </div>
+        <div class="section-kicker" style="margin-top:18px;">Or run the worker yourself</div>
+        <pre class="code-block" style="white-space:pre-wrap;margin:6px 0 0;">python client/virtualcell_worker.py --handle your-handle --batch-size 4</pre>
+        <p class="muted" style="font-size:0.8rem;margin:8px 0 0;">RTX 4090 / 5090 / A100, ${tip("~8 KB Stage-1 receipts", TIPS.STAGE1_PACKED)}. Full setup and leaderboard on <a href="/contribute">/contribute</a>.</p>
       </div>
-
-      <div class="card" style="border-color:rgba(56,189,248,0.38);background:linear-gradient(145deg,rgba(10,20,38,0.94),rgba(6,12,24,0.92));display:flex;flex-direction:column;justify-content:space-between;">
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
         <div>
-          <span class="badge badge-wetlab" style="margin-bottom:8px;">OPEN SCIENCE &middot; CC0-1.0</span>
-          <h2 style="margin:0 0 8px;font-size:1.18rem;">Share VirtualCellAtHome</h2>
-          <p class="muted" style="margin:0 0 14px;font-size:0.88rem;">
-            Every unmeasured drug or dual-CRISPR perturbation computed on a volunteer GPU publishes immediately under CC0-1.0. Spread the word so idle GPUs map biology faster.
+          <span class="badge badge-wetlab">Open science &middot; CC0-1.0</span>
+          <h2 style="margin:12px 0 10px;">Share VirtualCellAtHome</h2>
+          <p class="muted" style="margin:0;font-size:0.9rem;">
+            Every unmeasured perturbation computed on a volunteer GPU publishes immediately under CC0-1.0.
+            Use it, test it, break it &mdash; and tell a friend with an idle GPU.
           </p>
         </div>
         <div class="btn-row">
           <a class="btn btn-primary" href="https://x.com/intent/tweet?text=${encodeURIComponent(
             "Folding@home for single-cell perturbation biology: volunteer GPUs run open-weight CellGemma and publish open CC0-1.0 predictions immediately. Send your AI agent in 10 seconds:"
           )}&amp;url=${encodeURIComponent(PUBLIC_API_URL)}" target="_blank" rel="noopener">Post on X &#8599;</a>
-          <button class="btn" id="home-copy-site-link" type="button" style="border-color:rgba(56,189,248,0.55);color:var(--cyan);">Copy Site Link</button>
+          <button class="btn" id="home-copy-site-link" type="button">Copy Site Link</button>
         </div>
       </div>
     </section>
+
+    <!-- 6. FRONTIER CAMPAIGNS -->
+    <div class="section-title">
+      <span><span class="section-kicker">Curated</span>Frontier campaigns</span>
+      <a href="/bounties">Submit a biologist bounty &rarr;</a>
+    </div>
+    <section class="grid grid-3">${campaignCards}</section>
+
+    <!-- 7. LATEST PREDICTIONS -->
+    <div class="section-title">
+      <span><span class="section-kicker">Fresh off the GPUs</span>Latest published predictions</span>
+      <a href="/atlas">Open interactive explorer &rarr;</a>
+    </div>
+    <section class="card" style="overflow-x:auto;padding:6px 8px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Perturbation</th>
+            <th>Dataset / Context</th>
+            <th>Epistemic Tier</th>
+            <th>${tip("In Silico Run", TIPS.IN_SILICO_RUN, true)}</th>
+          </tr>
+        </thead>
+        <tbody>${recentRows || '<tr><td colspan="4" class="muted">No predictions published yet — volunteer GPUs are ready to start screening.</td></tr>'}</tbody>
+      </table>
+    </section>
+
+    ${renderWetLabMatrixSection()}
 
     <script>
       (function () {
@@ -1208,109 +1323,39 @@ export function renderHomePage(
         wireCopy("home-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-card-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-copy-site-link", SITE_URL, "Copy VirtualCellAtHome URL:");
+
+        const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+        fetch("/api/blocks").then((r) => (r.ok ? r.json() : null)).then((d) => {
+          if (d && d.summary && document.getElementById("home-stat-screens")) {
+            document.getElementById("home-stat-screens").textContent = Number(d.summary.total_screen_entries || 0).toLocaleString();
+          }
+        }).catch(() => {});
+        fetch("/api/bounties").then((r) => (r.ok ? r.json() : null)).then((d) => {
+          const box = document.getElementById("home-campaigns");
+          if (!box) return;
+          const rows = ((d && d.bounties) || []).filter((b) => b.eligible_total).sort((a, b) => {
+            const rank = (x) => (x.status === "active" ? 0 : x.status === "completed" ? 2 : 1);
+            return rank(a) - rank(b) || Number(b.id) - Number(a.id);
+          }).slice(0, 6);
+          if (!rows.length) { box.innerHTML = '<div class="muted" style="padding:16px 0;">No active campaigns right now.</div>'; return; }
+          box.innerHTML = rows.map((b) => {
+            const pct = Math.min(100, Math.round((100 * (b.screened_unique || 0)) / (b.eligible_total || 1)));
+            const badge = b.status === "completed" ? '<span class="badge badge-consensus">Complete</span>'
+              : b.status === "active" ? '<span class="badge badge-baseline">Running</span>'
+              : '<span class="badge">Queued</span>';
+            const title = String(b.title || "").split("|");
+            return '<div class="campaign-row">' +
+              '<div><div style="font-weight:650;">' + esc((title[0] || "").trim()) + '</div><div class="muted mono" style="font-size:0.74rem;">#' + esc(b.id) + ' &middot; ' + esc(b.cell_context) + '</div></div>' +
+              '<div><div class="progress"><span style="width:' + pct + '%"></span></div><div class="muted mono" style="font-size:0.72rem;margin-top:5px;">' + Number(b.screened_unique || 0).toLocaleString() + ' / ' + Number(b.eligible_total).toLocaleString() + ' conditions &middot; ' + pct + '%</div></div>' +
+              '<div style="display:flex;gap:8px;align-items:center;">' + badge + (b.results_url ? '<a class="btn btn-sm" href="/map">View</a>' : '') + '</div>' +
+            '</div>';
+          }).join("");
+        }).catch(() => {
+          const box = document.getElementById("home-campaigns");
+          if (box) box.innerHTML = '<div class="muted" style="padding:16px 0;">Campaign feed unavailable &mdash; <a href="/map">open the map</a>.</div>';
+        });
       })();
     </script>
-
-    <section class="grid grid-4" style="margin-bottom:24px;">
-      <div class="card">
-        <div class="stat-label">${tip("Published Atlas", TIPS.IN_SILICO_RUN, true)}</div>
-        <div class="stat-val" style="color:var(--emerald);">${telemetry.published_tasks}</div>
-        <div class="muted" style="font-size:0.80rem;">Public CC0-1.0 predictions</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Queued Tasks</div>
-        <div class="stat-val">${telemetry.queued_tasks}</div>
-        <div class="muted" style="font-size:0.80rem;">Ready for GPU lease</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Volunteer Nodes</div>
-        <div class="stat-val" style="color:var(--cyan);">${telemetry.volunteers}</div>
-        <div class="muted" style="font-size:0.80rem;">16+ GB bf16 GPUs</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Wet-Lab Exclusions</div>
-        <div class="stat-val" style="color:var(--amber);">${telemetry.exclusion_entries}</div>
-        <div class="muted" style="font-size:0.80rem;">10-dataset dedup guard</div>
-      </div>
-    </section>
-
-    <section class="card" style="margin-bottom:24px;border-color:rgba(251,191,36,0.38);background:linear-gradient(135deg,rgba(15,23,42,0.94),rgba(10,18,34,0.92));">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
-        <div style="flex:1;min-width:260px;">
-          <span class="badge" style="margin-bottom:8px;border-color:rgba(251,191,36,0.5);color:var(--amber);background:rgba(251,191,36,0.10);">WHAT WE LEARNED &middot; LIVE COHORT FINDINGS</span>
-          <h2 style="margin:0 0 6px;font-size:1.14rem;">Cross-Drug Overlap Across 2,016+ A549 Pairs</h2>
-          <p class="muted" style="margin:0;font-size:0.87rem;line-height:1.52;">
-            In 64 A549 5 uM runs, <strong>Memantine / Baclofen</strong> share 25/40 top signed residual genes before filtering, while structural analogs
-            <strong>Oxcarbazepine / Carbamazepine</strong> rank #1 after removing &ge;50% panel background genes like <code>-FTH1</code> (60.9% of runs).
-          </p>
-        </div>
-        <div class="btn-row" style="margin:0;">
-          <a class="btn btn-primary" href="/findings">Explore Cohort Findings &rarr;</a>
-        </div>
-      </div>
-    </section>
-
-    <div class="section-title">
-      <span>Three Frontier Campaigns</span>
-      <a href="/bounties" style="font-size:0.86rem;">Submit a biologist bounty &rarr;</a>
-    </div>
-    <section class="grid grid-3">${campaignCards}</section>
-
-    <div class="section-title"><span>3-Tier Epistemic Legend</span></div>
-    <section class="grid grid-3">
-      <div class="card">
-        <span class="badge badge-wetlab" style="margin-bottom:8px;">Tier 1 &middot; Wet-Lab Ground Truth</span>
-        <p class="muted" style="font-size:0.86rem;margin:6px 0 0;">
-          10 public training datasets — excluded from queue. Measured experimental Perturb-seq / sci-Plex / Tahoe-100M
-          profiles are indexed in <code>exclusion_index</code> so volunteer GPUs never recompute measured pairs.
-        </p>
-      </div>
-      <div class="card">
-        <span class="badge badge-consensus" style="margin-bottom:8px;">Tier 2 &middot; ${tip("In Silico Prediction (CellGemma)", TIPS.IN_SILICO_RUN)}</span>
-        <p class="muted" style="font-size:0.86rem;margin:6px 0 0;">
-          Published immediately from volunteer GPU runs at <code>T=0.7</code> using open-weight
-          <code>google/cellgemma-e4b</code> (bf16) and decoded client-side from compact ~8 KB Stage-1 gene ranks.
-        </p>
-      </div>
-      <div class="card">
-        <span class="badge badge-baseline" style="margin-bottom:8px;">Tier 3 &middot; Mean-Shift Baseline</span>
-        <p class="muted" style="font-size:0.86rem;margin:6px 0 0;">
-          Dataset average prior. Reference ${tip("Baseline Expr", TIPS.BASELINE_EXPR)} used to verify that CellGemma predictions
-          deliver genuine perturbation-specific signal beyond generic stress response.
-        </p>
-      </div>
-    </section>
-
-    <div class="section-title"><span>1-Command Volunteer GPU Setup</span></div>
-    <section class="card">
-      <p class="muted" style="margin:0 0 8px;font-size:0.90rem;">
-        RTX 4090 / 5090 / A100 (16+ GB VRAM, bf16): runs <code>Batch=4</code> with lossless sign-token speculation (~115–120 agg tok/s, ~70s/task) and uploads ~8 KB ${tip("Stage-1 Packed", TIPS.STAGE1_PACKED)} receipts.
-      </p>
-      <pre class="code-block" style="white-space:pre-wrap;margin:10px 0;">python client/virtualcell_worker.py --handle your-handle --api-url https://virtualcellathome.advancedsuperintelligence.workers.dev --batch-size 4</pre>
-      <div style="font-size:0.84rem;" class="muted">
-        See <a href="/contribute">/contribute</a> for full setup, point rewards, and live leaderboard.
-      </div>
-    </section>
-
-    <div class="section-title">
-      <span>Latest Published Predictions</span>
-      <a href="/atlas" style="font-size:0.86rem;">Open Interactive Explorer &rarr;</a>
-    </div>
-    <section class="card" style="overflow-x:auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Perturbation</th>
-            <th>Dataset / Context</th>
-            <th>Epistemic Tier</th>
-            <th>${tip("In Silico Run", TIPS.IN_SILICO_RUN, true)}</th>
-          </tr>
-        </thead>
-        <tbody>${recentRows || '<tr><td colspan="4" class="muted">No predictions published yet — volunteer GPUs are ready to start screening.</td></tr>'}</tbody>
-      </table>
-    </section>
-
-    ${renderWetLabMatrixSection()}
   `;
 
   return renderPage({ title: "VirtualCellAtHome", exactTitle: true, activeNav: "home", openboundsUrl, bodyHtml });
