@@ -54,29 +54,27 @@ export function renderStudioContent(): string {
     <section class="card" style="margin-bottom:16px;border-color:rgba(56,189,248,0.38);">
       <div class="studio-controls">
         <div>
-          <label for="st-cell">Cell Line (Campaign Context)</label>
-          <select id="st-cell" style="min-width:155px;padding:7px 10px;font-size:0.86rem;">
-            <option value="PANC-1">PANC-1 (ACH-000164)</option>
-            <option value="MIA PaCa-2">MIA PaCa-2 (ACH-000601)</option>
-            <option value="AsPC-1">AsPC-1 (ACH-000222)</option>
-            <option value="A549">A549 (ACH-000681)</option>
+          <label for="st-cell">Cell Line (Runnable + Reference Browse)</label>
+          <select id="st-cell" style="min-width:175px;padding:7px 10px;font-size:0.86rem;">
+            <optgroup label="Runnable Campaign Lines (Verified Baselines)">
+              <option value="PANC-1">PANC-1 (ACH-000164)</option>
+              <option value="MIA PaCa-2">MIA PaCa-2 (ACH-000601)</option>
+              <option value="AsPC-1">AsPC-1 (ACH-000222)</option>
+              <option value="A549">A549 (ACH-000681)</option>
+            </optgroup>
+            <optgroup id="st-ref-lines-group" label="Reference-Only Tahoe Lines (Browse Only)"></optgroup>
           </select>
         </div>
         <div>
-          <label for="st-drug">Compound Name</label>
-          <input id="st-drug" type="text" value="Caffeine" list="st-drug-list" placeholder="e.g. Caffeine, Furosemide" style="min-width:190px;padding:7px 10px;font-size:0.86rem;" />
-          <datalist id="st-drug-list">
-            <option value="Caffeine"></option>
-            <option value="Bisoprolol (hemifumarate)"></option>
-            <option value="Furosemide"></option>
-            <option value="Bumetanide"></option>
-            <option value="Metformin"></option>
-            <option value="Panobinostat"></option>
-            <option value="Trametinib"></option>
-            <option value="Sirolimus"></option>
-            <option value="Vorinostat"></option>
-            <option value="Disulfiram"></option>
-          </datalist>
+          <label for="st-control">Control Starting State</label>
+          <select id="st-control" style="min-width:210px;padding:7px 10px;font-size:0.84rem;">
+            <option value="tahoe-plate5-dmso-ach-000164-v2">Pooled PANC-1 Vehicle v2 (100 cells)</option>
+          </select>
+        </div>
+        <div>
+          <label for="st-drug">Compound (448-CID Searchable Catalog)</label>
+          <input id="st-drug" type="text" value="Caffeine" list="st-drug-list" placeholder="Search 448 compounds..." style="min-width:210px;padding:7px 10px;font-size:0.86rem;" />
+          <datalist id="st-drug-list"></datalist>
         </div>
         <div>
           <label for="st-dose">Dose (&mu;M)</label>
@@ -113,18 +111,19 @@ export function renderStudioContent(): string {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="btn btn-sm btn-primary" id="cg-play">Replay prediction</button>
+          <button type="button" class="btn btn-sm" id="cg-export-csv" disabled>Export Recorded Genes (CSV)</button>
           <a class="btn btn-sm" id="cg-receipt-link" href="/map" target="_blank" rel="noopener" style="display:none;">Open source receipt &#8599;</a>
         </div>
       </div>
       <figure class="cg-stage-figure">
-        <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate the molecule. Gene buttons follow the diagram."></canvas>
+        <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate 3D molecules. Hover or click proportional gene bars to inspect and pin. Gene buttons follow the diagram."></canvas>
         <figcaption class="cg-stage-caption">
-          <span>Drag or use arrow keys to rotate the 3D molecule. Click/hover a gene orb or use the gene buttons below to inspect its saved score. Cell geometry and animation are illustrative (no physical timing or spatial measurement).</span>
-          <span class="mono" style="font-size:0.72rem;color:#93c5fd;">Adapted from Google CellGemma Studio (Apache-2.0)</span>
+          <span>Drag or use arrow keys to rotate 3D conformers (2D diagrams use flat projection). Hover or tap/click any proportional gene bar (shaft or tip) to pin its exact saved score.</span>
+          <span class="mono" id="cg-mol-meta" style="font-size:0.72rem;color:#93c5fd;">Structure: lazy-loading by CID</span>
         </figcaption>
       </figure>
       <div id="cg-genes" role="group" aria-label="Top saved genes for keyboard and touch selection"></div>
-      <div id="cg-detail" class="mono" aria-live="polite" style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">Select Replay prediction to reveal the five highest-ranked saved genes in each direction.</div>
+      <div id="cg-detail" class="mono" aria-live="polite" style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">Select Replay prediction to reveal proportional gene bars.</div>
     </section>
 
     <!-- MAIN STUDIO WORKBENCH (PATHWAY DETAILS + GAP/CONTRIBUTION FLOW BELOW) -->
@@ -221,51 +220,193 @@ export function renderStudioContent(): string {
         let selectedPwIdx = 0;
         let activeEvidenceTab = "fast";
         let wetlabCache = null;
-        let moleculesCache = null;
+        let studioCatalog = null;
+        const structureByCidCache = new Map();
+        let activeMolRecord = null; // { cid, name, geometry, structure } | null (NO FALLBACK_MOL!)
 
-        // Interactive CellGemma Canvas Controller (wired directly to primaryState)
-        const FALLBACK_MOL = {
-          atoms: [
-            { el: "C", x: 1.2, y: 0.0, z: 0.0 }, { el: "C", x: 0.6, y: 1.04, z: 0.1 },
-            { el: "N", x: -0.6, y: 1.04, z: -0.1 }, { el: "C", x: -1.2, y: 0.0, z: 0.0 },
-            { el: "C", x: -0.6, y: -1.04, z: 0.1 }, { el: "O", x: 0.6, y: -1.04, z: -0.1 },
-          ],
-          bonds: [[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1]],
+        const RUNNABLE_CONTROLS = {
+          "PANC-1": [{ id: "tahoe-plate5-dmso-ach-000164-v2", label: "Pooled PANC-1 Vehicle v2 (100 cells · plate-5 DMSO_TF)", short: "PANC-1 pooled v2 (100c)" }],
+          "MIA PaCa-2": [{ id: "tahoe-plate5-dmso-ach-000601-v2", label: "Pooled MIA PaCa-2 Vehicle v2 (40 cells · plate-5 DMSO_TF)", short: "MIA PaCa-2 pooled v2 (40c)" }],
+          "AsPC-1": [{ id: "tahoe-plate5-dmso-ach-000222-v2", label: "Pooled AsPC-1 Vehicle v2 (40 cells · plate-5 DMSO_TF)", short: "AsPC-1 pooled v2 (40c)" }],
+          "A549": [{ id: "tahoe-default-a549-v1", label: "Untreated A549 Cell #0 (Tahoe idx 0 · 95_006_105-lib_1873)", short: "Untreated A549 Cell #0" }],
         };
+
+        function syncControlDropdown(cellName) {
+          const sel = el("st-control");
+          if (!sel) return;
+          const opts = RUNNABLE_CONTROLS[cellName];
+          if (opts && opts.length) {
+            sel.innerHTML = opts.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>'; }).join("");
+          } else {
+            sel.innerHTML = '<option value="">Reference-only line (no runnable baseline asset yet)</option>';
+          }
+        }
+
+        function findCatalogCompound(drugName) {
+          if (!studioCatalog || !Array.isArray(studioCatalog.compounds)) return null;
+          const q = String(drugName || "").trim().toLowerCase();
+          return studioCatalog.compounds.find(function (c) { return String(c.name || "").trim().toLowerCase() === q; }) || null;
+        }
+
+        async function resolveActiveMolecule(drugName, fastRec) {
+          const catEntry = findCatalogCompound(drugName);
+          const cid = (fastRec && fastRec.pubchem_cid) ? Number(fastRec.pubchem_cid) : (catEntry ? Number(catEntry.cid) : null);
+          if (!cid) {
+            activeMolRecord = null;
+            if (el("cg-mol-meta")) el("cg-mol-meta").textContent = "Structure: no cached CID geometry (no placeholder shown)";
+            return;
+          }
+          if (structureByCidCache.has(cid)) {
+            activeMolRecord = structureByCidCache.get(cid);
+          } else {
+            try {
+              const r = await fetch("/assets/studio/structures/" + encodeURIComponent(cid) + ".json");
+              if (r.ok) {
+                const d = await r.json();
+                structureByCidCache.set(cid, d);
+                activeMolRecord = d;
+              } else {
+                activeMolRecord = null;
+              }
+            } catch (_) {
+              activeMolRecord = null;
+            }
+          }
+          if (el("cg-mol-meta")) {
+            el("cg-mol-meta").textContent = activeMolRecord
+              ? ("CID " + activeMolRecord.cid + " · " + activeMolRecord.geometry)
+              : ("CID " + cid + " · no cached structure available");
+          }
+        }
+
+        // Proportional gene-spokes geometry & hit testing (matches gene-spokes.mjs)
+        function layoutSpokes(rows, opts) {
+          if (!rows.length) return [];
+          const max = opts.maximum != null ? opts.maximum : Math.max.apply(null, rows.map(function (r) { return Math.abs(r.value); }));
+          return rows.map(function (row, i) {
+            const angle = (i * 2 * Math.PI) / rows.length - Math.PI / 2;
+            const dx = Math.cos(angle), dy = Math.sin(angle);
+            const length = max > 0 ? (opts.span * Math.abs(row.value)) / max : 0;
+            return {
+              row: row,
+              x1: opts.cx + opts.radius * dx,
+              y1: opts.cy + opts.radius * dy,
+              x2: opts.cx + (opts.radius + length) * dx,
+              y2: opts.cy + (opts.radius + length) * dy,
+              length: length,
+            };
+          });
+        }
+        function closestSpoke(bars, x, y, tolerance) {
+          const tol = tolerance || 8;
+          let best = null, bestDist = Infinity;
+          for (let i = 0; i < bars.length; i++) {
+            const bar = bars[i];
+            const dx = bar.x2 - bar.x1, dy = bar.y2 - bar.y1;
+            const t = Math.max(0, Math.min(1, ((x - bar.x1) * dx + (y - bar.y1) * dy) / (dx * dx + dy * dy || 1)));
+            const d = Math.hypot(x - bar.x1 - t * dx, y - bar.y1 - t * dy);
+            if (d <= tol && d < bestDist) { best = bar; bestDist = d; }
+          }
+          return best ? best.row : null;
+        }
+
         const cgScene = el("scene");
         const cgCtx = cgScene ? cgScene.getContext("2d") : null;
         const cgReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-        let cgYaw = 0.54, cgPitch = 0.28, cgSelectedGene = "", cgStarted = 0, cgHits = [], cgMolBox = null, cgDrag = null;
+        let cgYaw = 0.54, cgPitch = 0.28, cgPinnedGene = "", cgHoverGene = "", cgStarted = 0, cgBars = [], cgMolBox = null, cgDrag = null;
+
+        function getActiveCanvasTier() {
+          if (primaryState.fast) return "fast";
+          if (primaryState.full && Array.isArray(primaryState.full.decoded_genes) && primaryState.full.decoded_genes.length) return "full";
+          return null;
+        }
 
         function cgGeneList() {
-          if (!primaryState.fast || !primaryState.fast.compact_genes) return [];
-          const up = normGeneList(primaryState.fast.compact_genes.top_up).slice(0, 5);
-          const dn = normGeneList(primaryState.fast.compact_genes.top_down).slice(0, 5);
-          return up.concat(dn);
+          const tier = getActiveCanvasTier();
+          if (tier === "fast") {
+            const up = normGeneList(primaryState.fast.compact_genes && primaryState.fast.compact_genes.top_up).slice(0, 6)
+              .map(function (g) { return { gene: g.gene, value: g.score, unit: "2-step logit delta", tier: "fast" }; });
+            const dn = normGeneList(primaryState.fast.compact_genes && primaryState.fast.compact_genes.top_down).slice(0, 6)
+              .map(function (g) { return { gene: g.gene, value: g.score, unit: "2-step logit delta", tier: "fast" }; });
+            return up.concat(dn);
+          }
+          if (tier === "full") {
+            const dg = primaryState.full.decoded_genes || [];
+            const isOfficialDec = primaryState.full.lfc_method === "official_expression_decoder";
+            const unit = primaryState.full.expression_units || "log1p_normalized_delta";
+            const up = dg.filter(function (g) { return String(g.direction || "").toLowerCase() === "up"; })
+              .sort(function (a, b) { return Number(a.rank ?? 99999) - Number(b.rank ?? 99999); }).slice(0, 6)
+              .map(function (g) { return { gene: g.gene, value: Number(g.predicted_lfc ?? g.lfc ?? 0), unit: unit, tier: "full", isOfficialDec: isOfficialDec, ctrl_expr: g.ctrl_expr, predicted_expr: g.predicted_expr }; });
+            const dn = dg.filter(function (g) { return String(g.direction || "").toLowerCase() === "down"; })
+              .sort(function (a, b) { return Number(a.rank ?? 99999) - Number(b.rank ?? 99999); }).slice(0, 6)
+              .map(function (g) { return { gene: g.gene, value: Number(g.predicted_lfc ?? g.lfc ?? 0), unit: unit, tier: "full", isOfficialDec: isOfficialDec, ctrl_expr: g.ctrl_expr, predicted_expr: g.predicted_expr }; });
+            return up.concat(dn);
+          }
+          return [];
         }
+
         function cgSigned(v) { return Number(v) > 0 ? ("+" + Number(v).toFixed(2)) : Number(v).toFixed(2); }
-        function cgSelectGene(g) {
-          cgSelectedGene = g.gene;
+        function formatGeneDetail(g, isPinned) {
+          const pinTag = isPinned ? "[PINNED] " : "[HOVER] ";
+          if (g.tier === "full") {
+            const pctPart = g.isOfficialDec ? (" (" + (Math.expm1(g.value) >= 0 ? "+" : "") + (100 * Math.expm1(g.value)).toFixed(1) + "% on 1+norm scale)") : "";
+            const exprPart = (g.ctrl_expr != null && g.predicted_expr != null) ? (" · ctrl=" + Number(g.ctrl_expr).toFixed(3) + " -> pred=" + Number(g.predicted_expr).toFixed(3)) : "";
+            return pinTag + g.gene + " · " + cgSigned(g.value) + " " + g.unit + pctPart + exprPart + " · " + primaryState.cell + " · " + primaryState.drug + " · " + primaryState.dose + " µM (Full Decoder)";
+          }
           const f = primaryState.fast;
-          el("cg-detail").textContent =
-            g.gene + " · " + cgSigned(g.score) + " signed 2-step logit score · " +
-            (f ? (f.cell_name + " · " + f.drug_name + " · " + f.dose_um + " µM · baseline=" + (f.baseline_id || "default")) : "");
+          return pinTag + g.gene + " · " + cgSigned(g.value) + " signed 2-step logit score · " + (f ? (f.cell_name + " · " + f.drug_name + " · " + f.dose_um + " µM · baseline=" + (f.baseline_id || "default")) : "");
+        }
+
+        function cgPinGene(g) {
+          cgPinnedGene = g.gene;
+          el("cg-detail").textContent = formatGeneDetail(g, true);
           const box = el("cg-genes");
           if (box) {
             Array.from(box.children).forEach(function (b) {
-              b.setAttribute("aria-pressed", String(b.getAttribute("data-gene") === cgSelectedGene));
+              b.setAttribute("aria-pressed", String(b.getAttribute("data-gene") === cgPinnedGene));
             });
           }
         }
+
+        function exportRecordedGenesCsv() {
+          const tier = getActiveCanvasTier();
+          if (!tier) return;
+          const lines = ["gene,value,unit,direction,source_tier,cell_line,compound,dose_um,receipt_id"];
+          if (tier === "fast") {
+            const f = primaryState.fast;
+            const all = new Map();
+            normGeneList(f.compact_genes && f.compact_genes.pathway_markers).forEach(function (x) { all.set(x.gene, x.score); });
+            normGeneList(f.compact_genes && f.compact_genes.top_up).forEach(function (x) { all.set(x.gene, x.score); });
+            normGeneList(f.compact_genes && f.compact_genes.top_down).forEach(function (x) { all.set(x.gene, x.score); });
+            all.forEach(function (val, sym) {
+              lines.push([sym, val, "2-step_logit_delta", val >= 0 ? "up" : "down", "tier1_fast_screen", f.cell_name, '"' + String(f.drug_name).replace(/"/g, '""') + '"', f.dose_um, f.exp_key].join(","));
+            });
+          } else {
+            const full = primaryState.full;
+            (full.decoded_genes || []).forEach(function (g) {
+              const v = Number(g.predicted_lfc ?? g.lfc ?? 0);
+              lines.push([g.gene, v, full.expression_units || "log1p_normalized_delta", g.direction || (v >= 0 ? "up" : "down"), "tier2_full_decoder", primaryState.cell, '"' + String(primaryState.drug).replace(/"/g, '""') + '"', primaryState.dose, full.id].join(","));
+            });
+          }
+          const blob = new Blob([lines.join("\\n")], { type: "text/csv;charset=utf-8;" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "vcah_" + primaryState.cell + "_" + primaryState.drug.replace(/[^a-z0-9]+/gi, "_") + "_" + primaryState.dose + "uM.csv";
+          a.click();
+        }
+
         function cgSyncStage(after) {
-          const hasExact = Boolean(primaryState.fast);
+          const tier = getActiveCanvasTier();
+          const hasExact = Boolean(tier);
           const showAfter = Boolean(after && hasExact);
           window.appState.stageMode = showAfter ? "after" : "before";
           cgStarted = performance.now();
-          cgSelectedGene = "";
-          cgHits = [];
+          cgPinnedGene = "";
+          cgHoverGene = "";
+          cgBars = [];
 
           const playBtn = el("cg-play");
+          const csvBtn = el("cg-export-csv");
           const recLink = el("cg-receipt-link");
           const genesBox = el("cg-genes");
           genesBox.replaceChildren();
@@ -273,40 +414,42 @@ export function renderStudioContent(): string {
           if (!hasExact) {
             playBtn.disabled = true;
             playBtn.textContent = "No exact saved receipt";
+            csvBtn.disabled = true;
             recLink.style.display = "none";
             el("cg-heading").textContent = "Baseline View · No exact receipt for " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM)";
             el("cg-detail").textContent = primaryState.fetchError
               ? primaryState.fetchError
-              : "No exact saved Speedrun receipt at " + primaryState.dose + " µM. Use the gap panel below to request it or switch to an available dose.";
+              : "No exact saved Fast or Full receipt at " + primaryState.dose + " µM. Use the gap panel below to request it or switch to an available dose.";
             return;
           }
 
           playBtn.disabled = false;
+          csvBtn.disabled = false;
           playBtn.textContent = showAfter ? "Return to baseline" : "Replay prediction";
-          recLink.href = "/screen/" + encodeURIComponent(primaryState.fast.exp_key);
+          recLink.href = tier === "fast"
+            ? ("/screen/" + encodeURIComponent(primaryState.fast.exp_key))
+            : ("/atlas?task=" + encodeURIComponent(primaryState.full.id));
           recLink.style.display = "inline-block";
-          el("cg-heading").textContent = showAfter
-            ? ("Predicted Response · " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM)")
-            : ("Baseline View · " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM)");
+          el("cg-heading").textContent = (showAfter ? "Predicted Response" : "Baseline View") + " · " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM · " + (tier === "fast" ? "Tier 1 Speedrun" : "Tier 2 Full Decoder") + ")";
           el("cg-detail").textContent = showAfter
-            ? "Select a gene orb on the predicted cell or a button above to inspect its exact signed logit score."
-            : "Click Replay prediction to animate and reveal the five highest-ranked saved genes in each direction (0 GPU time).";
+            ? "Hover or click/tap any proportional gene bar (shaft or tip) or button above to pin its exact saved score."
+            : "Click Replay prediction to animate proportional up/down gene bars (0 GPU time).";
 
           if (showAfter) {
             cgGeneList().forEach(function (g) {
               const b = document.createElement("button");
               b.type = "button";
               b.setAttribute("data-gene", g.gene);
-              b.textContent = g.gene + " " + cgSigned(g.score);
+              b.textContent = g.gene + " " + cgSigned(g.value);
               b.setAttribute("aria-pressed", "false");
-              b.addEventListener("click", function () { cgSelectGene(g); });
+              b.addEventListener("click", function () { cgPinGene(g); });
               genesBox.appendChild(b);
             });
           }
         }
         function cgCaption(x, y, title, color) {
           cgCtx.fillStyle = color;
-          cgCtx.font = "600 15px system-ui, sans-serif";
+          cgCtx.font = "600 14px system-ui, sans-serif";
           cgCtx.textAlign = "center";
           cgCtx.fillText(title, x, y);
         }
@@ -342,42 +485,63 @@ export function renderStudioContent(): string {
           cgCtx.fill();
           cgCtx.strokeStyle = "#498ee1";
           cgCtx.stroke();
-          const drugKey = String(primaryState.drug || "").trim().toLowerCase();
-          const molStruct = (moleculesCache && moleculesCache[drugKey] && moleculesCache[drugKey].structure) ? moleculesCache[drugKey].structure : FALLBACK_MOL;
-          draw3DMoleculeInside(cgCtx, mx, my, mr, molStruct, cgYaw, cgPitch, true);
-          cgCaption(mx, my + mr + 21, primaryState.drug || "Compound", "#93c5fd");
+          if (activeMolRecord && activeMolRecord.structure) {
+            const is3d = String(activeMolRecord.geometry || "").toLowerCase().indexOf("3d") >= 0;
+            draw3DMoleculeInside(cgCtx, mx, my, mr, activeMolRecord.structure, is3d ? cgYaw : 0, is3d ? cgPitch : 0, is3d);
+            cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), "#93c5fd");
+            cgCtx.fillStyle = "#94a3b8";
+            cgCtx.font = "10.5px monospace";
+            cgCtx.textAlign = "center";
+            cgCtx.fillText(is3d ? "3D conformer" : "2D diagram (flat)", mx, my + mr + 34);
+          } else {
+            cgCtx.fillStyle = "#94a3b8";
+            cgCtx.font = "600 11px system-ui, sans-serif";
+            cgCtx.textAlign = "center";
+            cgCtx.fillText("No cached", mx, my - 4);
+            cgCtx.fillText("structure", mx, my + 12);
+            cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), "#94a3b8");
+          }
           const midX = mobile ? 203 : 557, midY = mobile ? 263 : y;
           const eng = getEngineBoxMetrics(W, H, midX, midY);
           drawCellGemmaEngine(cgCtx, eng, midX, midY, mobile ? midX - 112 : x + r + 8, mobile ? midX + 115 : outX - r - 40, r, time, pal);
-          const after = window.appState.stageMode === "after" && Boolean(primaryState.fast);
-          cgHits = [];
+          const tier = getActiveCanvasTier();
+          const after = window.appState.stageMode === "after" && Boolean(tier);
+          cgBars = [];
           if (after) {
-            const reveal = (cgReduced && cgReduced.matches) ? 1 : Math.min(1, (time - cgStarted) / 500);
+            const reveal = (cgReduced && cgReduced.matches) ? 1 : Math.min(1, (time - cgStarted) / 450);
             drawLivingCell(cgCtx, outX, outY, r, "predicted", phase + 1.5, 1, pal);
             const gl = cgGeneList();
-            gl.forEach(function (g, i) {
-              const a = (2 * Math.PI * i) / Math.max(1, gl.length) - Math.PI / 2;
-              const rr = r + 13 + reveal * 9;
-              const gx = outX + Math.cos(a) * rr, gy = outY + Math.sin(a) * rr;
+            const span = (mobile ? 46 : 58) * reveal;
+            cgBars = layoutSpokes(gl, { cx: outX, cy: outY, radius: r + 2, span: Math.max(8, span) });
+            const activeSym = cgHoverGene || cgPinnedGene;
+            cgBars.forEach(function (bar) {
+              const g = bar.row;
+              const isAct = g.gene === activeSym;
+              const isPos = g.value >= 0;
               cgCtx.beginPath();
-              cgCtx.moveTo(outX + Math.cos(a) * r, outY + Math.sin(a) * r);
-              cgCtx.lineTo(gx, gy);
-              cgCtx.strokeStyle = g.score >= 0 ? "#319e85" : "#b45d78";
+              cgCtx.moveTo(bar.x1, bar.y1);
+              cgCtx.lineTo(bar.x2, bar.y2);
+              cgCtx.lineWidth = isAct ? 5.5 : 3.4;
+              cgCtx.lineCap = "round";
+              cgCtx.strokeStyle = isPos ? (isAct ? "#6ee7b7" : "#319e85") : (isAct ? "#fda4af" : "#b45d78");
               cgCtx.stroke();
-              if (g.gene === cgSelectedGene) {
+              cgCtx.lineWidth = 1;
+              if (isAct) {
                 cgCtx.beginPath();
-                cgCtx.arc(gx, gy, 12, 0, Math.PI * 2);
+                cgCtx.arc(bar.x2, bar.y2, 11.5, 0, Math.PI * 2);
                 cgCtx.strokeStyle = "#fff";
+                cgCtx.lineWidth = 1.6;
                 cgCtx.stroke();
+                cgCtx.lineWidth = 1;
               }
-              drawJewelOrb(cgCtx, gx, gy, 8, g.score >= 0, g.gene === cgSelectedGene, pal, g.score >= 0 ? "+" : "−");
-              cgHits.push({ x: gx, y: gy, g: g });
+              drawJewelOrb(cgCtx, bar.x2, bar.y2, isAct ? 8.5 : 6.8, isPos, isAct, pal, isPos ? "+" : "−");
             });
           } else {
             drawBlueprintPlaceholderCell(cgCtx, outX, outY, r, pal);
           }
-          cgCaption(x, y + r + 32, primaryState.cell + " control", "#f8c869");
-          cgCaption(outX, outY + r + 47, after ? "Predicted response" : (primaryState.fast ? "Awaiting replay" : "No exact receipt"), "#71dfcc");
+          const ctrlInfo = RUNNABLE_CONTROLS[primaryState.cell] && RUNNABLE_CONTROLS[primaryState.cell][0];
+          cgCaption(x, y + r + 32, ctrlInfo ? ctrlInfo.short : (primaryState.cell + " (reference)"), "#f8c869");
+          cgCaption(outX, outY + r + 52, after ? ("Predicted (" + (tier === "fast" ? "Speedrun logits" : "Full log1p Δ") + ")") : (tier ? "Awaiting replay" : "No exact receipt"), "#71dfcc");
           requestAnimationFrame(cgRender);
         }
         if (cgScene) {
@@ -389,13 +553,14 @@ export function renderStudioContent(): string {
           cgScene.addEventListener("pointerdown", function (e) {
             if (!cgMolBox) return;
             const p = cgCoords(e);
-            if (Math.hypot(p.x - cgMolBox.x, p.y - cgMolBox.y) <= cgMolBox.r) {
+            const is3d = activeMolRecord && String(activeMolRecord.geometry || "").toLowerCase().indexOf("3d") >= 0;
+            if (is3d && Math.hypot(p.x - cgMolBox.x, p.y - cgMolBox.y) <= cgMolBox.r) {
               cgScene.setPointerCapture && cgScene.setPointerCapture(e.pointerId);
               cgDrag = { x: e.clientX, y: e.clientY };
               return;
             }
-            const hit = cgHits.find(function (h) { return Math.hypot(h.x - p.x, h.y - p.y) < 15; });
-            if (hit) cgSelectGene(hit.g);
+            const hit = closestSpoke(cgBars, p.x, p.y, 12);
+            if (hit) cgPinGene(hit);
           });
           cgScene.addEventListener("pointermove", function (e) {
             if (cgDrag) {
@@ -406,10 +571,25 @@ export function renderStudioContent(): string {
             }
             if (!cgMolBox) return;
             const p = cgCoords(e);
-            const hit = cgHits.find(function (h) { return Math.hypot(h.x - p.x, h.y - p.y) < 15; });
-            const overMol = Math.hypot(p.x - cgMolBox.x, p.y - cgMolBox.y) <= cgMolBox.r;
+            const hit = closestSpoke(cgBars, p.x, p.y, 12);
+            const is3d = activeMolRecord && String(activeMolRecord.geometry || "").toLowerCase().indexOf("3d") >= 0;
+            const overMol = is3d && Math.hypot(p.x - cgMolBox.x, p.y - cgMolBox.y) <= cgMolBox.r;
             cgScene.style.cursor = hit ? "pointer" : (overMol ? "grab" : "default");
-            if (hit && e.pointerType === "mouse" && hit.g.gene !== cgSelectedGene) cgSelectGene(hit.g);
+            if (e.pointerType === "mouse") {
+              if (hit && hit.gene !== cgHoverGene) {
+                cgHoverGene = hit.gene;
+                el("cg-detail").textContent = formatGeneDetail(hit, false);
+              } else if (!hit && cgHoverGene) {
+                cgHoverGene = "";
+                const pinned = cgGeneList().find(function (g) { return g.gene === cgPinnedGene; });
+                if (pinned) el("cg-detail").textContent = formatGeneDetail(pinned, true);
+              }
+            }
+          });
+          cgScene.addEventListener("pointerleave", function () {
+            cgHoverGene = "";
+            const pinned = cgGeneList().find(function (g) { return g.gene === cgPinnedGene; });
+            if (pinned) el("cg-detail").textContent = formatGeneDetail(pinned, true);
           });
           cgScene.addEventListener("pointerup", function () { cgDrag = null; });
           cgScene.addEventListener("pointercancel", function () { cgDrag = null; });
@@ -426,7 +606,24 @@ export function renderStudioContent(): string {
         el("cg-play").addEventListener("click", function () {
           cgSyncStage(window.appState.stageMode === "before");
         });
-        fetch("/assets/studio/molecules.json").then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) { moleculesCache = m; }).catch(function () { moleculesCache = {}; });
+        el("cg-export-csv").addEventListener("click", exportRecordedGenesCsv);
+        fetch("/assets/studio/index.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (cat) {
+          studioCatalog = cat;
+          if (cat && Array.isArray(cat.compounds) && el("st-drug-list")) {
+            el("st-drug-list").innerHTML = cat.compounds.map(function (c) {
+              return '<option value="' + esc(c.name) + '">CID ' + esc(c.cid) + ' · ' + esc(c.geometry) + '</option>';
+            }).join("");
+          }
+          if (cat && Array.isArray(cat.tahoe_lines) && el("st-ref-lines-group")) {
+            const runnableSet = new Set(["PANC-1", "MIA PACA-2", "ASPC-1", "A549"]);
+            el("st-ref-lines-group").innerHTML = cat.tahoe_lines
+              .filter(function (l) { return !runnableSet.has(String(l.name || "").toUpperCase()); })
+              .map(function (l) {
+                return '<option value="' + esc(l.name) + '">' + esc(l.name) + ' (' + esc(l.organ || "Tahoe ref") + ' · browse only)</option>';
+              }).join("");
+          }
+          resolveActiveMolecule(primaryState.drug, primaryState.fast);
+        }).catch(function () {});
         requestAnimationFrame(cgRender);
 
         function parseDoseUm(str) {
@@ -823,8 +1020,10 @@ export function renderStudioContent(): string {
             window.history.replaceState({}, "", nextUrl);
           }
 
+          syncControlDropdown(cell);
           el("st-status-bar").textContent = "Loading saved receipts for " + drug + " in " + cell + " (" + dose + " uM)... (0 GPU calls)";
           primaryState = await fetchConditionReceipts(cell, drug, dose);
+          await resolveActiveMolecule(primaryState.drug, primaryState.fast);
           compareState = (cmpCell && cmpCell !== cell) ? await fetchConditionReceipts(cmpCell, drug, dose) : null;
 
           el("st-status-bar").textContent =
@@ -832,7 +1031,7 @@ export function renderStudioContent(): string {
             "Fast=" + (primaryState.fast ? "SAVED" : "NONE") + " · Full=" + (primaryState.full ? "SAVED" : "NONE") + " · Wet-Lab=" + (primaryState.wetlab ? "MATCHED" : "NONE") +
             " · 0 GPU calls";
 
-          cgSyncStage(Boolean(primaryState.fast));
+          cgSyncStage(Boolean(getActiveCanvasTier()));
           renderSchematic();
           renderPathwayInspector();
           renderComparePanel();
