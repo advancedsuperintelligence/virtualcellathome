@@ -2257,14 +2257,42 @@ const PDAC_BOUNTY_BY_DEPMAP: Record<string, number> = {
 const PDAC_CHUNK_SIZE = 112;
 let cachedPdacManifest: PdacBreadthManifest | null = null;
 
-async function loadPdacBreadthManifest(env: Env, origin: string): Promise<PdacBreadthManifest | null> {
-  if (cachedPdacManifest) return cachedPdacManifest;
+interface MultiLineCampaignCfg {
+  campaign: string;
+  assetPath: string;
+  manifestSha: string;
+  bountyByDep: Record<string, number>;
+  blockPrefix: string;
+  doseUm: number;
+}
+const PDAC001_CFG: MultiLineCampaignCfg = {
+  campaign: "PDAC-BREADTH-001",
+  assetPath: "/assets/data/pdac_breadth_001.json",
+  manifestSha: PDAC_BREADTH_MANIFEST_SHA256,
+  bountyByDep: PDAC_BOUNTY_BY_DEPMAP,
+  blockPrefix: "pdac-b001",
+  doseUm: 0.5,
+};
+const PDAC004_CFG: MultiLineCampaignCfg = {
+  campaign: "PDAC-DOSE-COMPARISON-004",
+  assetPath: "/assets/data/pdac_dose_comparison_004.json",
+  manifestSha: "9f404ec575479835eb3102cc5ebc8f182c30c73f59c0728555a7c882b820d42d",
+  bountyByDep: { "ACH-000164": 8, "ACH-000601": 9, "ACH-000222": 10 },
+  blockPrefix: "pdac-d004",
+  doseUm: 0.05,
+};
+const multiLineManifestCache = new Map<string, PdacBreadthManifest>();
+
+async function loadPdacBreadthManifest(env: Env, origin: string, cfg: MultiLineCampaignCfg = PDAC001_CFG): Promise<PdacBreadthManifest | null> {
+  const hit = multiLineManifestCache.get(cfg.assetPath);
+  if (hit) return hit;
   if (!env.ASSETS) return null;
   try {
-    const res = await env.ASSETS.fetch(new Request(new URL("/assets/data/pdac_breadth_001.json", origin).toString()));
+    const res = await env.ASSETS.fetch(new Request(new URL(cfg.assetPath, origin).toString()));
     if (!res.ok) return null;
-    cachedPdacManifest = (await res.json()) as PdacBreadthManifest;
-    return cachedPdacManifest;
+    const m = (await res.json()) as PdacBreadthManifest;
+    multiLineManifestCache.set(cfg.assetPath, m);
+    return m;
   } catch {
     return null;
   }
@@ -2294,7 +2322,8 @@ async function getCommittedScreenKeys(db: D1Database): Promise<{ cidKeys: Set<st
 
 async function ensurePdacBreadthQueue(
   env: Env,
-  origin: string
+  origin: string,
+  cfg: MultiLineCampaignCfg = PDAC001_CFG
 ): Promise<{
   eligible_total: number;
   screened_unique: number;
@@ -2327,7 +2356,7 @@ async function ensurePdacBreadthQueue(
     );
   }
 
-  const manifest = await loadPdacBreadthManifest(env, origin);
+  const manifest = await loadPdacBreadthManifest(env, origin, cfg);
   if (!manifest) {
     return { eligible_total: 1344, screened_unique: 0, remaining_eligible: 1344, queued_chunks: 0, by_line: {} };
   }
@@ -2348,7 +2377,7 @@ async function ensurePdacBreadthQueue(
     const dep = ln.cell_depmap_id.toUpperCase();
     byLine[dep] = {
       cell_context: ln.cell_context,
-      bounty_id: PDAC_BOUNTY_BY_DEPMAP[dep] ?? 0,
+      bounty_id: cfg.bountyByDep[dep] ?? 0,
       screened: 0,
       eligible: 0,
     };
@@ -2384,7 +2413,8 @@ async function ensurePdacBreadthQueue(
   // Check active queued/leased PDAC-BREADTH-001 blocks and collect already-scheduled CIDs
   const activePdacBlocks = (
     await db
-      .prepare("SELECT * FROM blocks WHERE campaign_id = 'PDAC-BREADTH-001' AND status IN ('queued', 'leased')")
+      .prepare("SELECT * FROM blocks WHERE campaign_id = ? AND status IN ('queued', 'leased')")
+      .bind(cfg.campaign)
       .all<BlockRow>()
   ).results ?? [];
   const scheduledKeys = new Set<string>();
@@ -2420,7 +2450,8 @@ async function ensurePdacBreadthQueue(
     }
 
     const existingCountRow = await db
-      .prepare("SELECT COUNT(*) AS cnt FROM blocks WHERE campaign_id = 'PDAC-BREADTH-001'")
+      .prepare("SELECT COUNT(*) AS cnt FROM blocks WHERE campaign_id = ?")
+      .bind(cfg.campaign)
       .first<{ cnt: number }>();
     let seq = Number(existingCountRow?.cnt ?? 0);
 
@@ -2439,8 +2470,8 @@ async function ensurePdacBreadthQueue(
         progressedThisRound = true;
         seq++;
         const ln = lineMetaByDep.get(dep)!;
-        const bountyId = PDAC_BOUNTY_BY_DEPMAP[dep] ?? 3;
-        const blockId = `pdac-b001-s${String(seq).padStart(3, "0")}-p${bountyId}`;
+        const bountyId = cfg.bountyByDep[dep] ?? 3;
+        const blockId = `${cfg.blockPrefix}-s${String(seq).padStart(3, "0")}-p${bountyId}`;
         const drugsPayload = slice.map((item) => ({
           drug_name: item.drug_name,
           smiles: item.smiles,
@@ -2464,7 +2495,7 @@ async function ensurePdacBreadthQueue(
                 (block_id, mode, cell_depmap_id, cell_name, drug_start_idx, drug_count, status, entry_count, packed_bytes,
                  source_credit, source_license, created_at, updated_at, campaign_id, bounty_id, dataset,
                  baseline_id, baseline_asset, baseline_sha256, baseline_file_sha256, dose_um, model_revision, manifest_sha256, drugs_json)
-               VALUES (?, 'logit_screen_v1', ?, ?, ?, ?, 'queued', 0, 0, NULL, 'CC0-1.0', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.5, ?, ?, ?)`
+               VALUES (?, 'logit_screen_v1', ?, ?, ?, ?, 'queued', 0, 0, NULL, 'CC0-1.0', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .bind(
               blockId,
@@ -2481,8 +2512,9 @@ async function ensurePdacBreadthQueue(
               ln.baseline_asset,
               ln.baseline_sha256,
               ln.baseline_file_sha256,
+              cfg.doseUm,
               manifest.model_revision,
-              PDAC_BREADTH_MANIFEST_SHA256,
+              cfg.manifestSha,
               JSON.stringify(drugsPayload)
             )
         );
@@ -2856,10 +2888,11 @@ async function handleGetBlocks(env: Env, origin: string): Promise<Response> {
   const db = env.DB;
   const nowIso = new Date().toISOString();
   await reclaimExpiredBlockLeases(db, nowIso);
-  const [pdacStats, a549Stats, a549CompStats] = await Promise.all([
+  const [pdacStats, a549Stats, a549CompStats, pdac004Stats] = await Promise.all([
     ensurePdacBreadthQueue(env, origin),
     ensureA549BreadthQueue(env, origin),
     ensureA549Comp003Queue(env, origin),
+    ensurePdacBreadthQueue(env, origin, PDAC004_CFG),
   ]);
 
   const [agg, screenCnt, rowsRes] = await Promise.all([
@@ -2889,6 +2922,7 @@ async function handleGetBlocks(env: Env, origin: string): Promise<Response> {
       pdac_breadth_001: pdacStats,
       a549_breadth_002: a549Stats,
       a549_pdac_comparison_003: a549CompStats,
+      pdac_dose_comparison_004: pdac004Stats,
       blocks: rowsRes.results ?? [],
     },
     200,
@@ -2948,7 +2982,7 @@ async function handleLeaseBlocks(
 
   // 1. Atomically reclaim expired block leases & ensure durable campaign queues are populated
   await reclaimExpiredBlockLeases(db, nowIso);
-  await Promise.all([ensurePdacBreadthQueue(env, origin), ensureA549BreadthQueue(env, origin), ensureA549Comp003Queue(env, origin)]);
+  await Promise.all([ensurePdacBreadthQueue(env, origin), ensureA549BreadthQueue(env, origin), ensureA549Comp003Queue(env, origin), ensurePdacBreadthQueue(env, origin, PDAC004_CFG)]);
 
   const campaignFilter = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim().slice(0, 64) : null;
   const fetchLimit = Math.min(64, plan.count * 3 + 6);
@@ -2960,7 +2994,8 @@ async function handleLeaseBlocks(
       WHEN campaign_id = 'PDAC-BREADTH-001' THEN 1
       WHEN campaign_id = 'A549-BREADTH-002' THEN 2
       WHEN campaign_id = 'A549-PDAC-COMPARISON-003' THEN 3
-      ELSE 4
+      WHEN campaign_id = 'PDAC-DOSE-COMPARISON-004' THEN 4
+      ELSE 5
     END ASC,
     block_id ASC`;
 
@@ -2968,7 +3003,7 @@ async function handleLeaseBlocks(
   if (cellDepmapIds && cellDepmapIds.length > 0) {
     const upperCells = Array.from(new Set(cellDepmapIds.map((c) => c.toUpperCase())));
     const placeholders = upperCells.map(() => "?").join(", ");
-    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003') OR block_id LIKE 'run-speedrun-%')" : "";
+    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003', 'PDAC-DOSE-COMPARISON-004') OR block_id LIKE 'run-speedrun-%')" : "";
     const binds = campaignFilter ? [...upperCells, campaignFilter, fetchLimit] : [...upperCells, fetchLimit];
     const res = await db
       .prepare(
@@ -2983,7 +3018,7 @@ async function handleLeaseBlocks(
       .all<BlockRow>();
     candidates = res.results ?? [];
   } else {
-    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003') OR block_id LIKE 'run-speedrun-%')" : "";
+    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003', 'PDAC-DOSE-COMPARISON-004') OR block_id LIKE 'run-speedrun-%')" : "";
     const binds = campaignFilter ? [campaignFilter, fetchLimit] : [fetchLimit];
     const res = await db
       .prepare(
@@ -4368,11 +4403,12 @@ export default {
           hits,
         });
       } else if (method === "GET" && path === "/api/bounties") {
-        const [rowsRes, pdacStats, a549Stats, a549CompStats] = await Promise.all([
+        const [rowsRes, pdacStats, a549Stats, a549CompStats, pdac004Stats] = await Promise.all([
           env.DB.prepare("SELECT * FROM bounties ORDER BY created_at DESC LIMIT 100").all<BountyRow>(),
           ensurePdacBreadthQueue(env, url.origin),
           ensureA549BreadthQueue(env, url.origin),
           ensureA549Comp003Queue(env, url.origin),
+          ensurePdacBreadthQueue(env, url.origin, PDAC004_CFG),
         ]);
         const rows = (rowsRes.results ?? []).map((b) => {
           const id = Number(b.id);
@@ -4401,6 +4437,14 @@ export default {
               eligible_total: eligible,
               results_url: `/api/screens?cell=A549&limit=500`,
             };
+          }
+          if (id === 8 || id === 9 || id === 10) {
+            const dep = id === 8 ? "ACH-000164" : id === 9 ? "ACH-000601" : "ACH-000222";
+            const st = pdac004Stats.by_line[dep];
+            const screened = st ? st.screened : 0;
+            const eligible = st ? st.eligible : 448;
+            const derivedStatus = screened >= eligible ? "completed" : (screened > 0 || pdac004Stats.queued_chunks > 0) ? "active" : b.status;
+            return { ...b, status: derivedStatus, screened_unique: screened, eligible_total: eligible, results_url: `/api/screens?cell=${encodeURIComponent(b.cell_context)}&limit=500` };
           }
           if (id === 7) {
             const screened = a549CompStats.screened_unique;
