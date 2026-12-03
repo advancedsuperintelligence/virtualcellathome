@@ -567,15 +567,19 @@ export function renderCoopMapContent(): string {
 
           fullPromise.then(function (fullDetail) {
             const doseLabel = fastRec && fastRec.dose_um != null ? (fastRec.dose_um + " uM") : (fullMeta ? String(fullMeta.label || "") : "5 uM");
-            const fastUp = (fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_up)) ? fastRec.compact_genes.top_up : [];
-            const fastDown = (fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_down)) ? fastRec.compact_genes.top_down : [];
+            function normPair(p) {
+              if (Array.isArray(p)) return { gene: String(p[0] || ""), score: p[1] };
+              return { gene: String((p && p.gene) || ""), score: p && p.score };
+            }
+            const fastUp = ((fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_up)) ? fastRec.compact_genes.top_up : []).map(normPair);
+            const fastDown = ((fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_down)) ? fastRec.compact_genes.top_down : []).map(normPair);
 
-            const fullGenes = fullDetail && Array.isArray(fullDetail.top_genes) ? fullDetail.top_genes : [];
-            const fullUp = fullGenes.filter(function (g) { return Number(g.lfc) > 0; }).slice(0, 20);
-            const fullDown = fullGenes.filter(function (g) { return Number(g.lfc) < 0; }).slice(0, 20);
+            const fullGenes = fullDetail && Array.isArray(fullDetail.decoded_genes) ? fullDetail.decoded_genes : [];
+            const fullUp = fullGenes.filter(function (g) { return g.direction === "up" || Number(g.predicted_lfc ?? g.lfc) > 0; }).slice(0, 20);
+            const fullDown = fullGenes.filter(function (g) { return g.direction === "down" || Number(g.predicted_lfc ?? g.lfc) < 0; }).slice(0, 20);
 
-            const fastUp20 = fastUp.slice(0, 20).map(function (p) { return String(p[0] || "").toUpperCase(); });
-            const fastDown20 = fastDown.slice(0, 20).map(function (p) { return String(p[0] || "").toUpperCase(); });
+            const fastUp20 = fastUp.slice(0, 20).map(function (p) { return p.gene.toUpperCase(); }).filter(Boolean);
+            const fastDown20 = fastDown.slice(0, 20).map(function (p) { return p.gene.toUpperCase(); }).filter(Boolean);
             const fullUp20Set = new Set(fullUp.map(function (g) { return String(g.gene || "").toUpperCase(); }));
             const fullDown20Set = new Set(fullDown.map(function (g) { return String(g.gene || "").toUpperCase(); }));
 
@@ -598,12 +602,12 @@ export function renderCoopMapContent(): string {
                 : '<span class="badge">Single-Tier Saved Receipt</span>');
 
             const fastUnits = "2-step logit difference: log P(+|g) - log P(-|g) (rank-ordered fast screen)";
-            const fullUnits = (fullDetail && fullDetail.lfc_units) ? fullDetail.lfc_units : "log1p_normalized_delta (official ExpressionDecoder)";
+            const fullUnits = (fullDetail && (fullDetail.expression_units || fullDetail.lfc_units)) ? (fullDetail.expression_units || fullDetail.lfc_units) : "log1p_normalized_delta (official ExpressionDecoder)";
 
             function renderFastTab() {
               if (!fastRec) return '<div class="muted" style="padding:10px;">No saved Tier 1 Speedrun receipt for this condition.</div>';
-              const upRows = fastUp.slice(0, 20).map(function (p, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(p[0]) + '</strong></td><td class="mono" style="color:var(--emerald);">+' + esc(p[1]) + '</td></tr>'; }).join("");
-              const downRows = fastDown.slice(0, 20).map(function (p, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(p[0]) + '</strong></td><td class="mono" style="color:var(--rose);">' + esc(p[1]) + '</td></tr>'; }).join("");
+              const upRows = fastUp.slice(0, 20).map(function (p, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(p.gene) + '</strong></td><td class="mono" style="color:var(--emerald);">+' + esc(p.score) + '</td></tr>'; }).join("");
+              const downRows = fastDown.slice(0, 20).map(function (p, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(p.gene) + '</strong></td><td class="mono" style="color:var(--rose);">' + esc(p.score) + '</td></tr>'; }).join("");
               return '<div class="mono muted" style="font-size:0.74rem;margin-bottom:8px;">Units: ' + esc(fastUnits) + ' · baseline_id=' + esc(fastBaseId || "none") + (fastBaseSha ? (' · sha256=' + esc(fastBaseSha.slice(0, 12)) + '…') : '') + (fastModelSha ? (' · model=' + esc(fastModelSha)) : '') + ' · repeats=' + esc(fastRec.repeat_count || 1) + '</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">' +
                   '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Top 20 Upregulated (Speedrun)</div><table><thead><tr><th>#</th><th>Gene</th><th>Logit Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
@@ -613,8 +617,8 @@ export function renderCoopMapContent(): string {
 
             function renderFullTab() {
               if (!fullDetail) return '<div class="muted" style="padding:10px;">No saved Tier 2 Full Decoder receipt for this condition.</div>';
-              const upRows = fullUp.map(function (g, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(g.gene) + '</strong></td><td class="mono" style="color:var(--emerald);">+' + Number(g.lfc).toFixed(3) + '</td></tr>'; }).join("");
-              const downRows = fullDown.map(function (g, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(g.gene) + '</strong></td><td class="mono" style="color:var(--rose);">' + Number(g.lfc).toFixed(3) + '</td></tr>'; }).join("");
+              const upRows = fullUp.map(function (g, i) { const v = Number(g.predicted_lfc ?? g.lfc ?? 0); return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(g.gene) + '</strong></td><td class="mono" style="color:var(--emerald);">+' + v.toFixed(3) + '</td></tr>'; }).join("");
+              const downRows = fullDown.map(function (g, i) { const v = Number(g.predicted_lfc ?? g.lfc ?? 0); return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(g.gene) + '</strong></td><td class="mono" style="color:var(--rose);">' + v.toFixed(3) + '</td></tr>'; }).join("");
               return '<div class="mono muted" style="font-size:0.74rem;margin-bottom:8px;">Units: ' + esc(fullUnits) + ' · baseline_id=' + esc(fullBaseId || "default") + ' · model=' + esc(fullModelId || "google/cellgemma-e4b") + ' · decoder=' + esc(fullDetail.decoder_id || fullDetail.dataset || "tahoe") + '</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">' +
                   '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Top 20 Upregulated (Full Decoder)</div><table><thead><tr><th>#</th><th>Gene</th><th>log1p Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
@@ -896,7 +900,7 @@ export function renderCoopMapContent(): string {
             if (parts.length >= 2) {
               const rCell = parts[0].trim();
               const rDrug = parts[1].trim();
-              const idx = buildExactIndexes();
+              const idx = buildIndex();
               const rk = normName(rDrug) + "|" + rCell.toUpperCase();
               selectedLine = rCell;
               selectedTileKey = rk;
