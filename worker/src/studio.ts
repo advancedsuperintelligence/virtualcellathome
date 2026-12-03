@@ -184,7 +184,7 @@ export function renderStudioContent(): string {
         function parseDoseUm(str) {
           if (str === null || str === undefined) return null;
           if (typeof str === "number" && Number.isFinite(str)) return str;
-          const m = String(str).match(/([0-9]+(?:\.[0-9]+)?)\s*(?:u|µ|μ)?m\b/i);
+          const m = String(str).match(/([0-9]+(?:\\.[0-9]+)?)\\s*(?:u|µ|μ)?m\\b/i);
           return m ? Number(m[1]) : null;
         }
 
@@ -196,12 +196,12 @@ export function renderStudioContent(): string {
 
         function extractExactSingleDrug(label) {
           const s = String(label || "").trim();
-          if (!s || /\+/.test(s)) return "";
+          if (!s || s.indexOf("+") >= 0) return "";
           return s
-            .replace(/\s*\([^)]*\)\s*/g, " ")
-            .replace(/\b[0-9]+(?:\.[0-9]+)?\s*(?:u|µ|μ)?m\b/gi, "")
-            .replace(/\b(?:speedrun|v1|v2|tahoe|plate5|dmso|control)\b/gi, "")
-            .replace(/\s+/g, " ")
+            .replace(/\\s*\\([^)]*\\)\\s*/g, " ")
+            .replace(/\\b[0-9]+(?:\\.[0-9]+)?\\s*(?:u|µ|μ)?m\\b/gi, "")
+            .replace(/\\b(?:speedrun|v1|v2|tahoe|plate5|dmso|control)\\b/gi, "")
+            .replace(/\\s+/g, " ")
             .trim()
             .toLowerCase();
         }
