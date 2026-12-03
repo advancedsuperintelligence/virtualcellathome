@@ -4167,6 +4167,67 @@ async function loadCoverageCatalog(db: D1Database) {
   );
 }
 
+const A549_STEREO_PILOT_001_ARTIFACTS = [
+  {
+    arm_id: "A549-STEREO-PILOT-001-443939-historical",
+    pubchem_cid: 443939,
+    drug_name: "Doxorubicin (hydrochloride)",
+    variant: "historical",
+    stereochemistry_provenance: "stereochemistry unspecified (historical manifest)",
+    prompt_sha256: "570572453f2241b72638b427730ff6ffe919257cbbf5dea8fc4a94f22e1d3481",
+    token_ids_sha256: "6c1408a2864c8a9b49d860c96fabfe5bc60f6de0edc751c9fd7e381b731eb535",
+    artifact_url: "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-443939-historical__570572453f22.json",
+    n_genes_scored: 19720,
+  },
+  {
+    arm_id: "A549-STEREO-PILOT-001-443939-pubchem_stereo",
+    pubchem_cid: 443939,
+    drug_name: "Doxorubicin (hydrochloride)",
+    variant: "pubchem_stereo",
+    stereochemistry_provenance: "PubChem isomeric SMILES",
+    prompt_sha256: "caf202e9dd528611ecc7d8ecd5110e444f3bf6788d1017588a674edce96884d1",
+    token_ids_sha256: "a98c017cf206ac9f3690f9e02340406997b3520796b8922227bc169bab14cd9b",
+    artifact_url: "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-443939-pubchem_stereo__caf202e9dd52.json",
+    n_genes_scored: 19720,
+  },
+  {
+    arm_id: "A549-STEREO-PILOT-001-65348-historical",
+    pubchem_cid: 65348,
+    drug_name: "Epirubicin (hydrochloride)",
+    variant: "historical",
+    stereochemistry_provenance: "stereochemistry unspecified (historical manifest)",
+    prompt_sha256: "981afb526e56cb7be35b603620f0888282ef1168164569cbc497276ee300a471",
+    token_ids_sha256: "a2f2b1ae99761f6b7900e773e7120aa5280349f062219cfeeacc1438ce294a0b",
+    artifact_url: "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-65348-historical__981afb526e56.json",
+    n_genes_scored: 19720,
+  },
+  {
+    arm_id: "A549-STEREO-PILOT-001-65348-pubchem_stereo",
+    pubchem_cid: 65348,
+    drug_name: "Epirubicin (hydrochloride)",
+    variant: "pubchem_stereo",
+    stereochemistry_provenance: "PubChem isomeric SMILES",
+    prompt_sha256: "3b01a07a2de394e45955b738ceb0a073a46738b58c1e596c433ddba064373a95",
+    token_ids_sha256: "b9856d80a148b291a807dbe5122048fdaea9b8758d5654a6c3dde1ad90b5fc87",
+    artifact_url: "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-65348-pubchem_stereo__3b01a07a2de3.json",
+    n_genes_scored: 19720,
+  },
+] as const;
+
+function enrichBounty11(b: BountyRow): BountyRow & { screened_unique?: number; eligible_total?: number } {
+  if (Number(b.id) === 11) {
+    return {
+      ...b,
+      status: "completed",
+      screened_unique: 4,
+      eligible_total: 4,
+      results_url: "/assets/data/pilots/a549-stereo-pilot-001/index.json",
+      pilot_artifacts: [...A549_STEREO_PILOT_001_ARTIFACTS],
+    };
+  }
+  return b;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -4458,6 +4519,9 @@ export default {
               results_url: `/api/screens?cell=A549&limit=500`,
             };
           }
+          if (id === 11) {
+            return enrichBounty11(b);
+          }
           return b;
         });
         response = jsonResponse({ count: rows.length, bounties: rows });
@@ -4638,7 +4702,7 @@ export default {
           env.DB.prepare("SELECT * FROM exclusion_index ORDER BY id ASC LIMIT 20").all<ExclusionRow>(),
         ]);
         response = htmlResponse(
-          renderBountiesPage(bountiesRes.results ?? [], exclRes.results ?? [], openboundsUrl)
+          renderBountiesPage((bountiesRes.results ?? []).map(enrichBounty11), exclRes.results ?? [], openboundsUrl)
         );
       } else if (method === "GET" && path === "/contribute") {
         const contributors = (

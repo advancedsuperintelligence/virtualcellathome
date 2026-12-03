@@ -58,6 +58,15 @@ export interface ContributorRow {
   last_seen_at: string;
 }
 
+export interface BountyPilotArtifact {
+  arm_id: string;
+  drug_name: string;
+  variant: string;
+  stereochemistry_provenance?: string;
+  artifact_url: string;
+  prompt_sha256: string;
+}
+
 export interface BountyRow {
   id: number;
   title: string;
@@ -69,6 +78,8 @@ export interface BountyRow {
   rationale: string;
   status: string;
   created_at: string;
+  results_url?: string;
+  pilot_artifacts?: BountyPilotArtifact[];
 }
 
 export interface ExclusionRow {
@@ -3308,15 +3319,28 @@ export function renderBountiesPage(
   openboundsUrl: string
 ): string {
   const bountyRows = bounties
-    .map(
-      (b) => `<tr>
-        <td><strong>${escHtml(b.title)}</strong><div class="muted" style="font-size:0.80rem;">${escHtml(b.rationale)}</div></td>
+    .map((b) => {
+      const artifactLinks = Array.isArray(b.pilot_artifacts) && b.pilot_artifacts.length > 0
+        ? `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">
+            ${b.results_url ? `<a class="btn btn-secondary" style="font-size:0.74rem;padding:3px 8px;" href="${escHtml(b.results_url)}">Manifest Index JSON</a>` : ""}
+            ${b.pilot_artifacts
+              .map(
+                (a) =>
+                  `<a class="btn btn-secondary" style="font-size:0.74rem;padding:3px 8px;" href="${escHtml(a.artifact_url)}" title="${escHtml(a.stereochemistry_provenance || a.variant)} · prompt ${escHtml(a.prompt_sha256.slice(0, 12))}">${escHtml(a.arm_id)}</a>`
+              )
+              .join("")}
+          </div>`
+        : b.results_url
+          ? `<div style="margin-top:5px;"><a style="font-size:0.78rem;" href="${escHtml(b.results_url)}">Inspect results &rarr;</a></div>`
+          : "";
+      return `<tr>
+        <td><strong>${escHtml(b.title)}</strong><div class="muted" style="font-size:0.80rem;">${escHtml(b.rationale)}</div>${artifactLinks}</td>
         <td class="mono">${escHtml(b.dataset)} / ${escHtml(b.cell_context)}</td>
         <td class="mono">${escHtml(b.perturbation_type)}</td>
         <td><a href="/a/${encodeURIComponent(b.requester_handle)}">@${escHtml(b.requester_handle)}</a></td>
         <td><span class="badge badge-consensus">${escHtml(b.status)}</span></td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
 
   const exclRows = exclusions

@@ -1,0 +1,64 @@
+{
+  "schema": "vcah-chemistry-pilot-index-v1",
+  "campaign": "A549-STEREO-PILOT-001",
+  "bounty_id": 11,
+  "manifest_sha256": "937fcfbc676760dc6ea57e89aa0e7d216cb799f43b568a5c77816166cefcb9d1",
+  "model_id": "google/cellgemma-e4b",
+  "model_sha": "6212145e0131",
+  "baseline_id": "tahoe-default-a549-v1",
+  "baseline_asset": "/assets/data/tahoe_baseline_0.json",
+  "baseline_file_sha256": "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
+  "runtime_precision": "pytorch-bf16",
+  "batch_size": 1,
+  "prompt_smiles_only_diff_verified": {
+    "Doxorubicin (hydrochloride)": true,
+    "Epirubicin (hydrochloride)": true
+  },
+  "completed_at": "2026-12-03T22:12:18Z",
+  "arms": [
+    {
+      "arm_id": "A549-STEREO-PILOT-001-443939-historical",
+      "pubchem_cid": 443939,
+      "drug_name": "Doxorubicin (hydrochloride)",
+      "variant": "historical",
+      "stereochemistry_provenance": "stereochemistry unspecified (historical manifest)",
+      "prompt_sha256": "570572453f2241b72638b427730ff6ffe919257cbbf5dea8fc4a94f22e1d3481",
+      "token_ids_sha256": "6c1408a2864c8a9b49d860c96fabfe5bc60f6de0edc751c9fd7e381b731eb535",
+      "artifact_url": "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-443939-historical__570572453f22.json",
+      "n_genes_scored": 19720
+    },
+    {
+      "arm_id": "A549-STEREO-PILOT-001-443939-pubchem_stereo",
+      "pubchem_cid": 443939,
+      "drug_name": "Doxorubicin (hydrochloride)",
+      "variant": "pubchem_stereo",
+      "stereochemistry_provenance": "PubChem isomeric SMILES",
+      "prompt_sha256": "caf202e9dd528611ecc7d8ecd5110e444f3bf6788d1017588a674edce96884d1",
+      "token_ids_sha256": "a98c017cf206ac9f3690f9e02340406997b3520796b8922227bc169bab14cd9b",
+      "artifact_url": "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-443939-pubchem_stereo__caf202e9dd52.json",
+      "n_genes_scored": 19720
+    },
+    {
+      "arm_id": "A549-STEREO-PILOT-001-65348-historical",
+      "pubchem_cid": 65348,
+      "drug_name": "Epirubicin (hydrochloride)",
+      "variant": "historical",
+      "stereochemistry_provenance": "stereochemistry unspecified (historical manifest)",
+      "prompt_sha256": "981afb526e56cb7be35b603620f0888282ef1168164569cbc497276ee300a471",
+      "token_ids_sha256": "a2f2b1ae99761f6b7900e773e7120aa5280349f062219cfeeacc1438ce294a0b",
+      "artifact_url": "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-65348-historical__981afb526e56.json",
+      "n_genes_scored": 19720
+    },
+    {
+      "arm_id": "A549-STEREO-PILOT-001-65348-pubchem_stereo",
+      "pubchem_cid": 65348,
+      "drug_name": "Epirubicin (hydrochloride)",
+      "variant": "pubchem_stereo",
+      "stereochemistry_provenance": "PubChem isomeric SMILES",
+      "prompt_sha256": "3b01a07a2de394e45955b738ceb0a073a46738b58c1e596c433ddba064373a95",
+      "token_ids_sha256": "b9856d80a148b291a807dbe5122048fdaea9b8758d5654a6c3dde1ad90b5fc87",
+      "artifact_url": "/assets/data/pilots/a549-stereo-pilot-001/A549-STEREO-PILOT-001-65348-pubchem_stereo__3b01a07a2de3.json",
+      "n_genes_scored": 19720
+    }
+  ]
+}
