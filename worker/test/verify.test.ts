@@ -1408,15 +1408,25 @@ async function runTests() {
     `[PASS] Last-Write-Wins Duplicate Parity, 3-Way Missingness Mask & 501-Task D1 gene_postings Index`
   );
 
-  // 19. Per-line PDAC baseline binding, fail-closed rejection, & /pdac panel page
-  const panc1 = resolveVerifiedBaseline("tahoe", "PANC-1");
-  const mia = resolveVerifiedBaseline("tahoe", "MIA PaCa-2");
-  const aspc1 = resolveVerifiedBaseline("tahoe", "AsPC-1");
-  assert.ok(panc1.ok && panc1.spec.depmap_id === "ACH-000164" && panc1.spec.baseline_sha256, "PANC-1 must resolve to verified ACH-000164 baseline");
-  assert.ok(mia.ok && mia.spec.depmap_id === "ACH-000601" && mia.spec.baseline_sha256, "MIA PaCa-2 must resolve to verified ACH-000601 baseline");
-  assert.ok(aspc1.ok && aspc1.spec.depmap_id === "ACH-000222" && aspc1.spec.baseline_sha256, "AsPC-1 must resolve to verified ACH-000222 baseline");
+  // 19. Per-line PDAC baseline binding (v1 preserved + v2 Google Tahoe 20-cell/1543/log1p), fail-closed rejection, & /pdac panel page
+  const panc1V1 = resolveVerifiedBaseline("tahoe", "PANC-1", "tahoe-plate5-dmso-ach-000164-v1");
+  const panc1 = resolveVerifiedBaseline("tahoe", "PANC-1", "tahoe-plate5-dmso-ach-000164-v2");
+  const miaV1 = resolveVerifiedBaseline("tahoe", "MIA PaCa-2", "tahoe-plate5-dmso-ach-000601-v1");
+  const mia = resolveVerifiedBaseline("tahoe", "MIA PaCa-2", "tahoe-plate5-dmso-ach-000601-v2");
+  const aspc1V1 = resolveVerifiedBaseline("tahoe", "AsPC-1", "tahoe-plate5-dmso-ach-000222-v1");
+  const aspc1 = resolveVerifiedBaseline("tahoe", "AsPC-1", "tahoe-plate5-dmso-ach-000222-v2");
+  assert.ok(panc1V1.ok && panc1.ok && panc1V1.spec.baseline_sha256 !== panc1.spec.baseline_sha256, "PANC-1 v1 and v2 must both resolve with distinct digests");
+  assert.ok(miaV1.ok && mia.ok && miaV1.spec.baseline_sha256 !== mia.spec.baseline_sha256, "MIA PaCa-2 v1 and v2 must both resolve with distinct digests");
+  assert.ok(aspc1V1.ok && aspc1.ok && aspc1V1.spec.baseline_sha256 !== aspc1.spec.baseline_sha256, "AsPC-1 v1 and v2 must both resolve with distinct digests");
+  assert.ok(panc1.spec.depmap_id === "ACH-000164" && panc1.spec.baseline_sha256, "PANC-1 v2 must resolve to verified ACH-000164 baseline");
+  assert.ok(mia.spec.depmap_id === "ACH-000601" && mia.spec.baseline_sha256, "MIA PaCa-2 v2 must resolve to verified ACH-000601 baseline");
+  assert.ok(aspc1.spec.depmap_id === "ACH-000222" && aspc1.spec.baseline_sha256, "AsPC-1 v2 must resolve to verified ACH-000222 baseline");
   assert.notEqual(panc1.spec.baseline_sha256, mia.spec.baseline_sha256, "PANC-1 and MIA PaCa-2 must have distinct baseline digests");
   assert.notEqual(mia.spec.baseline_sha256, aspc1.spec.baseline_sha256, "MIA PaCa-2 and AsPC-1 must have distinct baseline digests");
+
+  // Cross-version digest mismatch must fail closed
+  const crossVer = resolveVerifiedBaseline("tahoe", "PANC-1", panc1.spec.baseline_id, panc1V1.spec.baseline_sha256);
+  assert.equal(crossVer.ok, false, "Supplying v1 SHA-256 for v2 baseline_id must fail closed");
 
   // Reject unsupported cell context & mismatched baseline digest/ID
   const badCtx = resolveVerifiedBaseline("tahoe", "BXPC-3-UNSUPPORTED");
@@ -1426,13 +1436,13 @@ async function runTests() {
   const badId = resolveVerifiedBaseline("tahoe", "PANC-1", "tahoe-default-a549-v1");
   assert.equal(badId.ok, false, "Mismatched baseline ID (A549 for PANC-1) must fail closed");
 
-  // Verify on-disk PDAC baseline files exist and match pinned SHA-256
-  for (const spec of [panc1.spec, mia.spec, aspc1.spec]) {
+  // Verify on-disk PDAC baseline files exist and match pinned SHA-256 for BOTH v1 and v2
+  for (const spec of [panc1V1.spec, miaV1.spec, aspc1V1.spec, panc1.spec, mia.spec, aspc1.spec]) {
     const filePath = path.join(dataDir, path.basename(spec.baseline_asset));
     const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
-    assert.equal(parsed.baseline_id, spec.baseline_id, `${spec.cell_context} asset baseline_id must match registry`);
-    assert.equal(parsed.baseline_sha256, spec.baseline_sha256, `${spec.cell_context} asset baseline_sha256 must match registry`);
-    assert.equal(parsed.ctrl_expr.length, 19720, `${spec.cell_context} ctrl_expr must have 19,720 genes`);
+    assert.equal(parsed.baseline_id, spec.baseline_id, `${spec.baseline_id} asset baseline_id must match registry`);
+    assert.equal(parsed.baseline_sha256, spec.baseline_sha256, `${spec.baseline_id} asset baseline_sha256 must match registry`);
+    assert.equal(parsed.ctrl_expr.length, 19720, `${spec.baseline_id} ctrl_expr must have 19,720 genes`);
   }
 
   // Verify /pdac page renders cleanly & inline JS parses

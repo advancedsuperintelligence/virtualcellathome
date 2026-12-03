@@ -340,7 +340,7 @@ def analyze_cohort(cohort_id: str, title: str, description: str, records: list[d
 
 def main():
     tahoe_genes = json.loads(
-        Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\tahoe_genes.json").read_text(encoding="utf-8")
+        Path(__file__).resolve().parent.parent / "worker/public/assets/data/tahoe_genes.json".read_text(encoding="utf-8")
     )
     print(f"Fetching live published tasks from {API_BASE}/api/atlas ...")
     atlas = fetch_json(f"{API_BASE}/api/atlas?limit=500")
@@ -432,7 +432,7 @@ def main():
         "reproduce_command": "python tools/verify_a549_curveball.py",
         "cohorts": cohorts,
     }
-    out_path = Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\cohort_findings.json")
+    out_path = Path(__file__).resolve().parent.parent / "worker/public/assets/data/cohort_findings.json"
     out_path.write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(f"Wrote {out_path} ({out_path.stat().st_size:,} bytes)")
 

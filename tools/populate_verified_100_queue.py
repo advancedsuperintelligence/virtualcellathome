@@ -191,14 +191,14 @@ def task_hash(dataset: str, cell: str, label: str) -> str:
 
 def main():
     # 1. Load Tahoe-100M exclusion set from distilled wetlab_catalog.json
-    cat = json.loads(Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\wetlab_catalog.json").read_text(encoding="utf-8"))
+    cat = json.loads(Path(__file__).resolve().parent.parent / "worker/public/assets/data/wetlab_catalog.json".read_text(encoding="utf-8"))
     tahoe_names = {d["name"].strip().lower() for d in cat["tahoe_drugs"]}
     print(f"Loaded {len(tahoe_names)} Tahoe-100M wet-lab drugs for exclusion.")
 
     # 2. Load kg_sentences.json & k562_genes.json to verify 100% of CRISPR genes
     kg_path = hf_hub_download("google/cellgemma-e4b", "kg_sentences.json", local_files_only=True)
     kg_genes = set(json.load(open(kg_path, encoding="utf-8")).keys())
-    k562_genes = set(json.loads(Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\k562_genes.json").read_text(encoding="utf-8")))
+    k562_genes = set(json.loads(Path(__file__).resolve().parent.parent / "worker/public/assets/data/k562_genes.json".read_text(encoding="utf-8")))
     print(f"Loaded {len(kg_genes)} KG genes & {len(k562_genes)} K562 genes.")
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -291,7 +291,7 @@ def main():
 
     print(f"Resolved {added_crispr} KG-verified Dual-CRISPR K562 pairs.")
 
-    out_sql = Path(r"C:\Users\harle\virtualcellathome\worker\tmp_populate_100.sql")
+    out_sql = Path(__file__).resolve().parent.parent / "worker/tmp_populate_100.sql"
     out_sql.write_text("\n".join(stmts) + "\n", encoding="utf-8")
     print(f"TOTAL SQL statements: {len(stmts)} (2 fixes + {added_drugs} drugs + {added_crispr} dual-CRISPR) -> {out_sql}")
 

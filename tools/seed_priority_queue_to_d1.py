@@ -10,7 +10,7 @@ def sql_str(s: str) -> str:
 
 def main():
     manifest = json.loads(
-        Path(r"C:\Users\harle\virtualcellathome\manifests\priority_queue_v1.json").read_text(encoding="utf-8")
+        Path(__file__).resolve().parent.parent / "manifests/priority_queue_v1.json".read_text(encoding="utf-8")
     )
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     stmts = []
@@ -25,7 +25,7 @@ def main():
             f"{sql_str(t['cell_context'])}, {sql_str(ptype)}, {sql_str(p_json)}, "
             f"{sql_str(t['prompt_sha256'])}, {sql_str(now)}, {sql_str(now)});"
         )
-    out = Path(r"C:\Users\harle\virtualcellathome\worker\tmp_seed_queue.sql")
+    out = Path(__file__).resolve().parent.parent / "worker/tmp_seed_queue.sql"
     out.write_text("\n".join(stmts) + "\n", encoding="utf-8")
     print(f"Wrote {len(stmts)} INSERT OR IGNORE statements -> {out}")
 

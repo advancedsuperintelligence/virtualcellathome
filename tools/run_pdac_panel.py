@@ -461,7 +461,7 @@ def main() -> None:
         "drug_summary": drug_summary,
         "runs": runs_out,
     }
-    out_path = Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\pdac_panel.json")
+    out_path = Path(__file__).resolve().parent.parent / "worker/public/assets/data/pdac_panel.json"
     out_path.write_text(json.dumps(panel_out, indent=2), encoding="utf-8")
     print(f"\nWrote {out_path} ({out_path.stat().st_size:,} B)", flush=True)
     print(json.dumps({"gpu_elapsed_sec": round(total_gpu_sec, 1), "completed": sum(1 for r in runs_out if r["status"] == "published"), "total": len(runs_out), "drug_means": drug_means}, indent=2), flush=True)

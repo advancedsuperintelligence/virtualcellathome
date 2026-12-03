@@ -121,7 +121,7 @@ def task_hash(dataset: str, cell: str, label: str) -> str:
 def main():
     kg_path = hf_hub_download("google/cellgemma-e4b", "kg_sentences.json", local_files_only=True)
     kg_genes = set(json.load(open(kg_path, encoding="utf-8")).keys())
-    k562_genes = set(json.loads(Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\k562_genes.json").read_text(encoding="utf-8")))
+    k562_genes = set(json.loads(Path(__file__).resolve().parent.parent / "worker/public/assets/data/k562_genes.json".read_text(encoding="utf-8")))
 
     valid_drivers = sorted([g for g in set(DRIVER_GENES) if g in kg_genes and g in k562_genes])
     print(f"Verified cancer/immune driver genes in kg_sentences + k562_genes: {len(valid_drivers)}")
@@ -175,7 +175,7 @@ def main():
             )
             n_combos += 1
 
-    out_sql = Path(r"C:\Users\harle\virtualcellathome\worker\tmp_scale_2500.sql")
+    out_sql = Path(__file__).resolve().parent.parent / "worker/tmp_scale_2500.sql"
     out_sql.write_text("\n".join(stmts) + "\n", encoding="utf-8")
     print(f"Wrote {len(stmts):,} statements ({n_crispr:,} K562 dual-CRISPR + {n_combos:,} A549 FDA drug combos) -> {out_sql}")
 

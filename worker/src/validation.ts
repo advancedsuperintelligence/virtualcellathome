@@ -1020,6 +1020,40 @@ export const VERIFIED_BASELINES: readonly VerifiedBaselineSpec[] = [
     baseline_asset: "/assets/data/tahoe_baseline_ach-000222.json",
     requires_capability: "per_line_baselines_v1",
   },
+  // Versioned v2 PDAC baselines (Google CellGemma Tahoe preprocessing: groups of 20 -> sum -> scale 1,543 -> log1p, seed=42)
+  {
+    dataset: "tahoe",
+    cell_context: "PANC-1",
+    aliases: ["panc-1", "panc1", "ach-000164", "cvcl_0480"],
+    depmap_id: "ACH-000164",
+    cellosaur_id: "CVCL_0480",
+    baseline_id: "tahoe-plate5-dmso-ach-000164-v2",
+    baseline_sha256: "32b4764ef6a82548eebebe2088280df9adf17463585951f9a5bb80de3391af9e",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000164_v2.json",
+    requires_capability: "per_line_baselines_v1",
+  },
+  {
+    dataset: "tahoe",
+    cell_context: "MIA PaCa-2",
+    aliases: ["mia paca-2", "miapaca-2", "miapaca2", "mia-paca-2", "ach-000601", "cvcl_0428"],
+    depmap_id: "ACH-000601",
+    cellosaur_id: "CVCL_0428",
+    baseline_id: "tahoe-plate5-dmso-ach-000601-v2",
+    baseline_sha256: "a041bbf6e4f096673946da49500f59bd033a54ea191f73ae14f0694843dc6621",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000601_v2.json",
+    requires_capability: "per_line_baselines_v1",
+  },
+  {
+    dataset: "tahoe",
+    cell_context: "AsPC-1",
+    aliases: ["aspc-1", "aspc1", "ach-000222", "cvcl_0152"],
+    depmap_id: "ACH-000222",
+    cellosaur_id: "CVCL_0152",
+    baseline_id: "tahoe-plate5-dmso-ach-000222-v2",
+    baseline_sha256: "925a5eddbba391b26f8a438f53b9673fb38af6d200022801977baf2a336c2594",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000222_v2.json",
+    requires_capability: "per_line_baselines_v1",
+  },
 ];
 
 export function resolveVerifiedBaseline(
@@ -1030,33 +1064,42 @@ export function resolveVerifiedBaseline(
 ): { ok: true; spec: VerifiedBaselineSpec } | { ok: false; error: string } {
   const ds = String(datasetRaw || "tahoe").trim().toLowerCase();
   const ctxNorm = String(cellContextRaw || "").trim().toLowerCase();
+  const reqId = requestedBaselineId ? requestedBaselineId.trim() : "";
 
-  let matched: VerifiedBaselineSpec | undefined;
-  if (!ctxNorm) {
-    matched = VERIFIED_BASELINES.find((b) => b.dataset === ds && !b.requires_capability);
-  } else {
-    matched = VERIFIED_BASELINES.find(
-      (b) =>
-        b.dataset === ds &&
-        (b.cell_context.toLowerCase() === ctxNorm || b.aliases.includes(ctxNorm))
-    );
-  }
+  const candidates = !ctxNorm
+    ? VERIFIED_BASELINES.filter((b) => b.dataset === ds && !b.requires_capability)
+    : VERIFIED_BASELINES.filter(
+        (b) =>
+          b.dataset === ds &&
+          (b.cell_context.toLowerCase() === ctxNorm || b.aliases.includes(ctxNorm))
+      );
 
-  if (!matched) {
-    const allowed = VERIFIED_BASELINES.filter((b) => b.dataset === ds)
-      .map((b) => `${b.cell_context}${b.depmap_id ? ` (${b.depmap_id})` : ""}`)
-      .join(", ");
+  if (candidates.length === 0) {
+    const allowed = Array.from(
+      new Set(
+        VERIFIED_BASELINES.filter((b) => b.dataset === ds).map(
+          (b) => `${b.cell_context}${b.depmap_id ? ` (${b.depmap_id})` : ""}`
+        )
+      )
+    ).join(", ");
     return {
       ok: false,
       error: `Unsupported or unverified cell_context '${cellContextRaw}' for dataset '${ds}'. Verified baselines: ${allowed || "none"}.`,
     };
   }
 
-  if (requestedBaselineId && requestedBaselineId.trim() && requestedBaselineId.trim() !== matched.baseline_id) {
-    return {
-      ok: false,
-      error: `Baseline ID mismatch for ${matched.cell_context}: expected '${matched.baseline_id}', got '${requestedBaselineId.trim()}'.`,
-    };
+  let matched: VerifiedBaselineSpec | undefined;
+  if (reqId) {
+    matched = candidates.find((b) => b.baseline_id === reqId);
+    if (!matched) {
+      return {
+        ok: false,
+        error: `Baseline ID mismatch for ${candidates[0].cell_context}: expected one of [${candidates.map((c) => c.baseline_id).join(", ")}], got '${reqId}'.`,
+      };
+    }
+  } else {
+    // Default to latest versioned baseline for the cell line (last registered entry)
+    matched = candidates[candidates.length - 1];
   }
 
   if (

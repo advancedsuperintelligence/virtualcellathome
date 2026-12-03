@@ -57,7 +57,7 @@ def sql_str(s: str) -> str:
 
 
 def main():
-    src = Path(r"C:\Users\harle\virtualcellathome\tools\real_rtx4090_consensus.json")
+    src = Path(__file__).resolve().parent.parent / "tools/real_rtx4090_consensus.json"
     data = json.loads(src.read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     stmts = []
@@ -89,7 +89,7 @@ def main():
         f"'advancedsuperintelligence', 'NVIDIA GeForce RTX 4090 (24 GB)', {n_items * 3}, {n_items}, {n_items * 25}, 'Bronze', {sql_str(now)});"
     )
 
-    sql_path = Path(r"C:\Users\harle\virtualcellathome\worker\tmp_load_real.sql")
+    sql_path = Path(__file__).resolve().parent.parent / "worker/tmp_load_real.sql"
     sql_path.write_text("\n".join(stmts) + "\n", encoding="utf-8")
     print(f"Wrote {len(stmts)} SQL statements for {n_items} real RTX 4090 items -> {sql_path}")
 

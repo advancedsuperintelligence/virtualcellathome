@@ -95,7 +95,7 @@ def verify_barcodes_pass_filter(barcodes: list[str]) -> set[str]:
 
 
 def main() -> None:
-    data_dir = Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data")
+    data_dir = Path(__file__).resolve().parent.parent / "worker/public/assets/data"
     tahoe_genes = [g.upper() for g in json.loads((data_dir / "tahoe_genes.json").read_text(encoding="utf-8"))]
     gene_to_idx = {g: i for i, g in enumerate(tahoe_genes)}
 

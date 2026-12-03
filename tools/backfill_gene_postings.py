@@ -52,7 +52,7 @@ def sql_esc(s: str) -> str:
 
 def main():
     tahoe_genes = json.loads(
-        Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\tahoe_genes.json").read_text(encoding="utf-8")
+        Path(__file__).resolve().parent.parent / "worker/public/assets/data/tahoe_genes.json".read_text(encoding="utf-8")
     )
     atlas = fetch_json(f"{API_BASE}/api/atlas?limit=500")
     tasks = atlas.get("tasks") or []
@@ -77,7 +77,7 @@ def main():
             )
             total_rows += 1
 
-    out_sql = Path(r"C:\Users\harle\.gemini\antigravity\brain\c4ec88d0-6eee-46d9-b65d-cac3726a585f\scratch\backfill_postings.sql")
+    out_sql = Path(__file__).resolve().parent.parent / "worker" / "tmp_backfill_postings.sql"
     out_sql.parent.mkdir(parents=True, exist_ok=True)
     out_sql.write_text("\n".join(stmts) + "\n", encoding="utf-8")
     print(f"Generated {total_rows:,} gene_postings rows across {len(details)} tasks -> {out_sql}")

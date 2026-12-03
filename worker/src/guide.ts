@@ -139,62 +139,54 @@ export function renderGuideContent(): string {
               <td>Compare directly against <code class="mono">ctrl_expr</code> to see the final post-treatment brightness.</td>
             </tr>
             <tr>
-              <td class="mono"><strong>Predicted LFC</strong><div class="muted" style="font-size:0.76rem;">Log&sub2; Fold Change</div></td>
-              <td>The <strong>doubling/halving score</strong> &mdash; how many times the switch doubled (+) or was cut in half (&minus;).</td>
-              <td>Every <code class="mono">+1.0</code> doubles activity; every <code class="mono">&minus;1.0</code> cuts it in half. See the cheat sheet below!</td>
+              <td class="mono"><strong>Net &Delta; (vs Ctrl)</strong><div class="muted" style="font-size:0.76rem;">predicted_lfc</div></td>
+              <td><strong>Units depend on source tier:</strong> CellGemma in silico receipts report <strong><code>log1p_normalized_delta</code></strong> (<code>predicted_expr &minus; ctrl_expr</code> in natural <code>log1p</code> units, where <code>+1.0</code> &asymp; <code>e &asymp; 2.72&times;</code> on <code>1 + expr</code>); Wet-Lab Ground-Truth profiles report <strong><code>measured_log2_fold_change</code></strong> (where <code>+1.0</code> = <code>2&times;</code>).</td>
+              <td>Always check the receipt&rsquo;s <code class="mono">expression_units</code> field before applying a 2&times; doubling rule!</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h3>C. The Log&sub2; Fold Change (LFC) Doubling Scale Cheat Sheet</h3>
+      <h3>C. Understanding Units: Natural <code>log1p</code> Delta (CellGemma) vs. Log&sub2; Fold Change (Wet-Lab)</h3>
       <p class="muted" style="font-size:0.88rem;margin:0 0 10px;">
-        Biologists use <strong>Log&sub2; Fold Change</strong> because a 2&times; increase (<code class="mono">+1.0</code>) and a 2&times; decrease (<code class="mono">&minus;1.0</code>) look perfectly symmetric instead of lopsided (<code class="mono">2.0</code> vs. <code class="mono">0.5</code>).
+        <strong>In silico CellGemma receipts</strong> (<code>expression_units = "log1p_normalized_delta"</code>) report differences in natural-log
+        <code>ln(1 + x)</code> normalized expression (so <code>+0.693</code> &asymp; 2&times; and <code>+1.0</code> &asymp; <code>e &asymp; 2.72&times;</code> at high expression).
+        <strong>Wet-Lab Ground-Truth profiles</strong> (<code>expression_units = "measured_log2_fold_change"</code>) use base-2 <strong>Log&sub2; Fold Change</strong>, where every <code>+1.0</code> doubles activity:
       </p>
       <div style="overflow-x:auto;margin-bottom:18px;">
         <table>
           <thead>
             <tr>
-              <th>Predicted LFC</th>
-              <th>Multiplier</th>
-              <th>Plain-English Translation</th>
+              <th>Value</th>
+              <th>If <code>log1p_normalized_delta</code> (CellGemma)</th>
+              <th>If <code>measured_log2_fold_change</code> (Wet-Lab)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td class="mono" style="color:var(--emerald);font-weight:700;">+3.0</td>
-              <td class="mono">8&times;</td>
-              <td>Turned up <strong>8-fold</strong> &mdash; massive surge (switch slammed to bright).</td>
-            </tr>
-            <tr>
               <td class="mono" style="color:var(--emerald);font-weight:700;">+2.0</td>
-              <td class="mono">4&times;</td>
-              <td>Turned up <strong>4-fold</strong> &mdash; strong activation.</td>
+              <td class="mono">&asymp; e&sup2; &asymp; 7.4&times; on (1+x)</td>
+              <td><strong>4&times;</strong> (strong wet-lab activation).</td>
             </tr>
             <tr>
               <td class="mono" style="color:var(--emerald);font-weight:700;">+1.0</td>
-              <td class="mono">2&times;</td>
-              <td><strong>Doubled</strong> (+100% more activity than untreated control).</td>
+              <td class="mono">&asymp; e &asymp; 2.72&times; on (1+x)</td>
+              <td><strong>2&times; Doubled</strong> (+100% more activity than control).</td>
             </tr>
             <tr>
               <td class="mono muted">0.0</td>
-              <td class="mono muted">1&times;</td>
-              <td class="muted">No change &mdash; switch did not budge.</td>
+              <td class="mono muted">No change (1&times;)</td>
+              <td class="muted">No change (1&times;) &mdash; switch did not budge.</td>
             </tr>
             <tr>
               <td class="mono" style="color:var(--rose);font-weight:700;">&minus;1.0</td>
-              <td class="mono">&frac12;&times;</td>
-              <td><strong>Cut in half</strong> (50% turned off).</td>
+              <td class="mono">&asymp; 1/e &asymp; 0.37&times; on (1+x)</td>
+              <td><strong>Cut in half</strong> (&frac12;&times;, 50% turned off).</td>
             </tr>
             <tr>
               <td class="mono" style="color:var(--rose);font-weight:700;">&minus;2.0</td>
-              <td class="mono">&frac14;&times;</td>
-              <td><strong>75% shut off</strong> (only one quarter left).</td>
-            </tr>
-            <tr>
-              <td class="mono" style="color:var(--rose);font-weight:700;">&minus;3.0</td>
-              <td class="mono">&frac18;&times;</td>
-              <td><strong>87.5% shut off</strong> (nearly silenced).</td>
+              <td class="mono">&asymp; 1/e&sup2; &asymp; 0.14&times; on (1+x)</td>
+              <td><strong>75% shut off</strong> (&frac14;&times;, one quarter left).</td>
             </tr>
           </tbody>
         </table>

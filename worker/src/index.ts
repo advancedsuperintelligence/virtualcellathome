@@ -1873,7 +1873,8 @@ async function handleCustomTask(
 
   const matchedExisting = existingRows.find((t) => {
     if (t.id === taskId || t.prompt_sha256 === promptSha) return true;
-    return perturbationLabel(t.perturbation_json, t.id).toLowerCase() === label.toLowerCase();
+    const sameBaseline = extractTaskBaselineMeta(t).baseline_id === baselineSpec.baseline_id;
+    return sameBaseline && perturbationLabel(t.perturbation_json, t.id).toLowerCase() === label.toLowerCase();
   });
 
   if (matchedExisting) {

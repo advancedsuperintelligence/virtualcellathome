@@ -5,7 +5,7 @@ Local PC wet-lab distiller for VirtualCell@Home.
 Downloads real primary public wet-lab metadata and one Tahoe-100M pseudobulk
 differential expression shard from Hugging Face into E:\\wetlab-raw\\, distills
 two ultra-compact browser-ready static JSON assets into:
-  C:\\Users\\harle\\virtualcellathome\\worker\\public\\assets\\data\\
+  worker/public/assets/data/
     - wetlab_catalog.json   (< 600 KB)
     - wetlab_profiles.json  (< 400 KB)
 and deletes the temporary E:\\wetlab-raw\\ directory immediately afterward so
@@ -28,7 +28,7 @@ import pyarrow.parquet as pq
 from huggingface_hub import hf_hub_download
 
 RAW_DIR = Path(r"E:\wetlab-raw")
-OUT_DIR = Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data")
+OUT_DIR = Path(__file__).resolve().parent.parent / "worker/public/assets/data"
 PATHWAYS_TS = Path(__file__).resolve().parent.parent / "worker" / "src" / "pathways.ts"
 
 TAHOE_REPO = "tahoebio/Tahoe-100M"

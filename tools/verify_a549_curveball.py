@@ -166,7 +166,7 @@ def run_curveball_null(
 
 def main():
     tahoe_genes = json.loads(
-        Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\tahoe_genes.json").read_text(encoding="utf-8")
+        Path(__file__).resolve().parent.parent / "worker/public/assets/data/tahoe_genes.json".read_text(encoding="utf-8")
     )
     atlas = fetch_json(f"{API_BASE}/api/atlas?limit=500")
     tasks = atlas.get("tasks") or []

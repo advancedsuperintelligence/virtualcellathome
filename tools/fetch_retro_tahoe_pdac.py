@@ -22,7 +22,7 @@ def score_lfc(lfc_map: dict[str, float]) -> tuple[float, int]:
 
 
 def main() -> None:
-    p = Path(r"C:\Users\harle\virtualcellathome\worker\public\assets\data\pdac_panel.json")
+    p = Path(__file__).resolve().parent.parent / "worker/public/assets/data/pdac_panel.json"
     data = json.loads(p.read_text(encoding="utf-8"))
     by_line = {}
     for line in data["baselines"]:
