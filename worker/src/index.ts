@@ -2527,8 +2527,170 @@ interface A549BreadthManifest {
 }
 
 const A549_BREADTH_MANIFEST_SHA256 = "edd34b942778ef3f999aa65376f9e814a4ab671d94a0543c87ff7b223e640d3e";
+const A549_COMP003_MANIFEST_SHA256 = "2209dfc14973031df56b08e6e8b546316b5defac30494fdf01bcd45b98c08a8c";
 const A549_CHUNK_SIZE = 112;
 let cachedA549Manifest: A549BreadthManifest | null = null;
+let cachedA549Comp003Manifest: A549BreadthManifest | null = null;
+
+async function loadA549Comp003Manifest(env: Env, origin: string): Promise<A549BreadthManifest | null> {
+  if (cachedA549Comp003Manifest) return cachedA549Comp003Manifest;
+  if (!env.ASSETS) return null;
+  try {
+    const res = await env.ASSETS.fetch(new Request(new URL("/assets/data/a549_pdac_comparison_003.json", origin).toString()));
+    if (!res.ok) return null;
+    cachedA549Comp003Manifest = (await res.json()) as A549BreadthManifest;
+    return cachedA549Comp003Manifest;
+  } catch {
+    return null;
+  }
+}
+
+async function ensureA549Comp003Queue(
+  env: Env,
+  origin: string
+): Promise<{
+  campaign: string;
+  bounty_id: number;
+  cell_context: string;
+  cell_depmap_id: string;
+  dose_um: number;
+  eligible_total: number;
+  screened_unique: number;
+  remaining_eligible: number;
+  queued_chunks: number;
+}> {
+  const db = env.DB;
+  const nowIso = new Date().toISOString();
+  const manifest = await loadA549Comp003Manifest(env, origin);
+  if (!manifest) {
+    return {
+      campaign: "A549-PDAC-COMPARISON-003",
+      bounty_id: 7,
+      cell_context: "A549",
+      cell_depmap_id: "ACH-000681",
+      dose_um: 0.5,
+      eligible_total: 448,
+      screened_unique: 0,
+      remaining_eligible: 448,
+      queued_chunks: 0,
+    };
+  }
+
+  const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
+  const uncovered: A549BreadthManifest["conditions"] = [];
+  let screened = 0;
+  for (const cond of manifest.conditions) {
+    const dep = (cond.cell_depmap_id || "ACH-000681").toUpperCase();
+    const cid = Number(cond.pubchem_cid);
+    const doseKey = Number(cond.dose_um ?? 0.5).toFixed(4);
+    const isCovered =
+      cidKeys.has(`${dep}|${cid}|${doseKey}`) ||
+      nameKeys.has(`${dep}|${cond.drug_name.trim().toLowerCase()}|${doseKey}`);
+    if (isCovered) {
+      screened++;
+    } else {
+      uncovered.push(cond);
+    }
+  }
+
+  const activeBlocks = (
+    await db
+      .prepare("SELECT * FROM blocks WHERE campaign_id = 'A549-PDAC-COMPARISON-003' AND status IN ('queued', 'leased')")
+      .all<BlockRow>()
+  ).results ?? [];
+  const scheduledKeys = new Set<string>();
+  let queuedCount = 0;
+  for (const b of activeBlocks) {
+    if (b.status === "queued") queuedCount++;
+    if (b.drugs_json) {
+      try {
+        const arr = JSON.parse(b.drugs_json) as Array<{ pubchem_cid?: number; dose_um?: number }>;
+        for (const item of arr) {
+          if (item.pubchem_cid != null) {
+            scheduledKeys.add(`ACH-000681|${Number(item.pubchem_cid)}|${Number(item.dose_um ?? 0.5).toFixed(4)}`);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  if (queuedCount < 6 && uncovered.length > 0) {
+    const unscheduled = uncovered.filter(
+      (c) => !scheduledKeys.has(`ACH-000681|${Number(c.pubchem_cid)}|${Number(c.dose_um ?? 0.5).toFixed(4)}`)
+    );
+    if (unscheduled.length > 0) {
+      const existingCountRow = await db
+        .prepare("SELECT COUNT(*) AS cnt FROM blocks WHERE campaign_id = 'A549-PDAC-COMPARISON-003'")
+        .first<{ cnt: number }>();
+      let seq = Number(existingCountRow?.cnt ?? 0);
+      const insertStmts: D1PreparedStatement[] = [];
+      for (let off = 0; off < unscheduled.length; off += A549_CHUNK_SIZE) {
+        const slice = unscheduled.slice(off, off + A549_CHUNK_SIZE);
+        if (slice.length === 0) continue;
+        seq++;
+        const blockId = `a549-c003-s${String(seq).padStart(3, "0")}-p7`;
+        const drugsPayload = slice.map((item) => ({
+          drug_name: item.drug_name,
+          smiles: item.smiles,
+          pubchem_cid: Number(item.pubchem_cid),
+          dose_um: Number(item.dose_um ?? 0.5),
+          dataset: manifest.dataset || "tahoe",
+          cell_context: manifest.cell_context || "A549",
+          cell_depmap_id: (item.cell_depmap_id || "ACH-000681").toUpperCase(),
+          baseline_id: manifest.baseline_id,
+          baseline_asset: manifest.baseline_asset,
+          baseline_sha256: manifest.baseline_file_sha256,
+          baseline_file_sha256: manifest.baseline_file_sha256,
+          model_revision: manifest.model_sha || "6212145e0131",
+          campaign_id: manifest.campaign,
+          bounty_id: 7,
+        }));
+        insertStmts.push(
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO blocks
+                (block_id, mode, cell_depmap_id, cell_name, drug_start_idx, drug_count, status, entry_count, packed_bytes,
+                 source_credit, source_license, created_at, updated_at, campaign_id, bounty_id, dataset,
+                 baseline_id, baseline_asset, baseline_sha256, baseline_file_sha256, dose_um, model_revision, manifest_sha256, drugs_json)
+               VALUES (?, 'logit_screen_v1', 'ACH-000681', 'A549', ?, ?, 'queued', 0, 0, NULL, 'CC0-1.0', ?, ?, 'A549-PDAC-COMPARISON-003', 7, 'tahoe', ?, ?, ?, ?, 0.5, ?, ?, ?)`
+            )
+            .bind(
+              blockId,
+              off,
+              slice.length,
+              nowIso,
+              nowIso,
+              manifest.baseline_id,
+              manifest.baseline_asset,
+              manifest.baseline_file_sha256,
+              manifest.baseline_file_sha256,
+              manifest.model_sha || "6212145e0131",
+              A549_COMP003_MANIFEST_SHA256,
+              JSON.stringify(drugsPayload)
+            )
+        );
+      }
+      if (insertStmts.length > 0) {
+        await db.batch(insertStmts);
+        queuedCount += insertStmts.length;
+      }
+    }
+  }
+
+  return {
+    campaign: manifest.campaign,
+    bounty_id: 7,
+    cell_context: manifest.cell_context || "A549",
+    cell_depmap_id: "ACH-000681",
+    dose_um: 0.5,
+    eligible_total: manifest.conditions.length,
+    screened_unique: screened,
+    remaining_eligible: Math.max(0, manifest.conditions.length - screened),
+    queued_chunks: queuedCount,
+  };
+}
 
 async function loadA549BreadthManifest(env: Env, origin: string): Promise<A549BreadthManifest | null> {
   if (cachedA549Manifest) return cachedA549Manifest;
@@ -2694,9 +2856,10 @@ async function handleGetBlocks(env: Env, origin: string): Promise<Response> {
   const db = env.DB;
   const nowIso = new Date().toISOString();
   await reclaimExpiredBlockLeases(db, nowIso);
-  const [pdacStats, a549Stats] = await Promise.all([
+  const [pdacStats, a549Stats, a549CompStats] = await Promise.all([
     ensurePdacBreadthQueue(env, origin),
     ensureA549BreadthQueue(env, origin),
+    ensureA549Comp003Queue(env, origin),
   ]);
 
   const [agg, screenCnt, rowsRes] = await Promise.all([
@@ -2725,6 +2888,7 @@ async function handleGetBlocks(env: Env, origin: string): Promise<Response> {
       },
       pdac_breadth_001: pdacStats,
       a549_breadth_002: a549Stats,
+      a549_pdac_comparison_003: a549CompStats,
       blocks: rowsRes.results ?? [],
     },
     200,
@@ -2784,19 +2948,19 @@ async function handleLeaseBlocks(
 
   // 1. Atomically reclaim expired block leases & ensure durable campaign queues are populated
   await reclaimExpiredBlockLeases(db, nowIso);
-  await Promise.all([ensurePdacBreadthQueue(env, origin), ensureA549BreadthQueue(env, origin)]);
+  await Promise.all([ensurePdacBreadthQueue(env, origin), ensureA549BreadthQueue(env, origin), ensureA549Comp003Queue(env, origin)]);
 
   const campaignFilter = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim().slice(0, 64) : null;
   const fetchLimit = Math.min(64, plan.count * 3 + 6);
 
-  // 2. Select ONLY disjoint queued blocks: prioritize /run Speedrun requests -> PDAC-BREADTH-001 -> A549-BREADTH-002
-  // When a requested campaign is exhausted, automatically advance to the next eligible breadth campaign.
+  // 2. Select ONLY disjoint queued blocks: prioritize /run Speedrun requests -> PDAC-BREADTH-001 -> A549-BREADTH-002 -> A549-PDAC-COMPARISON-003
   const orderSql = `ORDER BY
     CASE
       WHEN block_id LIKE 'run-speedrun-%' THEN 0
       WHEN campaign_id = 'PDAC-BREADTH-001' THEN 1
       WHEN campaign_id = 'A549-BREADTH-002' THEN 2
-      ELSE 3
+      WHEN campaign_id = 'A549-PDAC-COMPARISON-003' THEN 3
+      ELSE 4
     END ASC,
     block_id ASC`;
 
@@ -2804,7 +2968,7 @@ async function handleLeaseBlocks(
   if (cellDepmapIds && cellDepmapIds.length > 0) {
     const upperCells = Array.from(new Set(cellDepmapIds.map((c) => c.toUpperCase())));
     const placeholders = upperCells.map(() => "?").join(", ");
-    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002') OR block_id LIKE 'run-speedrun-%')" : "";
+    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003') OR block_id LIKE 'run-speedrun-%')" : "";
     const binds = campaignFilter ? [...upperCells, campaignFilter, fetchLimit] : [...upperCells, fetchLimit];
     const res = await db
       .prepare(
@@ -2819,7 +2983,7 @@ async function handleLeaseBlocks(
       .all<BlockRow>();
     candidates = res.results ?? [];
   } else {
-    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002') OR block_id LIKE 'run-speedrun-%')" : "";
+    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003') OR block_id LIKE 'run-speedrun-%')" : "";
     const binds = campaignFilter ? [campaignFilter, fetchLimit] : [fetchLimit];
     const res = await db
       .prepare(
@@ -4204,10 +4368,11 @@ export default {
           hits,
         });
       } else if (method === "GET" && path === "/api/bounties") {
-        const [rowsRes, pdacStats, a549Stats] = await Promise.all([
+        const [rowsRes, pdacStats, a549Stats, a549CompStats] = await Promise.all([
           env.DB.prepare("SELECT * FROM bounties ORDER BY created_at DESC LIMIT 100").all<BountyRow>(),
           ensurePdacBreadthQueue(env, url.origin),
           ensureA549BreadthQueue(env, url.origin),
+          ensureA549Comp003Queue(env, url.origin),
         ]);
         const rows = (rowsRes.results ?? []).map((b) => {
           const id = Number(b.id);
@@ -4229,6 +4394,18 @@ export default {
             const screened = a549Stats.screened_unique;
             const eligible = a549Stats.eligible_total;
             const derivedStatus = screened >= eligible ? "completed" : (screened > 0 || a549Stats.queued_chunks > 0) ? "active" : b.status;
+            return {
+              ...b,
+              status: derivedStatus,
+              screened_unique: screened,
+              eligible_total: eligible,
+              results_url: `/api/screens?cell=A549&limit=500`,
+            };
+          }
+          if (id === 7) {
+            const screened = a549CompStats.screened_unique;
+            const eligible = a549CompStats.eligible_total;
+            const derivedStatus = screened >= eligible ? "completed" : (screened > 0 || a549CompStats.queued_chunks > 0) ? "active" : b.status;
             return {
               ...b,
               status: derivedStatus,

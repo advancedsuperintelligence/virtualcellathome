@@ -1,0 +1,4044 @@
+{
+ "campaign": "A549-PDAC-COMPARISON-003",
+ "execution_tier": "logit_screen_v1",
+ "dataset": "tahoe",
+ "cell_context": "A549",
+ "model_sha": "6212145e0131",
+ "baseline_id": "tahoe-default-a549-v1",
+ "baseline_asset": "/assets/data/tahoe_baseline_0.json",
+ "baseline_file_sha256": "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
+ "conditions": [
+  {
+   "drug_name": "Bisoprolol (hemifumarate)",
+   "pubchem_cid": 168312271,
+   "smiles": "C.CC(C)NCC(COC1=CC=C(C=C1)COCCOC(C)C)O.C(=CC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Apalutamide",
+   "pubchem_cid": 24872560,
+   "smiles": "CNC(=O)C1=C(C=C(C=C1)N2C(=S)N(C(=O)C23CCC3)C4=CC(=C(N=C4)C#N)C(F)(F)F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Androgen receptor antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Abemaciclib",
+   "pubchem_cid": 46220502,
+   "smiles": "CCN1CCN(CC1)CC2=CN=C(C=C2)NC3=NC=C(C(=N3)C4=CC5=C(C(=C4)F)N=C(N5C(C)C)C)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "CDK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Celecoxib",
+   "pubchem_cid": 2662,
+   "smiles": "CC1=CC=C(C=C1)C2=CC(=NN2C3=CC=C(C=C3)S(=O)(=O)N)C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "5-Azacytidine",
+   "pubchem_cid": 9444,
+   "smiles": "C1=NC(=NC(=O)N1C2C(C(C(O2)CO)O)O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA methyltransferase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "5-Fluorouracil",
+   "pubchem_cid": 3385,
+   "smiles": "C1=C(C(=O)NC(=O)N1)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Afatinib",
+   "pubchem_cid": 10184653,
+   "smiles": "CN(C)CC=CC(=O)NC1=C(C=C2C(=C1)C(=NC=N2)NC3=CC(=C(C=C3)F)Cl)OC4CCOC4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "9-ING-41",
+   "pubchem_cid": 44582816,
+   "smiles": "CN1C=C(C2=CC3=C(C=C21)OCO3)C4=C(C(=O)NC4=O)C5=COC6=C5C=C(C=C6)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "GSK3 inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Betamethasone dipropionate",
+   "pubchem_cid": 21800,
+   "smiles": "CCC(=O)OCC(=O)C1(C(CC2C1(CC(C3(C2CCC4=CC(=O)C=CC43C)F)O)C)C)OC(=O)CC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucocorticoid receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Canagliflozin",
+   "pubchem_cid": 24812758,
+   "smiles": "CC1=C(C=C(C=C1)C2C(C(C(C(O2)CO)O)O)O)CC3=CC=C(S3)C4=CC=C(C=C4)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucose transporter inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Belinostat",
+   "pubchem_cid": 6918638,
+   "smiles": "C1=CC=C(C=C1)NS(=O)(=O)C2=CC=CC(=C2)C=CC(=O)NO",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "HDAC inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Artesunate",
+   "pubchem_cid": 6917864,
+   "smiles": "CC1CCC2C(C(OC3C24C1CCC(O3)(OO4)C)OC(=O)CCC(=O)O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "JAK/STAT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Binimetinib",
+   "pubchem_cid": 10288191,
+   "smiles": "CN1C=NC2=C1C=C(C(=C2F)NC3=C(C=C(C=C3)Br)F)C(=O)NOCCO",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MEK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "AZD-8055",
+   "pubchem_cid": 25262965,
+   "smiles": "CC1COCCN1C2=NC(=NC3=C2C=CC(=N3)C4=CC(=C(C=C4)OC)CO)N5CCOCC5C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MTOR inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Docetaxel",
+   "pubchem_cid": 148124,
+   "smiles": "CC1=C2C(C(=O)C3(C(CC4C(C3C(C(C2(C)C)(CC1OC(=O)C(C(C5=CC=CC=C5)NC(=O)OC(C)(C)C)O)O)OC(=O)C6=CC=CC=C6)(CO4)OC(=O)C)O)C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Microtubule inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "c-Kit-IN-1",
+   "pubchem_cid": 46208890,
+   "smiles": "CN1C=C(C=N1)C2=NC=CC(=C2)OC3=C(C=C(C(=C3)F)NC(=O)C4(CC4)C(=O)NC5=CC=CC=C5)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bentamapimod",
+   "pubchem_cid": 10195250,
+   "smiles": "C1COCCN1CC2=CC=C(C=C2)COC3=NC=CC(=N3)C(C#N)C4=NC5=CC=CC=C5S4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Asciminib",
+   "pubchem_cid": 72165228,
+   "smiles": "C1CN(CC1O)C2=C(C=C(C=N2)C(=O)NC3=CC=C(C=C3)OC(F)(F)Cl)C4=CC=NN4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Alpelisib",
+   "pubchem_cid": 56649450,
+   "smiles": "CC1=C(SC(=N1)NC(=O)N2CCCC2C(=O)N)C3=CC(=NC=C3)C(C)(C)C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "PI3K/AKT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bortezomib",
+   "pubchem_cid": 387447,
+   "smiles": "B(C(CC(C)C)NC(=O)C(CC1=CC=CC=C1)NC(=O)C2=NC=CN=C2)(O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Proteasome inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "4EGI-1",
+   "pubchem_cid": 5717952,
+   "smiles": "C1=CC=C(C(=C1)CC(=NNC2=NC(=CS2)C3=CC(=C(C=C3)Cl)Cl)C(=O)O)[N+](=O)[O-]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Protein synthesis inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dabrafenib",
+   "pubchem_cid": 44462760,
+   "smiles": "CC(C)(C)C1=NC(=C(S1)C2=NC(=NC=C2)N)C3=C(C(=CC=C3)NS(=O)(=O)C4=C(C=CC=C4F)F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "RAF inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Adagrasib",
+   "pubchem_cid": 138611145,
+   "smiles": "CN1CCCC1COC2=NC3=C(CCN(C3)C4=CC=CC5=C4C(=CC=C5)Cl)C(=N2)N6CCN(C(C6)CC#N)C(=O)C(=C)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "RAS inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bexarotene",
+   "pubchem_cid": 82146,
+   "smiles": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(CCC2(C)C)(C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Retinoic receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Glasdegib",
+   "pubchem_cid": 25166913,
+   "smiles": "CN1CCC(CC1C2=NC3=CC=CC=C3N2)NC(=O)NC4=CC=C(C=C4)C#N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Sonic inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Acetohexamide",
+   "pubchem_cid": 1989,
+   "smiles": "CC(=O)C1=CC=C(C=C1)S(=O)(=O)NC(=O)NC2CCCCC2",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "(R)-Verapamil (hydrochloride)",
+   "pubchem_cid": 170014,
+   "smiles": "CC(C)C(CCCN(C)CCC1=CC(=C(C=C1)OC)OC)(C#N)C2=CC(=C(C=C2)OC)OC.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Amiloride",
+   "pubchem_cid": 16231,
+   "smiles": "C1(=C(N=C(C(=N1)Cl)N)N)C(=O)N=C(N)N",
+   "source": "atlas/custom-tahoe-a549-amiloride-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "18β-Glycyrrhetinic acid",
+   "pubchem_cid": 10114,
+   "smiles": "C[C@]12CC[C@](C[C@H]1C3=CC(=O)[C@@H]4[C@]5(CC[C@@H](C([C@@H]5CC[C@]4([C@@]3(CC2)C)C)(C)C)O)C)(C)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Brimonidine",
+   "pubchem_cid": 2435,
+   "smiles": "C1CN=C(N1)NC2=C(C3=NC=CN=C3C=C2)Br",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bicalutamide",
+   "pubchem_cid": 2375,
+   "smiles": "CC(CS(=O)(=O)C1=CC=C(C=C1)F)(C(=O)NC2=CC(=C(C=C2)C#N)C(F)(F)F)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Androgen receptor antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "AT7519",
+   "pubchem_cid": 11338033,
+   "smiles": "C1CNCCC1NC(=O)C2=C(C=NN2)NC(=O)C3=C(C=CC=C3Cl)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "CDK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Gallic acid",
+   "pubchem_cid": 370,
+   "smiles": "C1=C(C=C(C(=C1O)O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Decitabine",
+   "pubchem_cid": 451668,
+   "smiles": "C1C(C(OC1N2C=NC(=NC2=O)N)CO)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA methyltransferase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Altretamine",
+   "pubchem_cid": 2123,
+   "smiles": "CN(C)C1=NC(=NC(=N1)N(C)C)N(C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Almonertinib (hydrochloride)",
+   "pubchem_cid": 137319707,
+   "smiles": "CN(C)CCN(C)C1=CC(=C(C=C1NC(=O)C=C)NC2=NC=CC(=N2)C3=CN(C4=CC=CC=C43)C5CC5)OC.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "AZD2858",
+   "pubchem_cid": 10138980,
+   "smiles": "CN1CCN(CC1)S(=O)(=O)C2=CC=C(C=C2)C3=CN=C(C(=N3)C(=O)NC4=CN=CC=C4)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "GSK3 inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Budesonide",
+   "pubchem_cid": 5281004,
+   "smiles": "CCCC1OC2CC3C4CCC5=CC(=O)C=CC5(C4C(CC3(C2(O1)C(=O)CO)C)O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucocorticoid receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Canagliflozin (hemihydrate)",
+   "pubchem_cid": 24997615,
+   "smiles": "CC1=C(C=C(C=C1)[C@H]2[C@@H]([C@H]([C@@H]([C@H](O2)CO)O)O)O)CC3=CC=C(S3)C4=CC=C(C=C4)F.CC1=C(C=C(C=C1)[C@H]2[C@@H]([C@H]([C@@H]([C@H](O2)CO)O)O)O)CC3=CC=C(S3)C4=CC=C(C=C4)F.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucose transporter inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Panobinostat",
+   "pubchem_cid": 6918837,
+   "smiles": "CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "HDAC inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Balsalazide (sodium hydrate)",
+   "pubchem_cid": 92044433,
+   "smiles": "C1=CC(=CC=C1C(=O)NCCC(=O)[O-])N=NC2=CC(=C(C=C2)[O-])C(=O)O.O.O.[Na+].[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "JAK/STAT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cobimetinib",
+   "pubchem_cid": 16222096,
+   "smiles": "C1CCNC(C1)C2(CN(C2)C(=O)C3=C(C(=C(C=C3)F)F)NC4=C(C=C(C=C4)I)F)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MEK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Everolimus",
+   "pubchem_cid": 6442177,
+   "smiles": "CC1CCC2CC(C(=CC=CC=CC(CC(C(=O)C(C(C(=CC(C(=O)CC(OC(=O)C3CCCCN3C(=O)C(=O)C1(O2)O)C(C)CC4CCC(C(C4)OC)OCCO)C)C)O)OC)C)C)C)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MTOR inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Docetaxel (Trihydrate)",
+   "pubchem_cid": 148123,
+   "smiles": "CC1=C2C(C(=O)C3(C(CC4C(C3C(C(C2(C)C)(CC1OC(=O)C(C(C5=CC=CC=C5)NC(=O)OC(C)(C)C)O)O)OC(=O)C6=CC=CC=C6)(CO4)OC(=O)C)O)C)O.O.O.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Microtubule inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cabozantinib (S-malate)",
+   "pubchem_cid": 25102846,
+   "smiles": "COC1=CC2=C(C=CN=C2C=C1OC)OC3=CC=C(C=C3)NC(=O)C4(CC4)C(=O)NC5=CC=C(C=C5)F.C(C(C(=O)O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "BI-78D3",
+   "pubchem_cid": 2747117,
+   "smiles": "C1COC2=C(O1)C=CC(=C2)N3C(=O)NN=C3SC4=NC=C(S4)[N+](=O)[O-]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Entrectinib",
+   "pubchem_cid": 25141092,
+   "smiles": "CN1CCN(CC1)C2=CC(=C(C=C2)C(=O)NC3=NNC4=C3C=C(C=C4)CC5=CC(=CC(=C5)F)F)NC6CCOCC6",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "BAY1125976",
+   "pubchem_cid": 70817911,
+   "smiles": "C1CC(C1)(C2=CC=C(C=C2)C3=C(N4C(=N3)C=CC(=N4)C(=O)N)C5=CC=CC=C5)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "PI3K/AKT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ixazomib",
+   "pubchem_cid": 25183872,
+   "smiles": "B(C(CC(C)C)NC(=O)CNC(=O)C1=C(C=CC(=C1)Cl)Cl)(O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Proteasome inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "ETC-206",
+   "pubchem_cid": 71766360,
+   "smiles": "C1COCCN1C(=O)C2=CC=C(C=C2)C3=CN4C(=NC=C4C5=CC=C(C=C5)C#N)C=C3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Protein synthesis inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Encorafenib",
+   "pubchem_cid": 50922675,
+   "smiles": "CC(C)N1C=C(C(=N1)C2=C(C(=CC(=C2)Cl)NS(=O)(=O)C)F)C3=NC(=NC=C3)NCC(C)NC(=O)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "RAF inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "BI-3406",
+   "pubchem_cid": 138911318,
+   "smiles": "CC1=NC2=CC(=C(C=C2C(=N1)NC(C)C3=CC(=CC(=C3)N)C(F)(F)F)OC4CCOC4)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "RAS inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Peretinoin",
+   "pubchem_cid": 6437836,
+   "smiles": "CC(=CCCC(=CCCC(=CC=CC(=CC(=O)O)C)C)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Retinoic receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sonidegib",
+   "pubchem_cid": 24775005,
+   "smiles": "CC1CN(CC(O1)C)C2=NC=C(C=C2)NC(=O)C3=CC=CC(=C3C)C4=CC=C(C=C4)OC(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Sonic inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Baicalin",
+   "pubchem_cid": 64982,
+   "smiles": "C1=CC=C(C=C1)C2=CC(=O)C3=C(C(=C(C=C3O2)OC4C(C(C(C(O4)C(=O)O)O)O)O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "(S)-Crizotinib",
+   "pubchem_cid": 56671814,
+   "smiles": "CC(C1=C(C=CC(=C1Cl)F)Cl)OC2=C(N=CC(=C2)C3=CN(N=C3)C4CCNCC4)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Torasemide",
+   "pubchem_cid": 41781,
+   "smiles": "CC1=CC(=CC=C1)NC2=C(C=NC=C2)S(=O)(=O)NC(=O)NC(C)C",
+   "source": "atlas/custom-tahoe-a549-torasemide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "8-Hydroxyquinoline",
+   "pubchem_cid": 1923,
+   "smiles": "C1=CC2=C(C(=C1)O)N=CC=C2",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Clonidine (hydrochloride)",
+   "pubchem_cid": 20179,
+   "smiles": "C1CN=C(N1)NC2=C(C=CC=C2Cl)Cl.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Darolutamide",
+   "pubchem_cid": 67171867,
+   "smiles": "CC(CN1C=CC(=N1)C2=CC(=C(C=C2)C#N)Cl)NC(=O)C3=NNC(=C3)C(C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Androgen receptor antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dinaciclib",
+   "pubchem_cid": 46926350,
+   "smiles": "CCC1=C2N=C(C=C(N2N=C1)NCC3=C[N+](=CC=C3)[O-])N4CCCCC4CCO",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "CDK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Gallic acid (hydrate)",
+   "pubchem_cid": 24721416,
+   "smiles": "C1=C(C=C(C(=C1O)O)O)C(=O)O.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Procainamide (hydrochloride)",
+   "pubchem_cid": 66068,
+   "smiles": "CCN(CC)CCNC(=O)C1=CC=C(C=C1)N.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA methyltransferase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Amsacrine",
+   "pubchem_cid": 2179,
+   "smiles": "COC1=C(C=CC(=C1)NS(=O)(=O)C)NC2=C3C=CC=CC3=NC4=CC=CC=C42",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Almonertinib (mesylate)",
+   "pubchem_cid": 162368359,
+   "smiles": "CN(C)CCN(C)C1=CC(=C(C=C1NC(=O)C=C)NC2=NC=CC(=N2)C3=CN(C4=CC=CC=C43)C5CC5)OC.CS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "CP21R7",
+   "pubchem_cid": 5327711,
+   "smiles": "CN1C=C(C2=CC=CC=C21)C3=C(C(=O)NC3=O)C4=CC(=CC=C4)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "GSK3 inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dexamethasone",
+   "pubchem_cid": 5743,
+   "smiles": "CC1CC2C3CCC4=CC(=O)C=CC4(C3(C(CC2(C1(C(=O)CO)O)C)O)F)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucocorticoid receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dapagliflozin",
+   "pubchem_cid": 9887712,
+   "smiles": "CCOC1=CC=C(C=C1)CC2=C(C=CC(=C2)C3C(C(C(C(O3)CO)O)O)O)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucose transporter inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tucidinostat",
+   "pubchem_cid": 12136798,
+   "smiles": "C1=CC(=CN=C1)C=CC(=O)NCC2=CC=C(C=C2)C(=O)NC3=C(C=C(C=C3)F)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "HDAC inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fedratinib (hydrochloride hydrate)",
+   "pubchem_cid": 67517580,
+   "smiles": "CC1=CN=C(N=C1NC2=CC(=CC=C2)S(=O)(=O)NC(C)(C)C)NC3=CC=C(C=C3)OCCN4CCCC4.O.Cl.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "JAK/STAT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "TAK-733",
+   "pubchem_cid": 24963252,
+   "smiles": "CN1C2=C(C(=C(C1=O)F)NC3=C(C=C(C=C3)I)F)C(=O)N(C=N2)CC(CO)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MEK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "LY-2584702 (tosylate salt)",
+   "pubchem_cid": 46205871,
+   "smiles": "CC1=CC=C(C=C1)S(=O)(=O)O.CN1C=C(N=C1C2CCN(CC2)C3=NC=NC4=C3C=NN4)C5=CC(=C(C=C5)F)C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MTOR inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Mebendazole",
+   "pubchem_cid": 4030,
+   "smiles": "COC(=O)NC1=NC2=C(N1)C=C(C=C2)C(=O)C3=CC=CC=C3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Microtubule inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "crizotinib",
+   "pubchem_cid": 11626560,
+   "smiles": "CC(C1=C(C=CC(=C1Cl)F)Cl)OC2=C(N=CC(=C2)C3=CN(N=C3)C4CCNCC4)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "ERK5-IN-2",
+   "pubchem_cid": 118959080,
+   "smiles": "C1=CC(=C(C(=C1)Br)C(=O)C2=CNC(=C2)C(=O)NC3=CN=CC=C3)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Erdafitinib",
+   "pubchem_cid": 67462786,
+   "smiles": "CC(C)NCCN(C1=CC2=NC(=CN=C2C=C1)C3=CN(N=C3)C)C4=CC(=CC(=C4)OC)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bimiralisib",
+   "pubchem_cid": 58507717,
+   "smiles": "C1COCCN1C2=NC(=NC(=N2)C3=CN=C(C=C3C(F)(F)F)N)N4CCOCC4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "PI3K/AKT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ixazomib citrate",
+   "pubchem_cid": 56844015,
+   "smiles": "B1(OC(=O)C(O1)(CC(=O)O)CC(=O)O)C(CC(C)C)NC(=O)CNC(=O)C2=C(C=CC(=C2)Cl)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Proteasome inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Harringtonine",
+   "pubchem_cid": 276389,
+   "smiles": "CC(C)(CCC(CC(=O)OC)(C(=O)OC1C2C3=CC4=C(C=C3CCN5C2(CCC5)C=C1OC)OCO4)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Protein synthesis inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vemurafenib",
+   "pubchem_cid": 42611257,
+   "smiles": "CCCS(=O)(=O)NC1=C(C(=C(C=C1)F)C(=O)C2=CNC3=C2C=C(C=N3)C4=CC=C(C=C4)Cl)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "RAF inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lonafarnib",
+   "pubchem_cid": 148195,
+   "smiles": "C1CN(CCC1CC(=O)N2CCC(CC2)C3C4=C(CCC5=C3N=CC(=C5)Br)C=C(C=C4Br)Cl)C(=O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "RAS inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Retinoic acid",
+   "pubchem_cid": 444795,
+   "smiles": "CC1=C(C(CCC1)(C)C)C=CC(=CC=CC(=CC(=O)O)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Retinoic receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vismodegib",
+   "pubchem_cid": 24776445,
+   "smiles": "CS(=O)(=O)C1=CC(=C(C=C1)C(=O)NC2=CC(=C(C=C2)Cl)C3=CC=CC=N3)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Sonic inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cinacalcet",
+   "pubchem_cid": 156419,
+   "smiles": "CC(C1=CC=CC2=CC=CC=C21)NCCCC3=CC(=CC=C3)C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Abiraterone acetate",
+   "pubchem_cid": 9821849,
+   "smiles": "CC(=O)OC1CCC2(C3CCC4(C(C3CC=C2C1)CC=C4C5=CN=CC=C5)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bumetanide",
+   "pubchem_cid": 2471,
+   "smiles": "CCCCNC1=C(C(=CC(=C1)C(=O)O)S(=O)(=O)N)OC2=CC=CC=C2",
+   "source": "atlas/custom-tahoe-a549-bumetanide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Adenine",
+   "pubchem_cid": 190,
+   "smiles": "C1=NC2=NC=NC(=C2N1)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dexmedetomidine",
+   "pubchem_cid": 5311068,
+   "smiles": "CC1=C(C(=CC=C1)C(C)C2=CN=CN2)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Flutamide",
+   "pubchem_cid": 3397,
+   "smiles": "CC(C)C(=O)NC1=CC(=C(C=C1)[N+](=O)[O-])C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Androgen receptor antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "palbociclib",
+   "pubchem_cid": 5330286,
+   "smiles": "CC1=C(C(=O)N(C2=NC(=NC=C12)NC3=NC=C(C=C3)N4CCNCC4)C5CCCC5)C(=O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "CDK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Meloxicam",
+   "pubchem_cid": 54677470,
+   "smiles": "CC1=CN=C(S1)NC(=O)C2=C(C3=CC=CC=C3S(=O)(=O)N2C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "γ-Oryzanol",
+   "pubchem_cid": 5282164,
+   "smiles": "C[C@H](CCC=C(C)C)[C@H]1CC[C@@]2([C@@]1(CC[C@]34[C@H]2CC[C@@H]5[C@]3(C4)CC[C@@H](C5(C)C)OC(=O)/C=C/C6=CC(=C(C=C6)O)OC)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA methyltransferase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "AZD-7648",
+   "pubchem_cid": 135151360,
+   "smiles": "CC1=CC2=NC=NN2C=C1NC3=NC=C4C(=N3)N(C(=O)N4C)C5CCOCC5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Capmatinib",
+   "pubchem_cid": 25145656,
+   "smiles": "CNC(=O)C1=C(C=C(C=C1)C2=NN3C(=CN=C3N=C2)CC4=CC5=C(C=C4)N=CC=C5)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "LY2090314",
+   "pubchem_cid": 10029385,
+   "smiles": "C1CCN(CC1)C(=O)N2CCN3C=C(C4=CC(=CC(=C43)C2)F)C5=C(C(=O)NC5=O)C6=CN=C7N6C=CC=C7",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "GSK3 inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Methylprednisolone succinate",
+   "pubchem_cid": 16923,
+   "smiles": "CC1CC2C3CCC(C3(CC(C2C4(C1=CC(=O)C=C4)C)O)C)(C(=O)COC(=O)CCC(=O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucocorticoid receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dapagliflozin ((2S)-1,2-propanediol, hydrate)",
+   "pubchem_cid": 24906252,
+   "smiles": "CCOC1=CC=C(C=C1)CC2=C(C=CC(=C2)C3C(C(C(C(O3)CO)O)O)O)Cl.CC(CO)O.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucose transporter inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Filgotinib",
+   "pubchem_cid": 49831257,
+   "smiles": "C1CC1C(=O)NC2=NN3C(=N2)C=CC=C3C4=CC=C(C=C4)CN5CCS(=O)(=O)CC5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "JAK/STAT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Trametinib",
+   "pubchem_cid": 11707110,
+   "smiles": "CC1=C2C(=C(N(C1=O)C)NC3=C(C=C(C=C3)I)F)C(=O)N(C(=O)N2C4=CC=CC(=C4)NC(=O)C)C5CC5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MEK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rapamycin",
+   "pubchem_cid": 5284616,
+   "smiles": "CC1CCC2CC(C(=CC=CC=CC(CC(C(=O)C(C(C(=CC(C(=O)CC(OC(=O)C3CCCCN3C(=O)C(=O)C1(O2)O)C(C)CC4CCC(C(C4)OC)O)C)C)O)OC)C)C)C)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MTOR inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Paclitaxel",
+   "pubchem_cid": 36314,
+   "smiles": "CC1=C2C(C(=O)C3(C(CC4C(C3C(C(C2(C)C)(CC1OC(=O)C(C(C5=CC=CC=C5)NC(=O)C6=CC=CC=C6)O)O)OC(=O)C7=CC=CC=C7)(CO4)OC(=O)C)O)C)OC(=O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Microtubule inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Crizotinib (hydrochloride)",
+   "pubchem_cid": 71576688,
+   "smiles": "CC(C1=C(C=CC(=C1Cl)F)Cl)OC2=C(N=CC(=C2)C3=CN(N=C3)C4CCNCC4)N.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "LJI308",
+   "pubchem_cid": 118704762,
+   "smiles": "C1COCCN1C2=CC=C(C=C2)C3=C(C=NC=C3)C4=CC(=C(C(=C4)F)O)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ferulic acid",
+   "pubchem_cid": 445858,
+   "smiles": "COC1=C(C=CC(=C1)C=CC(=O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Capivasertib",
+   "pubchem_cid": 25227436,
+   "smiles": "C1CN(CCC1(C(=O)NC(CCO)C2=CC=C(C=C2)Cl)N)C3=NC=NC4=C3C=CN4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "PI3K/AKT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Homoharringtonine",
+   "pubchem_cid": 285033,
+   "smiles": "CC(C)(CCCC(CC(=O)OC)(C(=O)OC1C2C3=CC4=C(C=C3CCN5C2(CCC5)C=C1OC)OCO4)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Protein synthesis inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "RMC-6236",
+   "pubchem_cid": 164726578,
+   "smiles": "CCN1C2=C3C=C(C=C2)C4=CSC(=N4)CC(C(=O)N5CCCC(N5)C(=O)OCC(CC3=C1C6=C(N=CC(=C6)N7CCN(CC7)C)C(C)OC)(C)C)NC(=O)C8CC8C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "RAS inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tazarotene",
+   "pubchem_cid": 5381,
+   "smiles": "CCOC(=O)C1=CN=C(C=C1)C#CC2=CC3=C(C=C2)SCCC3(C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Retinoic receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dimethyl fumarate",
+   "pubchem_cid": 637568,
+   "smiles": "COC(=O)C=CC(=O)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Aliskiren",
+   "pubchem_cid": 5493444,
+   "smiles": "CC(C)C(CC1=CC(=C(C=C1)OC)OCCCOC)CC(C(CC(C(C)C)C(=O)NCC(C)(C)C(=O)N)O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Furosemide",
+   "pubchem_cid": 3440,
+   "smiles": "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl",
+   "source": "atlas/custom-tahoe-a549-furosemide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Adenosine",
+   "pubchem_cid": 60961,
+   "smiles": "C1=NC(=C2C(=N1)N(C=N2)C3C(C(C(O3)CO)O)O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Indacaterol (maleate)",
+   "pubchem_cid": 9827599,
+   "smiles": "CCC1=C(C=C2CC(CC2=C1)NCC(C3=C4C=CC(=O)NC4=C(C=C3)O)O)CC.C(=CC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ribociclib",
+   "pubchem_cid": 44631912,
+   "smiles": "CN(C)C(=O)C1=CC2=CN=C(N=C2N1C3CCCC3)NC4=NC=C(C=C4)N5CCNCC5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "CDK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Naproxen",
+   "pubchem_cid": 156391,
+   "smiles": "CC(C1=CC2=C(C=C1)C=C(C=C2)OC)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bendamustine",
+   "pubchem_cid": 65628,
+   "smiles": "CN1C2=C(C=C(C=C2)N(CCCl)CCCl)N=C1CCCC(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Erlotinib",
+   "pubchem_cid": 176870,
+   "smiles": "COCCOC1=C(C=C2C(=C1)C(=NC=N2)NC3=CC=CC(=C3)C#C)OCCOC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Triamcinolone",
+   "pubchem_cid": 31307,
+   "smiles": "CC12CC(C3(C(C1CC(C2(C(=O)CO)O)O)CCC4=CC(=O)C=CC43C)F)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Glucocorticoid receptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tofacitinib",
+   "pubchem_cid": 9926791,
+   "smiles": "CC1CCN(CC1N(C)C2=NC=NC3=C2C=CN3)C(=O)CC#N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "JAK/STAT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sapanisertib",
+   "pubchem_cid": 45375953,
+   "smiles": "CC(C)N1C2=NC=NC(=C2C(=N1)C3=CC4=C(C=C3)OC(=N4)N)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MTOR inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tubulin inhibitor 6",
+   "pubchem_cid": 2359994,
+   "smiles": "COC1=CC=C(C=C1)C(=O)N2C3=CC=CC=C3SC4=C2C=C(C=C4)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Microtubule inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pexidartinib (hydrochloride)",
+   "pubchem_cid": 73053710,
+   "smiles": "C1=CC(=NC=C1CC2=CNC3=C2C=C(C=N3)Cl)NCC4=CN=C(C=C4)C(F)(F)F.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "MK-8353",
+   "pubchem_cid": 58282870,
+   "smiles": "CC(C)OC1=NC=C(C=C1)C2=NNC3=C2C=C(C=C3)NC(=O)C4(CCN(C4)CC(=O)N5CCC(=CC5)C6=CC=C(C=C6)C7=NN(C=N7)C)SC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Flumatinib (mesylate)",
+   "pubchem_cid": 46910592,
+   "smiles": "CC1=C(C=C(C=N1)NC(=O)C2=CC(=C(C=C2)CN3CCN(CC3)C)C(F)(F)F)NC4=NC=CC(=N4)C5=CN=CC=C5.CS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "GSK1059615",
+   "pubchem_cid": 23582824,
+   "smiles": "C1=CC2=NC=CC(=C2C=C1C=C3C(=O)NC(=O)S3)C4=CC=NC=C4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "PI3K/AKT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "SBI-0640756",
+   "pubchem_cid": 121241171,
+   "smiles": "C1=CC=C(C=C1)C2=C(C(=O)NC3=C2C=C(C=C3)Cl)C(=O)C=CC4=CC(=CN=C4)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Protein synthesis inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "DT-061",
+   "pubchem_cid": 91885558,
+   "smiles": "C1CC(C(C(C1)N2C3=CC=CC=C3OC4=CC=CC=C42)O)NS(=O)(=O)C5=CC=C(C=C5)OC(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Allopurinol",
+   "pubchem_cid": 135401907,
+   "smiles": "C1=NNC2=C1C(=O)NC=N2",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Metolazone",
+   "pubchem_cid": 4170,
+   "smiles": "CC1NC2=CC(=C(C=C2C(=O)N1C3=CC=CC=C3C)S(=O)(=O)N)Cl",
+   "source": "atlas/custom-tahoe-a549-metolazone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Allantoin",
+   "pubchem_cid": 204,
+   "smiles": "C1(C(=O)NC(=O)N1)NC(=O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Norepinephrine (hydrochloride)",
+   "pubchem_cid": 11672905,
+   "smiles": "C1=CC(=C(C=C1C(CN)O)O)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Nimesulide",
+   "pubchem_cid": 4495,
+   "smiles": "CS(=O)(=O)NC1=C(C=C(C=C1)[N+](=O)[O-])OC2=CC=CC=C2",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Busulfan",
+   "pubchem_cid": 2478,
+   "smiles": "CS(=O)(=O)OCCCCOS(=O)(=O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Gefitinib",
+   "pubchem_cid": 123631,
+   "smiles": "COC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)OCCCN4CCOCC4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tofacitinib (citrate)",
+   "pubchem_cid": 10174505,
+   "smiles": "CC1CCN(CC1N(C)C2=NC=NC3=C2C=CN3)C(=O)CC#N.C(C(=O)O)C(CC(=O)O)(C(=O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "JAK/STAT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Temsirolimus",
+   "pubchem_cid": 6918289,
+   "smiles": "CC1CCC2CC(C(=CC=CC=CC(CC(C(=O)C(C(C(=CC(C(=O)CC(OC(=O)C3CCCCN3C(=O)C(=O)C1(O2)O)C(C)CC4CCC(C(C4)OC)OC(=O)C(C)(CO)CO)C)C)O)OC)C)C)C)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MTOR inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vinblastine (sulfate)",
+   "pubchem_cid": 5388983,
+   "smiles": "CCC1(CC2CC(C3=C(CCN(C2)C1)C4=CC=CC=C4N3)(C5=C(C=C6C(=C5)C78CCN9C7C(C=CC9)(C(C(C8N6C)(C(=O)OC)O)OC(=O)C)CC)OC)C(=O)OC)O.OS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Microtubule inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ponatinib",
+   "pubchem_cid": 24826799,
+   "smiles": "CC1=C(C=C(C=C1)C(=O)NC2=CC(=C(C=C2)CN3CCN(CC3)C)C(F)(F)F)C#CC4=CN=C5N4N=CC=C5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "NG25",
+   "pubchem_cid": 53340664,
+   "smiles": "CCN1CCN(CC1)CC2=C(C=C(C=C2)NC(=O)C3=CC(=C(C=C3)C)OC4=C5C=CNC5=NC=C4)C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fostamatinib (disodium hexahydrate)",
+   "pubchem_cid": 146673142,
+   "smiles": "CC1(C(=O)N(C2=C(O1)C=CC(=N2)NC3=NC(=NC=C3F)NC4=CC(=C(C(=C4)OC)OC)OC)COP(=O)([O-])[O-])C.O.O.O.O.O.O.[Na+].[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ipatasertib",
+   "pubchem_cid": 24788740,
+   "smiles": "CC1CC(C2=C1C(=NC=N2)N3CCN(CC3)C(=O)C(CNC(C)C)C4=CC=C(C=C4)Cl)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "PI3K/AKT inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tomivosertib",
+   "pubchem_cid": 118598754,
+   "smiles": "CC1=C2C(=O)NC3(N2C(=O)C(=C1)NC4=NC=NC(=C4)N)CCCCC3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Protein synthesis inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "EX229",
+   "pubchem_cid": 45256693,
+   "smiles": "CC1=C(C=C(C=C1)OC2=NC3=C(N2)C=C(C(=C3)C4=CC5=C(C=C4)N(C=C5)C)Cl)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Anastrozole",
+   "pubchem_cid": 2187,
+   "smiles": "CC(C)(C#N)C1=CC(=CC(=C1)CN2C=NC=N2)C(C)(C)C#N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Chlorthalidone",
+   "pubchem_cid": 2732,
+   "smiles": "C1=CC=C2C(=C1)C(=O)NC2(C3=CC(=C(C=C3)Cl)S(=O)(=O)N)O",
+   "source": "atlas/custom-tahoe-a549-chlorthalidone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Anethole trithione",
+   "pubchem_cid": 2194,
+   "smiles": "COC1=CC=C(C=C1)C2=CC(=S)SS2",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Phenylephrine (hydrochloride)",
+   "pubchem_cid": 5284443,
+   "smiles": "CNCC(C1=CC(=CC=C1)O)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Oxaprozin",
+   "pubchem_cid": 4614,
+   "smiles": "C1=CC=C(C=C1)C2=C(OC(=N2)CCC(=O)O)C3=CC=CC=C3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Clofarabine",
+   "pubchem_cid": 119182,
+   "smiles": "C1=NC2=C(N=C(N=C2N1C3C(C(C(O3)CO)O)F)Cl)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lapatinib ditosylate",
+   "pubchem_cid": 11557040,
+   "smiles": "CC1=CC=C(C=C1)S(=O)(=O)O.CC1=CC=C(C=C1)S(=O)(=O)O.CS(=O)(=O)CCNCC1=CC=C(O1)C2=CC3=C(C=C2)N=CN=C3NC4=CC(=C(C=C4)OCC5=CC(=CC=C5)F)Cl.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Torkinib",
+   "pubchem_cid": 135565635,
+   "smiles": "CC(C)N1C2=NC=NC(=C2C(=N1)C3=CC4=C(N3)C=CC(=C4)O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "MTOR inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "vincristine",
+   "pubchem_cid": 249332,
+   "smiles": "CCC1(CC2CC(C3=C(CCN(C2)C1)C4=CC=CC=C4N3)(C5=C(C=C6C(=C5)C78CCN9C7C(C=CC9)(C(C(C8N6C=O)(C(=O)OC)O)OC(=O)C)CC)OC)C(=O)OC)O.OS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Microtubule inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Regorafenib",
+   "pubchem_cid": 11167602,
+   "smiles": "CNC(=O)C1=NC=CC(=C1)OC2=CC(=C(C=C2)NC(=O)NC3=CC(=C(C=C3)Cl)C(F)(F)F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "OTS514",
+   "pubchem_cid": 67448836,
+   "smiles": "CC1=CC(=C(C2=C1NC(=O)C3=C2C=CS3)C4=CC=C(C=C4)C(C)CN)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Futibatinib",
+   "pubchem_cid": 71621331,
+   "smiles": "COC1=CC(=CC(=C1)C#CC2=NN(C3=NC=NC(=C23)N)C4CCN(C4)C(=O)C=C)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Goserelin (acetate)",
+   "pubchem_cid": 16052011,
+   "smiles": "CC(C)CC(C(=O)NC(CCCN=C(N)N)C(=O)N1CCCC1C(=O)NNC(=O)N)NC(=O)C(COC(C)(C)C)NC(=O)C(CC2=CC=C(C=C2)O)NC(=O)C(CO)NC(=O)C(CC3=CNC4=CC=CC=C43)NC(=O)C(CC5=CN=CN5)NC(=O)C6CCC(=O)N6.CC(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Aprepitant",
+   "pubchem_cid": 135413536,
+   "smiles": "CC(C1=CC(=CC(=C1)C(F)(F)F)C(F)(F)F)OC2C(N(CCO2)CC3=NNC(=O)N3)C4=CC=C(C=C4)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Indapamide",
+   "pubchem_cid": 3702,
+   "smiles": "CC1CC2=CC=CC=C2N1NC(=O)C3=CC(=C(C=C3)Cl)S(=O)(=O)N",
+   "source": "atlas/custom-tahoe-a549-indapamide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "APTO-253",
+   "pubchem_cid": 11960271,
+   "smiles": "CC1=C(C2=C(N1)C=CC(=C2)F)C3=NC4=C5C=CC=NC5=C6C(=C4N3)C=CC=N6",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vilanterol",
+   "pubchem_cid": 10184665,
+   "smiles": "C1=CC(=C(C(=C1)Cl)COCCOCCCCCCNCC(C2=CC(=C(C=C2)O)CO)O)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Adrenoceptor agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Piroxicam",
+   "pubchem_cid": 54676228,
+   "smiles": "CN1C(=C(C2=CC=CC=C2S1(=O)=O)O)C(=O)NC3=CC=CC=N3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cytarabine",
+   "pubchem_cid": 6253,
+   "smiles": "C1=CN(C(=O)N=C1N)C2C(C(C(O2)CO)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Neratinib",
+   "pubchem_cid": 9915743,
+   "smiles": "CCOC1=C(C=C2C(=C1)N=CC(=C2NC3=CC(=C(C=C3)OCC4=CC=CC=N4)Cl)C#N)NC(=O)C=CCN(C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sulfatinib",
+   "pubchem_cid": 52920501,
+   "smiles": "CC1=CC2=C(N1)C=CC(=C2)OC3=NC(=NC=C3)NC4=CC=CC(=C4)CS(=O)(=O)NCCN(C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "PF-06260933",
+   "pubchem_cid": 118701008,
+   "smiles": "C1=CC(=CC=C1C2=C(N=CC(=C2)C3=CN=C(C=C3)N)N)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Infigratinib",
+   "pubchem_cid": 53235510,
+   "smiles": "CCN1CCN(CC1)C2=CC=C(C=C2)NC3=CC(=NC=N3)N(C)C(=O)NC4=C(C(=CC(=C4Cl)OC)OC)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Imiquimod (hydrochloride)",
+   "pubchem_cid": 13982876,
+   "smiles": "CC(C)CN1C=NC2=C1C3=CC=CC=C3N=C2N.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Arbutin",
+   "pubchem_cid": 440936,
+   "smiles": "C1=CC(=CC=C1O)OC2C(C(C(C(O2)CO)O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Chlorothiazide",
+   "pubchem_cid": 2720,
+   "smiles": "C1=C2C(=CC(=C1Cl)S(=O)(=O)N)S(=O)(=O)N=CN2",
+   "source": "atlas/custom-tahoe-a549-chlorothiazide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Artemether",
+   "pubchem_cid": 68911,
+   "smiles": "CC1CCC2C(C(OC3C24C1CCC(O3)(OO4)C)OC)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Salicylic acid",
+   "pubchem_cid": 338,
+   "smiles": "C1=CC=C(C(=C1)C(=O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cytarabine (hydrochloride)",
+   "pubchem_cid": 6252,
+   "smiles": "C1=CN(C(=O)N=C1N)C2C(C(C(O2)CO)O)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Neratinib (maleate)",
+   "pubchem_cid": 67307512,
+   "smiles": "CCOC1=C(C=C2C(=C1)N=CC(=C2NC3=CC(=C(C=C3)OCC4=CC=CC=N4)Cl)C#N)NC(=O)C=CCN(C)C.C(=CC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sunitinib",
+   "pubchem_cid": 5329102,
+   "smiles": "CCN(CC)CCNC(=O)C1=C(NC(=C1C)C=C2C3=C(C=CC(=C3)F)NC2=O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "PH-797804",
+   "pubchem_cid": 22049997,
+   "smiles": "CC1=C(C=C(C=C1)C(=O)NC)N2C(=CC(=C(C2=O)Br)OCC3=C(C=C(C=C3)F)F)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Larotrectinib",
+   "pubchem_cid": 46188928,
+   "smiles": "C1CC(N(C1)C2=NC3=C(C=NN3C=C2)NC(=O)N4CCC(C4)O)C5=C(C=CC(=C5)F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Imiquimod (maleate)",
+   "pubchem_cid": 11595577,
+   "smiles": "CC(C)CN1C=NC2=C1C3=CC=CC=C3N=C2N.C(=CC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ataluren",
+   "pubchem_cid": 11219835,
+   "smiles": "C1=CC=C(C(=C1)C2=NC(=NO2)C3=CC(=CC=C3)C(=O)O)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Hydrochlorothiazide",
+   "pubchem_cid": 3639,
+   "smiles": "C1NC2=CC(=C(C=C2S(=O)(=O)N1)S(=O)(=O)N)Cl",
+   "source": "atlas/custom-tahoe-a549-hydrochlorothiazide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Azithromycin (hydrate)",
+   "pubchem_cid": 3033819,
+   "smiles": "CCC1C(C(C(N(CC(CC(C(C(C(C(C(=O)O1)C)OC2CC(C(C(O2)C)O)(C)OC)C)OC3C(C(CC(O3)C)N(C)C)O)(C)O)C)C)C)O)(C)O.O.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sodium Salicylate",
+   "pubchem_cid": 16760658,
+   "smiles": "C1=CC=C(C(=C1)C(=O)[O-])O.[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Doxorubicin (hydrochloride)",
+   "pubchem_cid": 443939,
+   "smiles": "CC1C(C(CC(O1)OC2CC(CC3=C2C(=C4C(=C3O)C(=O)C5=C(C4=O)C(=CC=C5)OC)O)(C(=O)CO)O)N)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Osimertinib (mesylate)",
+   "pubchem_cid": 78357807,
+   "smiles": "CN1C=C(C2=CC=CC=C21)C3=NC(=NC=C3)NC4=C(C=C(C(=C4)NC(=O)C=C)N(C)CCN(C)C)OC.CS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vandetanib",
+   "pubchem_cid": 3081361,
+   "smiles": "CN1CCC(CC1)COC2=C(C=C3C(=C2)N=CN=C3NC4=C(C=C(C=C4)Br)F)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Multi-TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ralimetinib dimesylate",
+   "pubchem_cid": 11570805,
+   "smiles": "CC(C)(C)CN1C2=C(C=CC(=N2)C3=C(N=C(N3)C(C)(C)C)C4=CC=C(C=C4)F)N=C1N.CS(=O)(=O)O.CS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Larotrectinib sulfate",
+   "pubchem_cid": 67330085,
+   "smiles": "C1CC(N(C1)C2=NC3=C(C=NN3C=C2)NC(=O)N4CCC(C4)O)C5=C(C=CC(=C5)F)F.OS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "MK-3903",
+   "pubchem_cid": 45256689,
+   "smiles": "CC1=C(C=C(C=C1)OC2=NC3=C(N2)C=C(C(=C3)C4=CC=C(C=C4)C5=CC=CC=C5)Cl)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Atazanavir (sulfate)",
+   "pubchem_cid": 158550,
+   "smiles": "CC(C)(C)C(C(=O)NC(CC1=CC=CC=C1)C(CN(CC2=CC=C(C=C2)C3=CC=CC=N3)NC(=O)C(C(C)(C)C)NC(=O)OC)O)NC(=O)OC.OS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Methazolamide",
+   "pubchem_cid": 4100,
+   "smiles": "CC(=O)N=C1N(N=C(S1)S(=O)(=O)N)C",
+   "source": "atlas/custom-tahoe-a549-methazolamide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Berberine (chloride hydrate)",
+   "pubchem_cid": 155074,
+   "smiles": "COC1=C(C2=C[N+]3=C(C=C2C=C1)C4=CC5=C(C=C4CC3)OCO5)OC.O.[Cl-]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tolmetin",
+   "pubchem_cid": 5509,
+   "smiles": "CC1=CC=C(C=C1)C(=O)C2=CC=C(N2C)CC(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Epirubicin (hydrochloride)",
+   "pubchem_cid": 65348,
+   "smiles": "CC1C(C(CC(O1)OC2CC(CC3=C2C(=C4C(=C3O)C(=O)C5=C(C4=O)C(=CC=C5)OC)O)(C(=O)CO)O)N)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Simotinib",
+   "pubchem_cid": 16735117,
+   "smiles": "COC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)OCCN4CC5(CC5)C6(C4)OCCO6",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Temuterkib",
+   "pubchem_cid": 121408882,
+   "smiles": "CC1(C2=C(C=C(S2)C3=NC(=NC=C3)NC4=CC=NN4C)C(=O)N1CCN5CCOCC5)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other MAPK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pemigatinib",
+   "pubchem_cid": 86705695,
+   "smiles": "CCN1C2=C3C=C(NC3=NC=C2CN(C1=O)C4=C(C(=CC(=C4F)OC)OC)F)CN5CCOCC5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Oleic acid",
+   "pubchem_cid": 445639,
+   "smiles": "CCCCCCCCC=CCCCCCCCC(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Auranofin",
+   "pubchem_cid": 24199313,
+   "smiles": "CCP(CC)CC.CC(=O)OCC1C(C(C(C(O1)[S-])OC(=O)C)OC(=O)C)OC(=O)C.[Au+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Acetazolamide",
+   "pubchem_cid": 1986,
+   "smiles": "CC(=O)NC1=NN=C(S1)S(=O)(=O)N",
+   "source": "atlas/custom-tahoe-a549-acetazolamide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bergenin",
+   "pubchem_cid": 66065,
+   "smiles": "COC1=C(C=C2C(=C1O)C3C(C(C(C(O3)CO)O)O)OC2=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Valdecoxib",
+   "pubchem_cid": 119607,
+   "smiles": "CC1=C(C(=NO1)C2=CC=CC=C2)C3=CC=C(C=C3)S(=O)(=O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Cyclooxygenase inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Gemcitabine",
+   "pubchem_cid": 60750,
+   "smiles": "C1=CN(C(=O)N=C1N)C2C(C(C(O2)CO)O)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tucatinib",
+   "pubchem_cid": 51039094,
+   "smiles": "CC1=C(C=CC(=C1)NC2=NC=NC3=C2C=C(C=C3)NC4=NC(CO4)(C)C)OC5=CC6=NC=NN6C=C5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "EGFR/ERBB inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pralsetinib",
+   "pubchem_cid": 129073603,
+   "smiles": "CC1=CC(=NN1)NC2=NC(=NC(=C2)C)C3CCC(CC3)(C(=O)NC(C)C4=CN=C(C=C4)N5C=C(C=N5)F)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pasireotide (acetate)",
+   "pubchem_cid": 72205932,
+   "smiles": "CC(=O)O.C1C(CN2C1C(=O)NC(C(=O)NC(C(=O)NC(C(=O)NC(C(=O)NC(C2=O)CC3=CC=CC=C3)CC4=CC=C(C=C4)OCC5=CC=CC=C5)CCCCN)CC6=CNC7=CC=CC=C76)C8=CC=CC=C8)OC(=O)NCCN",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "AZD1390",
+   "pubchem_cid": 126689157,
+   "smiles": "CC(C)N1C2=C(C=NC3=CC(=C(C=C32)C4=CN=C(C=C4)OCCCN5CCCCC5)F)N(C1=O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sulfasalazine",
+   "pubchem_cid": 5339,
+   "smiles": "C1=CC=NC(=C1)NS(=O)(=O)C2=CC=C(C=C2)N=NC3=CC(=C(C=C3)O)C(=O)O",
+   "source": "atlas/custom-tahoe-a549-sulfasalazine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bimatoprost",
+   "pubchem_cid": 5311027,
+   "smiles": "CCNC(=O)CCCC=CCC1C(CC(C1C=CC(CCC2=CC=CC=C2)O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Hydroxyurea",
+   "pubchem_cid": 3657,
+   "smiles": "C(=O)(N)NO",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Radotinib",
+   "pubchem_cid": 16063245,
+   "smiles": "CC1=C(C=C(C=C1)C(=O)NC2=CC(=CC(=C2)C(F)(F)F)N3C=C(N=C3)C)NC4=NC=CC(=N4)C5=NC=CN=C5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pioglitazone",
+   "pubchem_cid": 4829,
+   "smiles": "CCC1=CN=C(C=C1)CCOC2=CC=C(C=C2)CC3C(=O)NC(=O)S3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Belumosudil",
+   "pubchem_cid": 11950170,
+   "smiles": "CC(C)NC(=O)COC1=CC=CC(=C1)C2=NC3=CC=CC=C3C(=N2)NC4=CC5=C(C=C4)NN=C5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "5-((4-((2-Carboxyethyl)carbamoyl)phenyl)diazenyl)-2-hydroxybenzoic acid",
+   "pubchem_cid": 54585,
+   "smiles": "C1=CC(=CC=C1C(=O)NCCC(=O)O)N=NC2=CC(=C(C=C2)O)C(=O)O",
+   "source": "atlas/custom-tahoe-a549-5-4-2-carboxyethyl-carba-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Brivudine",
+   "pubchem_cid": 446727,
+   "smiles": "C1C(C(OC1N2C=C(C(=O)NC2=O)C=CBr)CO)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Idarubicin (hydrochloride)",
+   "pubchem_cid": 636362,
+   "smiles": "CC1C(C(CC(O1)OC2CC(CC3=C2C(=C4C(=C3O)C(=O)C5=CC=CC=C5C4=O)O)(C(=O)C)O)N)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tirabrutinib",
+   "pubchem_cid": 54755438,
+   "smiles": "CC#CC(=O)N1CCC(C1)N2C3=NC=NC(=C3N(C2=O)C4=CC=C(C=C4)OC5=CC=CC=C5)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Thymol",
+   "pubchem_cid": 6989,
+   "smiles": "CC1=CC(=C(C=C1)C(C)C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "activator/agonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Belumosudil (mesylate)",
+   "pubchem_cid": 146681181,
+   "smiles": "CC(C)NC(=O)COC1=CC=CC(=C1)C2=NC3=CC=CC=C3C(=N2)NC4=CC5=C(C=C4)NN=C5.CS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "5-Aminosalicylic Acid",
+   "pubchem_cid": 4075,
+   "smiles": "C1=CC(=C(C=C1N)C(=O)O)O",
+   "source": "atlas/custom-tahoe-a549-5-aminosalicylic-acid-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Chlorhexidine (diacetate)",
+   "pubchem_cid": 9562059,
+   "smiles": "CC(=O)O.CC(=O)O.C1=CC(=CC=C1NC(=NC(=NCCCCCCN=C(N)N=C(N)NC2=CC=C(C=C2)Cl)N)N)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Idoxuridine",
+   "pubchem_cid": 5905,
+   "smiles": "C1C(C(OC1N2C=C(C(=O)NC2=O)I)CO)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tirabrutinib (hydrochloride)",
+   "pubchem_cid": 71571562,
+   "smiles": "CC#CC(=O)N1CCC(C1)N2C3=NC=NC(=C3N(C2=O)C4=CC=C(C=C4)OC5=CC=CC=C5)N.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "Other TK inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Belzutifan",
+   "pubchem_cid": 117947097,
+   "smiles": "CS(=O)(=O)C1=C2C(C(C(C2=C(C=C1)OC3=CC(=CC(=C3)C#N)F)F)F)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vonoprazan",
+   "pubchem_cid": 15981397,
+   "smiles": "CNCC1=CN(C(=C1)C2=CC=CC=C2F)S(=O)(=O)C3=CN=CC=C3",
+   "source": "atlas/custom-tahoe-a549-vonoprazan-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ciclopirox",
+   "pubchem_cid": 2749,
+   "smiles": "CC1=CC(=O)N(C(=C1)C2CCCCC2)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Irinotecan",
+   "pubchem_cid": 60838,
+   "smiles": "CCC1=C2CN3C(=CC4=C(C3=O)COC(=O)C4(CC)O)C2=NC5=C1C=C(C=C5)OC(=O)N6CCC(CC6)N7CCCCC7",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Benproperine (phosphate)",
+   "pubchem_cid": 167811,
+   "smiles": "CC(COC1=CC=CC=C1CC2=CC=CC=C2)N3CCCCC3.OP(=O)(O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rabeprazole",
+   "pubchem_cid": 5029,
+   "smiles": "CC1=C(C=CN=C1CS(=O)C2=NC3=CC=CC=C3N2)OCCCOC",
+   "source": "atlas/custom-tahoe-a549-rabeprazole-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cysteamine (hydrochloride)",
+   "pubchem_cid": 9082,
+   "smiles": "C(CS)N.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Irinotecan (hydrochloride)",
+   "pubchem_cid": 74990,
+   "smiles": "CCC1=C2CN3C(=CC4=C(C3=O)COC(=O)C4(CC)O)C2=NC5=C1C=C(C=C5)OC(=O)N6CCC(CC6)N7CCCCC7.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Benztropine (mesylate)",
+   "pubchem_cid": 238053,
+   "smiles": "CN1C2CCC1CC(C2)OC(C3=CC=CC=C3)C4=CC=CC=C4.CS(=O)(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pantoprazole",
+   "pubchem_cid": 4679,
+   "smiles": "COC1=C(C(=NC=C1)CS(=O)C2=NC3=C(N2)C=C(C=C3)OC(F)F)OC",
+   "source": "atlas/custom-tahoe-a549-pantoprazole-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Daptomycin",
+   "pubchem_cid": 21585658,
+   "smiles": "CCCCCCCCCC(=O)NC(CC1=CNC2=CC=CC=C21)C(=O)NC(CC(=O)N)C(=O)NC(CC(=O)O)C(=O)NC3C(OC(=O)C(NC(=O)C(NC(=O)C(NC(=O)CNC(=O)C(NC(=O)C(NC(=O)C(NC(=O)C(NC(=O)CNC3=O)CCCN)CC(=O)O)C)CC(=O)O)CO)C(C)CC(=O)O)CC(=O)C4=CC=CC=C4N)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Methotrexate",
+   "pubchem_cid": 126941,
+   "smiles": "CN(CC1=CN=C2C(=N1)C(=NC(=N2)N)N)C3=CC=C(C=C3)C(=O)NC(CCC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Berbamine",
+   "pubchem_cid": 275182,
+   "smiles": "CN1CCC2=CC(=C3C=C2C1CC4=CC=C(C=C4)OC5=C(C=CC(=C5)CC6C7=C(O3)C(=C(C=C7CCN6C)OC)OC)O)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lansoprazole",
+   "pubchem_cid": 3883,
+   "smiles": "CC1=C(C=CN=C1CS(=O)C2=NC3=CC=CC=C3N2)OCC(F)(F)F",
+   "source": "atlas/custom-tahoe-a549-lansoprazole-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Darinaparsin",
+   "pubchem_cid": 11683005,
+   "smiles": "C[As](C)SCC(C(=O)NCC(=O)O)NC(=O)CCC(C(=O)O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Mitoxantrone (dihydrochloride)",
+   "pubchem_cid": 51082,
+   "smiles": "C1=CC(=C2C(=C1NCCNCCO)C(=O)C3=C(C=CC(=C3C2=O)O)O)NCCNCCO.Cl.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Berbamine (dihydrochloride)",
+   "pubchem_cid": 16217067,
+   "smiles": "CN1CCC2=CC(=C3C=C2C1CC4=CC=C(C=C4)OC5=C(C=CC(=C5)CC6C7=C(O3)C(=C(C=C7CCN6C)OC)OC)O)OC.Cl.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Omeprazole",
+   "pubchem_cid": 4594,
+   "smiles": "CC1=CN=C(C(=C1OC)C)CS(=O)C2=NC3=C(N2)C=C(C=C3)OC",
+   "source": "atlas/custom-tahoe-a549-omeprazole-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Diammonium Glycyrrhizinate",
+   "pubchem_cid": 656656,
+   "smiles": "CC1(C2CCC3(C(C2(CCC1OC4C(C(C(C(O4)C(=O)O)O)O)OC5C(C(C(C(O5)C(=O)O)O)O)O)C)C(=O)C=C6C3(CCC7(C6CC(CC7)(C)C(=O)O)C)C)C)C.N.N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "olaparib",
+   "pubchem_cid": 23725625,
+   "smiles": "C1CC1C(=O)N2CCN(CC2)C(=O)C3=C(C=CC(=C3)CC4=NNC(=O)C5=CC=CC=C54)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bestatin",
+   "pubchem_cid": 72172,
+   "smiles": "CC(C)CC(C(=O)O)NC(=O)C(C(CC1=CC=CC=C1)N)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Nizatidine",
+   "pubchem_cid": 4513,
+   "smiles": "CNC(=C[N+](=O)[O-])NCCSCC1=CSC(=N1)CN(C)C",
+   "source": "atlas/custom-tahoe-a549-nizatidine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Digitoxin",
+   "pubchem_cid": 441207,
+   "smiles": "CC1C(C(CC(O1)OC2C(OC(CC2O)OC3C(OC(CC3O)OC4CCC5(C(C4)CCC6C5CCC7(C6(CCC7C8=CC(=O)OC8)O)C)C)C)C)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Oxaliplatin",
+   "pubchem_cid": 9887053,
+   "smiles": "C1CCC(C(C1)[NH-])[NH-].C(=O)(C(=O)O)O.[Pt+2]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bestatin (hydrochloride)",
+   "pubchem_cid": 11957481,
+   "smiles": "CC(C)CC(C(=O)O)NC(=O)C(C(CC1=CC=CC=C1)N)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Famotidine",
+   "pubchem_cid": 5702160,
+   "smiles": "C1=C(N=C(S1)N=C(N)N)CSCCC(=NS(=O)(=O)N)N",
+   "source": "atlas/custom-tahoe-a549-famotidine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dihydroartemisinin",
+   "pubchem_cid": 3000518,
+   "smiles": "CC1CCC2C(C(OC3C24C1CCC(O3)(OO4)C)O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pemetrexed",
+   "pubchem_cid": 135410875,
+   "smiles": "C1=CC(=CC=C1CCC2=CNC3=C2C(=O)NC(=N3)N)C(=O)NC(CCC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bosentan (hydrate)",
+   "pubchem_cid": 185462,
+   "smiles": "CC(C)(C)C1=CC=C(C=C1)S(=O)(=O)NC2=C(C(=NC(=N2)C3=NC=CC=N3)OCCO)OC4=CC=CC=C4OC.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cimetidine",
+   "pubchem_cid": 2756,
+   "smiles": "CC1=C(N=CN1)CSCCNC(=NC)NC#N",
+   "source": "atlas/custom-tahoe-a549-cimetidine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Drospirenone",
+   "pubchem_cid": 68873,
+   "smiles": "CC12CCC(=O)C=C1C3CC3C4C2CCC5(C4C6CC6C57CCC(=O)O7)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Raltitrexed",
+   "pubchem_cid": 135400182,
+   "smiles": "CC1=NC2=C(C=C(C=C2)CN(C)C3=CC=C(S3)C(=O)NC(CCC(=O)O)C(=O)O)C(=O)N1",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Captopril",
+   "pubchem_cid": 44093,
+   "smiles": "CC(CS)C(=O)N1CCCC1C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bilastine",
+   "pubchem_cid": 185460,
+   "smiles": "CCOCCN1C2=CC=CC=C2N=C1C3CCN(CC3)CCC4=CC=C(C=C4)C(C)(C)C(=O)O",
+   "source": "atlas/custom-tahoe-a549-bilastine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Econazole",
+   "pubchem_cid": 3198,
+   "smiles": "C1=CC(=CC=C1COC(CN2C=CN=C2)C3=C(C=C(C=C3)Cl)Cl)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rucaparib (phosphate)",
+   "pubchem_cid": 9931953,
+   "smiles": "CNCC1=CC=C(C=C1)C2=C3CCNC(=O)C4=C3C(=CC(=C4)F)N2.OP(=O)(O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Carbidopa (monohydrate)",
+   "pubchem_cid": 2563,
+   "smiles": "CC(CC1=CC(=C(C=C1)O)O)(C(=O)O)NN",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ketotifen",
+   "pubchem_cid": 3827,
+   "smiles": "CN1CCC(=C2C3=C(C(=O)CC4=CC=CC=C42)SC=C3)CC1",
+   "source": "atlas/custom-tahoe-a549-ketotifen-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Entecavir (monohydrate)",
+   "pubchem_cid": 135526609,
+   "smiles": "C=C1C(CC(C1CO)O)N2C=NC3=C2N=C(NC3=O)N.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Topotecan (hydrochloride)",
+   "pubchem_cid": 60699,
+   "smiles": "CCC1(C2=C(COC1=O)C(=O)N3CC4=CC5=C(C=CC(=C5CN(C)C)O)N=C4C3=C2)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cepharanthine",
+   "pubchem_cid": 10206,
+   "smiles": "CN1CCC2=CC3=C(C4=C2C1CC5=CC=C(C=C5)OC6=C(C=CC(=C6)CC7C8=CC(=C(C=C8CCN7C)OC)O4)OC)OCO3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fexofenadine",
+   "pubchem_cid": 3348,
+   "smiles": "CC(C)(C1=CC=C(C=C1)C(CCCN2CCC(CC2)C(C3=CC=CC=C3)(C4=CC=CC=C4)O)O)C(=O)O",
+   "source": "atlas/custom-tahoe-a549-fexofenadine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Estrone sulfate (potassium)",
+   "pubchem_cid": 23674502,
+   "smiles": "CC12CCC3C(C1CCC2=O)CCC4=C3C=CC(=C4)OS(=O)(=O)[O-].[K+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Trifluridine",
+   "pubchem_cid": 6256,
+   "smiles": "C1C(C(OC1N2C=C(C(=O)NC2=O)C(F)(F)F)CO)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cilostazol",
+   "pubchem_cid": 2754,
+   "smiles": "C1CCC(CC1)N2C(=NN=N2)CCCCOC3=CC4=C(C=C3)NC(=O)CC4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Azelastine",
+   "pubchem_cid": 2267,
+   "smiles": "CN1CCCC(CC1)N2C(=O)C3=CC=CC=C3C(=N2)CC4=CC=C(C=C4)Cl",
+   "source": "atlas/custom-tahoe-a549-azelastine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fenofibrate",
+   "pubchem_cid": 3339,
+   "smiles": "CC(C)OC(=O)C(C)(C)OC1=CC=C(C=C1)C(=O)C2=CC=C(C=C2)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Trimetrexate",
+   "pubchem_cid": 5583,
+   "smiles": "CC1=C(C=CC2=C1C(=NC(=N2)N)N)CNC3=CC(=C(C(=C3)OC)OC)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "DNA synthesis/repair inhibitor",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Citalopram (hydrobromide)",
+   "pubchem_cid": 77995,
+   "smiles": "CN(C)CCCC1(C2=C(CO1)C=C(C=C2)C#N)C3=CC=C(C=C3)F.Br",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Loratadine",
+   "pubchem_cid": 3957,
+   "smiles": "CCOC(=O)N1CCC(=C2C3=C(CCC4=C2N=CC=C4)C=C(C=C3)Cl)CC1",
+   "source": "atlas/custom-tahoe-a549-loratadine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fingolimod (hydrochloride)",
+   "pubchem_cid": 107969,
+   "smiles": "CCCCCCCCC1=CC=C(C=C1)CCC(CO)(CO)N.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Clobetasol propionate",
+   "pubchem_cid": 32798,
+   "smiles": "CCC(=O)OC1(C(CC2C1(CC(C3(C2CCC4=CC(=O)C=CC43C)F)O)C)C)C(=O)CCl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Desloratadine",
+   "pubchem_cid": 124087,
+   "smiles": "C1CC2=C(C=CC(=C2)Cl)C(=C3CCNCC3)C4=C1C=CC=N4",
+   "source": "atlas/custom-tahoe-a549-desloratadine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fluvoxamine",
+   "pubchem_cid": 5324346,
+   "smiles": "COCCCCC(=NOCCN)C1=CC=C(C=C1)C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Clopidogrel",
+   "pubchem_cid": 60606,
+   "smiles": "COC(=O)C(C1=CC=CC=C1Cl)N2CCC3=C(C2)C=CS3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cetirizine",
+   "pubchem_cid": 2678,
+   "smiles": "C1CN(CCN1CCOCC(=O)O)C(C2=CC=CC=C2)C3=CC=C(C=C3)Cl",
+   "source": "atlas/custom-tahoe-a549-cetirizine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Folic acid",
+   "pubchem_cid": 135398658,
+   "smiles": "C1=CC(=CC=C1C(=O)NC(CCC(=O)O)C(=O)O)NCC2=CN=C3C(=N2)C(=O)NC(=N3)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Clotrimazole",
+   "pubchem_cid": 2812,
+   "smiles": "C1=CC=C(C=C1)C(C2=CC=CC=C2)(C3=CC=CC=C3Cl)N4C=CN=C4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Doxylamine",
+   "pubchem_cid": 3162,
+   "smiles": "CC(C1=CC=CC=C1)(C2=CC=CC=N2)OCCN(C)C",
+   "source": "atlas/custom-tahoe-a549-doxylamine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Gemfibrozil",
+   "pubchem_cid": 3463,
+   "smiles": "CC1=CC(=C(C=C1)C)OCCCC(C)(C)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cloxacillin (sodium)",
+   "pubchem_cid": 23675320,
+   "smiles": "CC1=C(C(=NO1)C2=CC=CC=C2Cl)C(=O)NC3C4N(C3=O)C(C(S4)(C)C)C(=O)[O-].[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Benzonatate",
+   "pubchem_cid": 7699,
+   "smiles": "CCCCNC1=CC=C(C=C1)C(=O)OCCOCCOCCOCCOCCOCCOCCOCCOCCOC",
+   "source": "atlas/custom-tahoe-a549-benzonatate-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Hesperidin",
+   "pubchem_cid": 10621,
+   "smiles": "CC1C(C(C(C(O1)OCC2C(C(C(C(O2)OC3=CC(=C4C(=O)CC(OC4=C3)C5=CC(=C(C=C5)OC)O)O)O)O)O)O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Cyclosporin A",
+   "pubchem_cid": 5284373,
+   "smiles": "CCC1C(=O)N(CC(=O)N(C(C(=O)NC(C(=O)N(C(C(=O)NC(C(=O)NC(C(=O)N(C(C(=O)N(C(C(=O)N(C(C(=O)N(C(C(=O)N1)C(C(C)CC=CC)O)C)C(C)C)C)CC(C)C)C)CC(C)C)C)C)C)CC(C)C)C)C(C)C)CC(C)C)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Diphenhydramine",
+   "pubchem_cid": 3100,
+   "smiles": "CN(C)CCOC(C1=CC=CC=C1)C2=CC=CC=C2",
+   "source": "atlas/custom-tahoe-a549-diphenhydramine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "IQ 1",
+   "pubchem_cid": 5823908,
+   "smiles": "CC(=O)C1=CC=C(C=C1)NN=C(C2=NC(CC3=CC=CC=C32)(C)C)C(=O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Daidzin",
+   "pubchem_cid": 107971,
+   "smiles": "C1=CC(=CC=C1C2=COC3=C(C2=O)C=CC(=C3)OC4C(C(C(C(O4)CO)O)O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Procaine",
+   "pubchem_cid": 4914,
+   "smiles": "CCN(CC)CCOC(=O)C1=CC=C(C=C1)N",
+   "source": "atlas/custom-tahoe-a549-procaine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Isocorydine",
+   "pubchem_cid": 10143,
+   "smiles": "CN1CCC2=CC(=C(C3=C2C1CC4=C3C(=C(C=C4)OC)O)OC)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Delamanid",
+   "pubchem_cid": 6480466,
+   "smiles": "CC1(CN2C=C(N=C2O1)[N+](=O)[O-])COC3=CC=C(C=C3)N4CCC(CC4)OC5=CC=C(C=C5)OC(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pramoxine",
+   "pubchem_cid": 4886,
+   "smiles": "CCCCOC1=CC=C(C=C1)OCCCN2CCOCC2",
+   "source": "atlas/custom-tahoe-a549-pramoxine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ivermectin",
+   "pubchem_cid": 6321424,
+   "smiles": "CCC(C)C1C(CCC2(O1)CC3CC(O2)CC=C(C(C(C=CC=C4COC5C4(C(C=C(C5O)C)C(=O)O3)O)C)OC6CC(C(C(O6)C)OC7CC(C(C(O7)C)O)OC)OC)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Demeclocycline",
+   "pubchem_cid": 54680690,
+   "smiles": "CN(C)C1C2CC3C(C4=C(C=CC(=C4C(=C3C(=O)C2(C(=C(C1=O)C(=O)N)O)O)O)O)Cl)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tetracaine",
+   "pubchem_cid": 5411,
+   "smiles": "CCCCNC1=CC=C(C=C1)C(=O)OCCN(C)C",
+   "source": "atlas/custom-tahoe-a549-tetracaine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "L-Thyroxine (sodium salt pentahydrate)",
+   "pubchem_cid": 23665037,
+   "smiles": "C1=C(C=C(C(=C1I)OC2=CC(=C(C(=C2)I)O)I)I)CC(C(=O)[O-])N.O.O.O.O.O.[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Dorzolamide (hydrochloride)",
+   "pubchem_cid": 6918132,
+   "smiles": "CCNC1CC(S(=O)(=O)C2=C1C=C(S2)S(=O)(=O)N)C.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Mepivacaine",
+   "pubchem_cid": 4062,
+   "smiles": "CC1=C(C(=CC=C1)C)NC(=O)C2CCCCN2C",
+   "source": "atlas/custom-tahoe-a549-mepivacaine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lactate (calcium)",
+   "pubchem_cid": 168311648,
+   "smiles": "C.CC(C(=O)[O-])O.[Ca+2]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Doxycycline (monohydrate)",
+   "pubchem_cid": 54684461,
+   "smiles": "CC1C2C(C3C(C(=O)C(=C(C3(C(=O)C2=C(C4=C1C=CC=C4O)O)O)O)C(=O)N)N(C)C)O.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lidocaine",
+   "pubchem_cid": 3676,
+   "smiles": "CCN(CC)CC(=O)NC1=C(C=CC=C1C)C",
+   "source": "atlas/custom-tahoe-a549-lidocaine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lidocaine (hydrochloride)",
+   "pubchem_cid": 6314,
+   "smiles": "CCN(CC)CC(=O)NC1=C(C=CC=C1C)C.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "DTP3",
+   "pubchem_cid": 86295191,
+   "smiles": "CC(=O)NC(CC1=CC=C(C=C1)O)C(=O)NC(CCCN=C(N)N)C(=O)NC(CC2=CC=CC=C2)C(=O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Prilocaine",
+   "pubchem_cid": 4906,
+   "smiles": "CCCNC(C)C(=O)NC1=CC=CC=C1C",
+   "source": "atlas/custom-tahoe-a549-prilocaine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ligustrazine",
+   "pubchem_cid": 14296,
+   "smiles": "CC1=C(N=C(C(=N1)C)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Edoxaban (tosylate monohydrate)",
+   "pubchem_cid": 25022378,
+   "smiles": "CC1=CC=C(C=C1)S(=O)(=O)O.CN1CCC2=C(C1)SC(=N2)C(=O)NC3CC(CCC3NC(=O)C(=O)NC4=NC=C(C=C4)Cl)C(=O)N(C)C.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Agomelatine",
+   "pubchem_cid": 82148,
+   "smiles": "CC(=O)NCCC1=CC=CC2=C1C=C(C=C2)OC",
+   "source": "atlas/custom-tahoe-a549-agomelatine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lipoic acid",
+   "pubchem_cid": 6112,
+   "smiles": "C1CSSC1CCCCC(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Elagolix sodium",
+   "pubchem_cid": 24785956,
+   "smiles": "CC1=C(C(=O)N(C(=O)N1CC2=C(C=CC=C2F)C(F)(F)F)CC(C3=CC=CC=C3)NCCCC(=O)[O-])C4=C(C(=CC=C4)OC)F.[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Benzocaine",
+   "pubchem_cid": 2337,
+   "smiles": "CCOC(=O)C1=CC=C(C=C1)N",
+   "source": "atlas/custom-tahoe-a549-benzocaine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Loperamide (hydrochloride)",
+   "pubchem_cid": 71420,
+   "smiles": "CN(C)C(=O)C(CCN1CCC(CC1)(C2=CC=C(C=C2)Cl)O)(C3=CC=CC=C3)C4=CC=CC=C4.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Elimusertib hydrochloride",
+   "pubchem_cid": 118869362,
+   "smiles": "CC1COCCN1C2=NC3=C(C=CN=C3C4=CC=NN4)C(=C2)C5=CC=NN5C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vilazodone",
+   "pubchem_cid": 6918314,
+   "smiles": "C1CN(CCN1CCCCC2=CNC3=C2C=C(C=C3)C#N)C4=CC5=C(C=C4)OC(=C5)C(=O)N",
+   "source": "atlas/custom-tahoe-a549-vilazodone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lumateperone (tosylate)",
+   "pubchem_cid": 44241743,
+   "smiles": "CC1=CC=C(C=C1)S(=O)(=O)O.CN1CCN2C3CCN(CC3C4=C2C1=CC=C4)CCCC(=O)C5=CC=C(C=C5)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Eplerenone",
+   "pubchem_cid": 443872,
+   "smiles": "CC12CCC(=O)C=C1CC(C3C24C(O4)CC5(C3CCC56CCC(=O)O6)C)C(=O)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vortioxetine",
+   "pubchem_cid": 9966051,
+   "smiles": "CC1=CC(=C(C=C1)SC2=CC=CC=C2N3CCNCC3)C",
+   "source": "atlas/custom-tahoe-a549-vortioxetine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Medroxyprogesterone acetate",
+   "pubchem_cid": 6279,
+   "smiles": "CC1CC2C(CCC3(C2CCC3(C(=O)C)OC(=O)C)C)C4(C1=CC(=O)CC4)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Erythromycin",
+   "pubchem_cid": 12560,
+   "smiles": "CCC1C(C(C(C(=O)C(CC(C(C(C(C(C(=O)O1)C)OC2CC(C(C(O2)C)O)(C)OC)C)OC3C(C(CC(O3)C)N(C)C)O)(C)O)C)C)O)(C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Desvenlafaxine",
+   "pubchem_cid": 125017,
+   "smiles": "CN(C)CC(C1=CC=C(C=C1)O)C2(CCCCC2)O",
+   "source": "atlas/custom-tahoe-a549-desvenlafaxine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Megestrol",
+   "pubchem_cid": 19090,
+   "smiles": "CC1=CC2C(CCC3(C2CCC3(C(=O)C)O)C)C4(C1=CC(=O)CC4)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Esmolol (hydrochloride)",
+   "pubchem_cid": 104769,
+   "smiles": "CC(C)NCC(COC1=CC=C(C=C1)CCC(=O)OC)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Venlafaxine",
+   "pubchem_cid": 5656,
+   "smiles": "CN(C)CC(C1=CC=C(C=C1)OC)C2(CCCCC2)O",
+   "source": "atlas/custom-tahoe-a549-venlafaxine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Menadione",
+   "pubchem_cid": 4055,
+   "smiles": "CC1=CC(=O)C2=CC=CC=C2C1=O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Finasteride",
+   "pubchem_cid": 57363,
+   "smiles": "CC12CCC3C(C1CCC2C(=O)NC(C)(C)C)CCC4C3(C=CC(=O)N4)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Citalopram",
+   "pubchem_cid": 2771,
+   "smiles": "CN(C)CCCC1(C2=C(CO1)C=C(C=C2)C#N)C3=CC=C(C=C3)F",
+   "source": "atlas/custom-tahoe-a549-citalopram-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Methyl aminolevulinate (hydrochloride)",
+   "pubchem_cid": 157921,
+   "smiles": "COC(=O)CCC(=O)CN.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fluvoxamine (maleate)",
+   "pubchem_cid": 9560989,
+   "smiles": "COCCCCC(=NOCCN)C1=CC=C(C=C1)C(F)(F)F.C(=CC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fluoxetine",
+   "pubchem_cid": 3386,
+   "smiles": "CNCCC(C1=CC=CC=C1)OC2=CC=C(C=C2)C(F)(F)F",
+   "source": "atlas/custom-tahoe-a549-fluoxetine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Methylthiouracil",
+   "pubchem_cid": 667493,
+   "smiles": "CC1=CC(=O)NC(=S)N1",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fulvestrant",
+   "pubchem_cid": 104741,
+   "smiles": "CC12CCC3C(C1CCC2O)C(CC4=C3C=CC(=C4)O)CCCCCCCCCS(=O)CCCC(C(F)(F)F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Mirtazapine",
+   "pubchem_cid": 4205,
+   "smiles": "CN1CCN2C(C1)C3=CC=CC=C3CC4=C2N=CC=C4",
+   "source": "atlas/custom-tahoe-a549-mirtazapine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ornidazole",
+   "pubchem_cid": 28061,
+   "smiles": "CC1=NC=C(N1CC(CCl)O)[N+](=O)[O-]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fumaric acid",
+   "pubchem_cid": 444972,
+   "smiles": "C(=CC(=O)O)C(=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Bupropion",
+   "pubchem_cid": 444,
+   "smiles": "CC(C(=O)C1=CC(=CC=C1)Cl)NC(C)(C)C",
+   "source": "atlas/custom-tahoe-a549-bupropion-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ouabain (Octahydrate)",
+   "pubchem_cid": 6364534,
+   "smiles": "CC1C(C(C(C(O1)OC2CC(C3(C4C(CCC3(C2)O)C5(CCC(C5(CC4O)C)C6=CC(=O)OC6)O)CO)O)O)O)O.O.O.O.O.O.O.O.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Fusidic acid",
+   "pubchem_cid": 3000226,
+   "smiles": "CC1C2CCC3(C(C2(CCC1O)C)C(CC4C3(CC(C4=C(CCC=C(C)C)C(=O)O)OC(=O)C)C)O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Buspirone",
+   "pubchem_cid": 2477,
+   "smiles": "C1CCC2(C1)CC(=O)N(C(=O)C2)CCCCN3CCN(CC3)C4=NC=CC=N4",
+   "source": "atlas/custom-tahoe-a549-buspirone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Posaconazole",
+   "pubchem_cid": 468595,
+   "smiles": "CCC(C(C)O)N1C(=O)N(C=N1)C2=CC=C(C=C2)N3CCN(CC3)C4=CC=C(C=C4)OCC5CC(OC5)(CN6C=NC=N6)C7=C(C=C(C=C7)F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Glycyrrhizic acid",
+   "pubchem_cid": 14982,
+   "smiles": "CC1(C2CCC3(C(C2(CCC1OC4C(C(C(C(O4)C(=O)O)O)O)OC5C(C(C(C(O5)C(=O)O)O)O)O)C)C(=O)C=C6C3(CCC7(C6CC(CC7)(C)C(=O)O)C)C)C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Trazodone",
+   "pubchem_cid": 5533,
+   "smiles": "C1CN(CCN1CCCN2C(=O)N3C=CC=CC3=N2)C4=CC(=CC=C4)Cl",
+   "source": "atlas/custom-tahoe-a549-trazodone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pyridoxine (hydrochloride)",
+   "pubchem_cid": 6019,
+   "smiles": "CC1=NC=C(C(=C1O)CO)CO.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Hexylresorcinol",
+   "pubchem_cid": 3610,
+   "smiles": "CCCCCCC1=C(C=C(C=C1)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Paliperidone",
+   "pubchem_cid": 115237,
+   "smiles": "CC1=C(C(=O)N2CCCC(C2=N1)O)CCN3CCC(CC3)C4=NOC5=C4C=CC(=C5)F",
+   "source": "atlas/custom-tahoe-a549-paliperidone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Quinestrol",
+   "pubchem_cid": 9046,
+   "smiles": "CC12CCC3C(C1CCC2(C#C)O)CCC4=C3C=CC(=C4)OC5CCCC5",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "HI-TOPK-032",
+   "pubchem_cid": 1936439,
+   "smiles": "C1=CC=C2C(=C1)N=C3C(=C4C=C(C=CN4C3=N2)NC(=O)C5=CC=CS5)C#N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Risperidone",
+   "pubchem_cid": 5073,
+   "smiles": "CC1=C(C(=O)N2CCCCC2=N1)CCN3CCC(CC3)C4=NOC5=C4C=CC(=C5)F",
+   "source": "atlas/custom-tahoe-a549-risperidone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Resveratrol",
+   "pubchem_cid": 445154,
+   "smiles": "C1=CC(=CC=C1C=CC2=CC(=CC(=C2)O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Hydroxyfasudil",
+   "pubchem_cid": 3064778,
+   "smiles": "C1CNCCN(C1)S(=O)(=O)C2=CC=CC3=C2C=CNC3=O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ziprasidone",
+   "pubchem_cid": 60854,
+   "smiles": "C1CN(CCN1CCC2=C(C=C3C(=C2)CC(=O)N3)Cl)C4=NSC5=CC=CC=C54",
+   "source": "atlas/custom-tahoe-a549-ziprasidone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rifaximin",
+   "pubchem_cid": 6436173,
+   "smiles": "CC1C=CC=C(C(=O)NC2=C(C3=C(C4=C(C(=C3O)C)OC(C4=O)(OC=CC(C(C(C(C(C(C1O)C)O)C)OC(=O)C)C)OC)C)C5=C2N6C=CC(=CC6=N5)C)O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ivabradine (hydrochloride)",
+   "pubchem_cid": 3045381,
+   "smiles": "CN(CCCN1CCC2=CC(=C(C=C2CC1=O)OC)OC)CC3CC4=CC(=C(C=C34)OC)OC.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Olanzapine",
+   "pubchem_cid": 135398745,
+   "smiles": "CC1=CC2=C(S1)NC3=CC=CC=C3N=C2N4CCN(CC4)C",
+   "source": "atlas/custom-tahoe-a549-olanzapine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rosiglitazone",
+   "pubchem_cid": 77999,
+   "smiles": "CN(CCOC1=CC=C(C=C1)CC2C(=O)NC(=O)S2)C3=CC=CC=N3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "L-Eflornithine (monohydrochloride)",
+   "pubchem_cid": 16048568,
+   "smiles": "C(CC(C(F)F)(C(=O)O)N)CN.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Aripiprazole",
+   "pubchem_cid": 60795,
+   "smiles": "C1CC(=O)NC2=C1C=CC(=C2)OCCCCN3CCN(CC3)C4=C(C(=CC=C4)Cl)Cl",
+   "source": "atlas/custom-tahoe-a549-aripiprazole-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rutin (trihydrate)",
+   "pubchem_cid": 16218542,
+   "smiles": "CC1C(C(C(C(O1)OCC2C(C(C(C(O2)OC3=C(OC4=CC(=CC(=C4C3=O)O)O)C5=CC(=C(C=C5)O)O)O)O)O)O)O)O.O.O.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "LB-100",
+   "pubchem_cid": 3578572,
+   "smiles": "CN1CCN(CC1)C(=O)C2C3CCC(C2C(=O)O)O3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Quetiapine",
+   "pubchem_cid": 5002,
+   "smiles": "C1CN(CCN1CCOCCO)C2=NC3=CC=CC=C3SC4=CC=CC=C42",
+   "source": "atlas/custom-tahoe-a549-quetiapine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "S-Adenosyl-L-methionine (disulfate tosylate)",
+   "pubchem_cid": 9875462,
+   "smiles": "CC1=CC=C(C=C1)S(=O)(=O)O.C[S+](CCC(C(=O)O)N)CC1C(C(C(O1)N2C=NC3=C(N=CN=C32)N)O)O.OS(=O)(=O)O.OS(=O)(=O)[O-]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lenalidomide (hemihydrate)",
+   "pubchem_cid": 46220375,
+   "smiles": "C1CC(=O)NC(=O)C1N2CC3=C(C2=O)C=CC=C3N.C1CC(=O)NC(=O)C1N2CC3=C(C2=O)C=CC=C3N.O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Amisulpride",
+   "pubchem_cid": 2159,
+   "smiles": "CCN1CCCC1CNC(=O)C2=CC(=C(C=C2OC)N)S(=O)(=O)CC",
+   "source": "atlas/custom-tahoe-a549-amisulpride-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sinomenine",
+   "pubchem_cid": 5459308,
+   "smiles": "CN1CCC23CC(=O)C(=CC2C1CC4=C3C(=C(C=C4)OC)O)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Levobupivacaine (hydrochloride)",
+   "pubchem_cid": 117965,
+   "smiles": "CCCCN1CCCCC1C(=O)NC2=C(C=CC=C2C)C.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sulpiride",
+   "pubchem_cid": 5355,
+   "smiles": "CCN1CCCC1CNC(=O)C2=C(C=CC(=C2)S(=O)(=O)N)OC",
+   "source": "atlas/custom-tahoe-a549-sulpiride-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Talc",
+   "pubchem_cid": 165411828,
+   "smiles": "[OH-].[OH-].[O-][Si]12O[Si]3(O[Si](O1)(O[Si](O2)(O3)[O-])[O-])[O-].[Mg+2].[Mg+2].[Mg+2]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lopinavir",
+   "pubchem_cid": 92727,
+   "smiles": "CC1=C(C(=CC=C1)C)OCC(=O)NC(CC2=CC=CC=C2)C(CC(CC3=CC=CC=C3)NC(=O)C(C(C)C)N4CCCNC4=O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tolcapone",
+   "pubchem_cid": 4659569,
+   "smiles": "CC1=CC=C(C=C1)C(=O)C2=CC(=C(C(=C2)O)O)[N+](=O)[O-]",
+   "source": "atlas/custom-tahoe-a549-tolcapone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tetracycline (hydrochloride)",
+   "pubchem_cid": 54704426,
+   "smiles": "CC1(C2CC3C(C(=O)C(=C(C3(C(=O)C2=C(C4=C1C=CC=C4O)O)O)O)C(=O)N)N(C)C)O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lucanthone",
+   "pubchem_cid": 10180,
+   "smiles": "CCN(CC)CCNC1=C2C(=C(C=C1)C)SC3=CC=CC=C3C2=O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ropinirole",
+   "pubchem_cid": 5095,
+   "smiles": "CCCN(CCC)CCC1=C2CC(=O)NC2=CC=C1",
+   "source": "atlas/custom-tahoe-a549-ropinirole-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Thymopentin",
+   "pubchem_cid": 451417,
+   "smiles": "CC(C)C(C(=O)NC(CC1=CC=C(C=C1)O)C(=O)O)NC(=O)C(CC(=O)O)NC(=O)C(CCCCN)NC(=O)C(CCCN=C(N)N)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Macitentan",
+   "pubchem_cid": 16004692,
+   "smiles": "CCCNS(=O)(=O)NC1=C(C(=NC=N1)OCCOC2=NC=C(C=N2)Br)C3=CC=C(C=C3)Br",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Memantine",
+   "pubchem_cid": 4054,
+   "smiles": "CC12CC3CC(C1)(CC(C3)(C2)N)C",
+   "source": "atlas/custom-tahoe-a549-memantine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Uridine",
+   "pubchem_cid": 6029,
+   "smiles": "C1=CN(C(=O)NC1=O)C2C(C(C(O2)CO)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Malotilate",
+   "pubchem_cid": 4006,
+   "smiles": "CC(C)OC(=O)C(=C1SC=CS1)C(=O)OC(C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Amantadine",
+   "pubchem_cid": 2130,
+   "smiles": "C1C2CC3CC1CC(C2)(C3)N",
+   "source": "atlas/custom-tahoe-a549-amantadine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Vitamin K4",
+   "pubchem_cid": 11310,
+   "smiles": "CC1=C(C2=CC=CC=C2C(=C1)OC(=O)C)OC(=O)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "unclear",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Mifepristone",
+   "pubchem_cid": 55245,
+   "smiles": "CC#CC1(CCC2C1(CC(C3=C4CCC(=O)C=C4CCC23)C5=CC=C(C=C5)N(C)C)C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Lamotrigine",
+   "pubchem_cid": 3878,
+   "smiles": "C1=CC(=C(C(=C1)Cl)Cl)C2=C(N=C(N=N2)N)N",
+   "source": "atlas/custom-tahoe-a549-lamotrigine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Minodronic acid",
+   "pubchem_cid": 130956,
+   "smiles": "C1=CC2=NC=C(N2C=C1)CC(O)(P(=O)(O)O)P(=O)(O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Piracetam",
+   "pubchem_cid": 4843,
+   "smiles": "C1CC(=O)N(C1)CC(=O)N",
+   "source": "atlas/custom-tahoe-a549-piracetam-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "ML264",
+   "pubchem_cid": 51003603,
+   "smiles": "CN(C1CCS(=O)(=O)CC1)C(=O)CNC(=O)C=CC2=CC(=CC=C2)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Zonisamide",
+   "pubchem_cid": 5734,
+   "smiles": "C1=CC=C2C(=C1)C(=NO2)CS(=O)(=O)N",
+   "source": "atlas/custom-tahoe-a549-zonisamide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Monocrotaline",
+   "pubchem_cid": 9415,
+   "smiles": "CC1C(=O)OC2CCN3C2C(=CC3)COC(=O)C(C1(C)O)(C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ethosuximide",
+   "pubchem_cid": 3291,
+   "smiles": "CCC1(CC(=O)NC1=O)C",
+   "source": "atlas/custom-tahoe-a549-ethosuximide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Mozavaptan",
+   "pubchem_cid": 119369,
+   "smiles": "CC1=CC=CC=C1C(=O)NC2=CC=C(C=C2)C(=O)N3CCCC(C4=CC=CC=C43)N(C)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Oxcarbazepine",
+   "pubchem_cid": 34312,
+   "smiles": "C1C2=CC=CC=C2N(C3=CC=CC=C3C1=O)C(=O)N",
+   "source": "atlas/custom-tahoe-a549-oxcarbazepine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Nafamostat (mesylate)",
+   "pubchem_cid": 5311180,
+   "smiles": "CS(=O)(=O)O.CS(=O)(=O)O.C1=CC(=CC=C1C(=O)OC2=CC3=C(C=C2)C=C(C=C3)C(=N)N)N=C(N)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Carbamazepine",
+   "pubchem_cid": 2554,
+   "smiles": "C1=CC=C2C(=C1)C=CC3=CC=CC=C3N2C(=O)N",
+   "source": "atlas/custom-tahoe-a549-carbamazepine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Nevirapine",
+   "pubchem_cid": 4463,
+   "smiles": "CC1=C2C(=NC=C1)N(C3=C(C=CC=N3)C(=O)N2)C4CC4",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Baclofen",
+   "pubchem_cid": 2284,
+   "smiles": "C1=CC(=CC=C1C(CC(=O)O)CN)Cl",
+   "source": "atlas/custom-tahoe-a549-baclofen-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Niclosamide (olamine)",
+   "pubchem_cid": 14992,
+   "smiles": "C1=CC(=C(C=C1[N+](=O)[O-])Cl)NC(=O)C2=C(C=CC(=C2)Cl)O.C(CO)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Gabapentin",
+   "pubchem_cid": 3446,
+   "smiles": "C1CCC(CC1)(CC(=O)O)CN",
+   "source": "atlas/custom-tahoe-a549-gabapentin-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "NVP-BHG712",
+   "pubchem_cid": 16747388,
+   "smiles": "CC1=C(C=C(C=C1)C(=O)NC2=CC=CC(=C2)C(F)(F)F)NC3=C4C=NN(C4=NC(=N3)C5=CN=CC=C5)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Chlorzoxazone",
+   "pubchem_cid": 2733,
+   "smiles": "C1=CC2=C(C=C1Cl)NC(=O)O2",
+   "source": "atlas/custom-tahoe-a549-chlorzoxazone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Omeprazole (sodium)",
+   "pubchem_cid": 12108541,
+   "smiles": "CC1=CN=C(C(=C1OC)C)CS(=O)C2=NC3=C([N-]2)C=C(C=C3)OC.[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Metaxalone",
+   "pubchem_cid": 15459,
+   "smiles": "CC1=CC(=CC(=C1)OCC2CNC(=O)O2)C",
+   "source": "atlas/custom-tahoe-a549-metaxalone-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Orlistat",
+   "pubchem_cid": 3034010,
+   "smiles": "CCCCCCCCCCCC(CC1C(C(=O)O1)CCCCCC)OC(=O)C(CC(C)C)NC=O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Methocarbamol",
+   "pubchem_cid": 4107,
+   "smiles": "COC1=CC=CC=C1OCC(COC(=O)N)O",
+   "source": "atlas/custom-tahoe-a549-methocarbamol-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Palmatine (chloride)",
+   "pubchem_cid": 73442,
+   "smiles": "COC1=C(C2=C[N+]3=C(C=C2C=C1)C4=CC(=C(C=C4CC3)OC)OC)OC.[Cl-]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Guaifenesin",
+   "pubchem_cid": 3516,
+   "smiles": "COC1=CC=CC=C1OCC(CO)O",
+   "source": "atlas/custom-tahoe-a549-guaifenesin-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Penfluridol",
+   "pubchem_cid": 33630,
+   "smiles": "C1CN(CCC1(C2=CC(=C(C=C2)Cl)C(F)(F)F)O)CCCC(C3=CC=C(C=C3)F)C4=CC=C(C=C4)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Melatonin",
+   "pubchem_cid": 896,
+   "smiles": "CC(=O)NCCC1=CNC2=C1C=C(C=C2)OC",
+   "source": "atlas/custom-tahoe-a549-melatonin-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pentagastrin",
+   "pubchem_cid": 9853654,
+   "smiles": "CC(C)(C)OC(=O)NCCC(=O)NC(CC1=CNC2=CC=CC=C21)C(=O)NC(CCSC)C(=O)NC(CC(=O)O)C(=O)NC(CC3=CC=CC=C3)C(=O)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pyridoxine",
+   "pubchem_cid": 1054,
+   "smiles": "CC1=NC=C(C(=C1O)CO)CO",
+   "source": "atlas/custom-tahoe-a549-pyridoxine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pentamidine (isethionate)",
+   "pubchem_cid": 8813,
+   "smiles": "C1=CC(=CC=C1C(=N)N)OCCCCCOC2=CC=C(C=C2)C(=N)N.C(CS(=O)(=O)O)O.C(CS(=O)(=O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Nicotinic Acid",
+   "pubchem_cid": 938,
+   "smiles": "C1=CC(=CN=C1)C(=O)O",
+   "source": "atlas/custom-tahoe-a549-nicotinic-acid-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Perindopril (erbumine)",
+   "pubchem_cid": 441313,
+   "smiles": "CCCC(C(=O)OCC)NC(C)C(=O)N1C2CCCCC2CC1C(=O)O.CC(C)(C)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Nicotinamide",
+   "pubchem_cid": 936,
+   "smiles": "C1=CC(=CN=C1)C(=O)N",
+   "source": "atlas/custom-tahoe-a549-nicotinamide-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Phenytoin (sodium)",
+   "pubchem_cid": 23679632,
+   "smiles": "C1=CC=C(C=C1)C2(C(=O)NC(=N2)[O-])C3=CC=CC=C3.[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pentoxifylline",
+   "pubchem_cid": 4740,
+   "smiles": "CC(=O)CCCCN1C(=O)C2=C(N=CN2C)N(C1=O)C",
+   "source": "atlas/custom-tahoe-a549-pentoxifylline-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pimitespib",
+   "pubchem_cid": 67501411,
+   "smiles": "CCC1=C(C=CC(=C1)C(=O)N)N2C3=NC=CC(=C3C(=N2)C(C)C)N4C=C(N=C4)C5=CN(N=C5)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Theophylline",
+   "pubchem_cid": 2153,
+   "smiles": "CN1C2=C(C(=O)N(C1=O)C)NC=N2",
+   "source": "atlas/custom-tahoe-a549-theophylline-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pimozide",
+   "pubchem_cid": 16362,
+   "smiles": "C1CN(CCC1N2C3=CC=CC=C3NC2=O)CCCC(C4=CC=C(C=C4)F)C5=CC=C(C=C5)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Caffeine",
+   "pubchem_cid": 2519,
+   "smiles": "CN1C=NC2=C1C(=O)N(C(=O)N2C)C",
+   "source": "atlas/custom-tahoe-a549-caffeine-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pitavastatin (Calcium)",
+   "pubchem_cid": 5282451,
+   "smiles": "C1C(C1)C2=NC3=CC=CC=C3C(=C2/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-])C4=CC=C(C=C4)F.C1C(C1)C2=NC3=CC=CC=C3C(=C2/C=C/[C@@H](O)C[C@@H](O)CC(=O)[O-])C4=CC=C(C=C4)F.[Ca+2]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Aspirin",
+   "pubchem_cid": 2244,
+   "smiles": "CC(=O)OC1=CC=CC=C1C(=O)O",
+   "source": "atlas/custom-tahoe-a549-aspirin-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Plicamycin",
+   "pubchem_cid": 163659,
+   "smiles": "CC1C(C(CC(O1)OC2CC(OC(C2O)C)OC3=CC4=CC5=C(C(=O)C(C(C5)C(C(=O)C(C(C)O)O)OC)OC6CC(C(C(O6)C)O)OC7CC(C(C(O7)C)O)OC8CC(C(C(O8)C)O)(C)O)C(=C4C(=C3C)O)O)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Acetaminophen",
+   "pubchem_cid": 1983,
+   "smiles": "CC(=O)NC1=CC=C(C=C1)O",
+   "source": "atlas/custom-tahoe-a549-acetaminophen-5-um",
+   "group": "published full receipt in A549",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Pravastatin (sodium)",
+   "pubchem_cid": 16759173,
+   "smiles": "CCC(C)C(=O)OC1CC(C=C2C1C(C(C=C2)C)CCC(CC(CC(=O)[O-])O)O)O.[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Proglumide",
+   "pubchem_cid": 4922,
+   "smiles": "CCCN(CCC)C(=O)C(CCC(=O)O)NC(=O)C1=CC=CC=C1",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Quinidine (15% dihydroquinidine)",
+   "pubchem_cid": 441074,
+   "smiles": "COC1=CC2=C(C=CN=C2C=C1)[C@@H]([C@H]3C[C@@H]4CCN3C[C@@H]4C=C)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ranolazine",
+   "pubchem_cid": 56959,
+   "smiles": "CC1=C(C(=CC=C1)C)NC(=O)CN2CCN(CC2)CC(COC3=CC=CC=C3OC)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Relugolix",
+   "pubchem_cid": 10348973,
+   "smiles": "CN(C)CC1=C(SC2=C1C(=O)N(C(=O)N2CC3=C(C=CC=C3F)F)C4=NN=C(C=C4)OC)C5=CC=C(C=C5)NC(=O)NOC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Riluzole hydrochloride",
+   "pubchem_cid": 6419992,
+   "smiles": "C1=CC2=C(C=C1OC(F)(F)F)SC(=N2)N.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rimonabant",
+   "pubchem_cid": 104850,
+   "smiles": "CC1=C(N(N=C1C(=O)NN2CCCCC2)C3=C(C=C(C=C3)Cl)Cl)C4=CC=C(C=C4)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Rimonabant (Hydrochloride)",
+   "pubchem_cid": 104849,
+   "smiles": "CC1=C(N(N=C1C(=O)NN2CCCCC2)C3=C(C=C(C=C3)Cl)Cl)C4=CC=C(C=C4)Cl.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ritonavir",
+   "pubchem_cid": 392622,
+   "smiles": "CC(C)C1=NC(=CS1)CN(C)C(=O)NC(C(C)C)C(=O)NC(CC2=CC=CC=C2)CC(C(CC3=CC=CC=C3)NC(=O)OCC4=CN=CS4)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Ropivacaine (hydrochloride monohydrate)",
+   "pubchem_cid": 6918111,
+   "smiles": "CCCN1CCCCC1C(=O)NC2=C(C=CC=C2C)C.O.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Roxadustat",
+   "pubchem_cid": 11256664,
+   "smiles": "CC1=C2C=C(C=CC2=C(C(=N1)C(=O)NCC(=O)O)O)OC3=CC=CC=C3",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Saquinavir",
+   "pubchem_cid": 441243,
+   "smiles": "CC(C)(C)NC(=O)C1CC2CCCCC2CN1CC(C(CC3=CC=CC=C3)NC(=O)C(CC(=O)N)NC(=O)C4=NC5=CC=CC=C5C=C4)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Selinexor",
+   "pubchem_cid": 71481097,
+   "smiles": "C1=CN=C(C=N1)NNC(=O)C=CN2C=NC(=N2)C3=CC(=CC(=C3)C(F)(F)F)C(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sildenafil",
+   "pubchem_cid": 135398744,
+   "smiles": "CCCC1=NN(C2=C1N=C(NC2=O)C3=C(C=CC(=C3)S(=O)(=O)N4CCN(CC4)C)OCC)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Silodosin",
+   "pubchem_cid": 5312125,
+   "smiles": "CC(CC1=CC2=C(C(=C1)C(=O)N)N(CC2)CCCO)NCCOC3=CC=CC=C3OCC(F)(F)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sivelestat (sodium tetrahydrate)",
+   "pubchem_cid": 23663985,
+   "smiles": "CC(C)(C)C(=O)OC1=CC=C(C=C1)S(=O)(=O)NC2=CC=CC=C2C(=O)NCC(=O)[O-].O.O.O.O.[Na+]",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Sulfisoxazole",
+   "pubchem_cid": 5344,
+   "smiles": "CC1=C(ON=C1C)NS(=O)(=O)C2=CC=C(C=C2)N",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tadalafil",
+   "pubchem_cid": 110635,
+   "smiles": "CN1CC(=O)N2C(C1=O)CC3=C(C2C4=CC5=C(C=C4)OCO5)NC6=CC=CC=C36",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "TAK-901",
+   "pubchem_cid": 16124208,
+   "smiles": "CCS(=O)(=O)C1=CC=CC(=C1)C2=CC(=C(C3=C2C4=C(N3)N=CC(=C4)C)C)C(=O)NC5CCN(CC5)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Terfenadine",
+   "pubchem_cid": 5405,
+   "smiles": "CC(C)(C)C1=CC=C(C=C1)C(CCCN2CCC(CC2)C(C3=CC=CC=C3)(C4=CC=CC=C4)O)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Tranilast",
+   "pubchem_cid": 5282230,
+   "smiles": "COC1=C(C=C(C=C1)C=CC(=O)NC2=CC=CC=C2C(=O)O)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Triclosan",
+   "pubchem_cid": 5564,
+   "smiles": "C1=CC(=C(C=C1Cl)O)OC2=C(C=C(C=C2)Cl)Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "ULK-101",
+   "pubchem_cid": 137628686,
+   "smiles": "C1CC1C(C(F)(F)F)NC(=O)C2=CC(=CS2)C3=C4N=CC(=CN4N=C3)C5=CC=C(C=C5)F",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "venetoclax",
+   "pubchem_cid": 49846579,
+   "smiles": "CC1(CCC(=C(C1)C2=CC=C(C=C2)Cl)CN3CCN(CC3)C4=CC(=C(C=C4)C(=O)NS(=O)(=O)C5=CC(=C(C=C5)NCC6CCOCC6)[N+](=O)[O-])OC7=CN=C8C(=C7)C=CN8)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Verapamil",
+   "pubchem_cid": 2520,
+   "smiles": "CC(C)C(CCCN(C)CCC1=CC(=C(C=C1)OC)OC)(C#N)C2=CC(=C(C=C2)OC)OC",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Volasertib",
+   "pubchem_cid": 10461508,
+   "smiles": "CCC1C(=O)N(C2=CN=C(N=C2N1C(C)C)NC3=C(C=C(C=C3)C(=O)NC4CCC(CC4)N5CCN(CC5)CC6CC6)OC)C",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Voriconazole",
+   "pubchem_cid": 71616,
+   "smiles": "CC(C1=NC=NC=C1F)C(CN2C=NC=N2)(C3=C(C=C(C=C3)F)F)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "XRK3F2",
+   "pubchem_cid": 135397144,
+   "smiles": "C1=CC(=CC=C1COC2=C(C=C(C=C2)CNCCO)OCC3=CC=C(C=C3)F)F.Cl",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  },
+  {
+   "drug_name": "Zileuton",
+   "pubchem_cid": 60490,
+   "smiles": "CC(C1=CC2=CC=CC=C2S1)N(C(=O)N)O",
+   "source": "Tahoe-100M drug metadata via wetlab_catalog.json",
+   "group": "inhibitor/antagonist",
+   "cell_depmap_id": "ACH-000681",
+   "dose_um": 0.5
+  }
+ ]
+}
