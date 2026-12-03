@@ -1054,6 +1054,18 @@ export const VERIFIED_BASELINES: readonly VerifiedBaselineSpec[] = [
     baseline_asset: "/assets/data/tahoe_baseline_ach-000222_v2.json",
     requires_capability: "per_line_baselines_v1",
   },
+  // Versioned v2 A-427 lung adenocarcinoma baseline (Tahoe plate-5 DMSO_TF, 40 cells as 2x20 groups, seed=42)
+  {
+    dataset: "tahoe",
+    cell_context: "A-427",
+    aliases: ["a-427", "a427", "ach-000757", "cvcl_1055"],
+    depmap_id: "ACH-000757",
+    cellosaur_id: "CVCL_1055",
+    baseline_id: "tahoe-plate5-dmso-ach-000757-v2",
+    baseline_sha256: "fd3983a747c42d3579f2643947440361a3167a3a7ab9596f2e62dc4dc0efe143",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000757_v2.json",
+    requires_capability: "per_line_baselines_v1",
+  },
 ];
 
 export function resolveVerifiedBaseline(

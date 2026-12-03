@@ -9,7 +9,7 @@
  * - License: 0BSD (@advancedsuperintelligence)
  */
 
-export function renderStudioContent(): string {
+export function renderStudioContent(home = false): string {
   return `
     <style>
       .studio-shell{display:grid;grid-template-columns:minmax(300px,1.1fr) minmax(320px,1fr);gap:16px;align-items:start;}
@@ -34,46 +34,104 @@ export function renderStudioContent(): string {
       #cg-genes{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
       #cg-genes button{font:12.5px var(--mono);padding:5px 9px;border-radius:7px;background:#14283a;border:1px solid #42627a;color:#e5edf4;cursor:pointer;}
       #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;font-weight:700;}
+      .lesson-intro{padding:clamp(10px,2.2vw,28px) 0 8px}.lesson-intro h1{margin:0;font-size:clamp(1.9rem,4.4vw,3.9rem);letter-spacing:-.045em;line-height:1.05}.lesson-intro p{color:var(--muted);margin:.55em 0}
+      .cg-stage-figure{position:relative}#lesson-float{position:absolute;z-index:2;pointer-events:none;max-width:min(33ch,90%);padding:9px 12px;background:#0a1928f5;color:#ecf6fc;border:1px solid #7397ad;border-radius:8px;font-size:.85rem;line-height:1.4}.lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 9px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}.lesson-panel{display:grid;grid-template-columns:minmax(170px,1fr) 2fr;gap:1rem;padding:1rem 0;margin-bottom:1rem;border-bottom:1px solid var(--border)}
+      .lesson-panel nav,.lesson-links{display:flex;align-content:flex-start;gap:6px;flex-wrap:wrap}.lesson-panel button,.lesson-links button{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:7px;padding:.4em .7em;cursor:pointer}
+      .lesson-panel button[aria-pressed="true"]{border-color:#54b9db}.lesson-panel p,#lesson-cell-description{margin:.25em 0 .45em;line-height:1.5}.lesson-links{align-items:center;gap:1em;margin:12px 0}
+      #lesson-cell-description{max-width:46ch;font-size:.9rem}.studio-controls{align-items:flex-start}
+      @media(max-width:640px){.lesson-panel{grid-template-columns:1fr}.lesson-panel nav{gap:4px}.studio-controls>div{max-width:100%}}
     </style>
 
-    <section class="hero" style="padding-bottom:14px;">
-      <div class="eyebrow">NATIVE INTERACTIVE CELL STUDIO &middot; RECEIPT-BACKED &middot; ZERO GPU ON VIEW / REPLAY</div>
-      <h1>VirtualCellAtHome Cell Studio</h1>
-      <p class="lead" style="margin-bottom:10px;">
-        Explore real saved CellGemma predictions through an interactive pathway schematic, inspect exact signed marker scores and units, compare cell lines side by side, or request missing conditions directly through the website queue.
-      </p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:0.80rem;">
-        <span class="badge badge-consensus">Model Credit: Google DeepMind CellGemma</span>
-        <a class="btn btn-sm" href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer">Optional Reference: Google Standalone Demo &#8599;</a>
-        <a class="btn btn-sm" href="/map">Live Co-op /map &rarr;</a>
-        <button type="button" class="btn btn-sm" id="btn-copy-studio-link">Copy Shareable URL</button>
+    <header class="lesson-intro">
+      <h1>What changes inside this cell?</h1>
+      <p>Explore a saved CellGemma prediction. Point to the cell, molecule or gene bars, or choose a part below.</p>
+    </header>
+    <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
+    <section class="card" id="studio-canvas-stage" style="margin-bottom:18px;padding:14px;border-color:rgba(56,189,248,0.48);">
+      <div class="lesson-condition"><span id="lesson-condition">Loading saved prediction…</span> <a href="#st-cell">Change cell or compound</a></div>
+      <figure class="cg-stage-figure">
+        <div id="lesson-float" hidden aria-hidden="true"></div>
+        <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate 3D molecules. Hover or click proportional gene bars to inspect and pin. Gene buttons follow the diagram."></canvas>
+        <figcaption class="cg-stage-caption">
+          <span>Drag or use arrow keys to rotate 3D conformers (2D diagrams use flat projection). Hover or tap/click any proportional gene bar (shaft or tip) to pin its exact saved score.</span>
+          <span class="mono" id="cg-mol-meta" style="font-size:0.72rem;color:#93c5fd;">Structure: lazy-loading by CID</span>
+        </figcaption>
+      </figure>
+      <div class="lesson-panel">
+        <nav aria-label="Explore the cell diagram">
+          <button type="button" data-topic="cell">Starting cell</button>
+          <button type="button" data-topic="drug">Molecule</button>
+          <button type="button" data-topic="model">Model</button>
+          <button type="button" data-topic="genes">Gene response</button>
+        </nav>
+        <div><strong id="lesson-title">Starting cell</strong><p id="lesson-text">Loading the selected starting profile…</p><a id="lesson-link" href="#st-cell">Choose a cell line</a></div>
       </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong id="cg-heading" style="font-size:1.05rem;">Interactive CellGemma Canvas &middot; Baseline View</strong>
+          <span class="badge badge-consensus" id="cg-mode-badge">SAVED RECEIPT REPLAY &middot; 0 GPU</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-sm btn-primary" id="cg-play">Replay prediction</button>
+          <span role="group" aria-label="Evidence tier shown on canvas" style="display:inline-flex;gap:4px;">
+            <button type="button" class="btn btn-sm" id="cg-tier-fast" aria-pressed="false">Speedrun</button>
+            <button type="button" class="btn btn-sm" id="cg-tier-full" aria-pressed="false">Full decoder</button>
+          </span>
+          <select id="cg-full-version" aria-label="Full receipt version" style="display:none;width:auto;min-height:32px;padding:4px 30px 4px 10px;font-size:0.76rem;"></select>
+          <button type="button" class="btn btn-sm" id="cg-export-csv" disabled>Export Recorded Genes (CSV)</button>
+          <a class="btn btn-sm" id="cg-receipt-link" href="/map" target="_blank" rel="noopener" style="display:none;">Open source receipt &#8599;</a>
+        </div>
+      </div>
+      <div id="cg-genes" role="group" aria-label="Top saved genes for keyboard and touch selection"></div>
+      <div id="cg-detail" class="mono" aria-live="polite" style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">Select Replay prediction to reveal proportional gene bars.</div>
+      <details id="cg-gene-table-wrap" style="margin-top:12px;">
+        <summary style="cursor:pointer;font-weight:600;font-size:0.86rem;">All recorded genes &middot; <span id="cg-gene-count" class="mono muted">—</span></summary>
+        <div style="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap;">
+          <input id="cg-gene-search" type="search" placeholder="Search genes (e.g. PLEC)" style="max-width:260px;" />
+          <span class="mono muted" style="font-size:0.74rem;">Click a header to sort · click a row to pin</span>
+        </div>
+        <div style="max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:10px;">
+          <table>
+            <thead><tr>
+              <th data-sort="gene" style="cursor:pointer;">Gene</th><th data-sort="rank" style="cursor:pointer;">Direction / rank</th>
+              <th data-sort="value" style="cursor:pointer;">Signed value</th><th>Control</th><th>Predicted</th>
+            </tr></thead>
+            <tbody id="cg-gene-table-body"></tbody>
+          </table>
+        </div>
+      </details>
     </section>
 
     <!-- CONDITION SELECTOR BAR -->
     <section class="card" style="margin-bottom:16px;border-color:rgba(56,189,248,0.38);">
       <div class="studio-controls">
         <div>
-          <label for="st-cell">Cell Line (Runnable + Reference Browse)</label>
+          <label for="st-cell">Cell line</label>
           <select id="st-cell" style="min-width:175px;padding:7px 10px;font-size:0.86rem;">
             <optgroup label="Runnable Campaign Lines (Verified Baselines)">
               <option value="PANC-1">PANC-1 (ACH-000164)</option>
               <option value="MIA PaCa-2">MIA PaCa-2 (ACH-000601)</option>
               <option value="AsPC-1">AsPC-1 (ACH-000222)</option>
               <option value="A549">A549 (ACH-000681)</option>
+              <option value="A-427">A-427 (ACH-000757 · baseline prepared)</option>
             </optgroup>
-            <optgroup id="st-ref-lines-group" label="Reference-Only Tahoe Lines (Browse Only)"></optgroup>
+            <optgroup id="st-ref-lines-group" label="Catalog lines awaiting a starting profile"></optgroup>
           </select>
+          <p id="lesson-cell-description"></p>
+          <details id="line-browser"><summary>Explore cell lines before choosing</summary>
+            <label for="line-search">Find a line by name or tissue</label><input id="line-search" type="search" placeholder="Name or tissue">
+            <div class="line-options" id="line-options"></div><p id="line-preview">Point to or focus a name to learn about it. Select it to use that line.</p>
+          </details>
         </div>
         <div>
-          <label for="st-control">Control Starting State</label>
+          <label for="st-control">Starting profile</label>
           <select id="st-control" style="min-width:210px;padding:7px 10px;font-size:0.84rem;">
             <option value="tahoe-plate5-dmso-ach-000164-v2">Pooled PANC-1 Vehicle v2 (100 cells)</option>
           </select>
         </div>
         <div>
-          <label for="st-drug">Compound (448-CID Searchable Catalog)</label>
-          <input id="st-drug" type="text" value="Caffeine" list="st-drug-list" placeholder="Search 448 compounds..." style="min-width:210px;padding:7px 10px;font-size:0.86rem;" />
+          <label for="st-drug">Compound</label>
+          <input id="st-drug" type="text" value="${home ? "Furosemide" : "Caffeine"}" list="st-drug-list" placeholder="Search 448 compounds..." style="min-width:210px;padding:7px 10px;font-size:0.86rem;" />
           <datalist id="st-drug-list"></datalist>
         </div>
         <div>
@@ -99,54 +157,10 @@ export function renderStudioContent(): string {
           <button type="button" class="btn btn-primary" id="btn-studio-load">Inspect Saved Receipts</button>
         </div>
       </div>
-      <div id="st-status-bar" class="mono muted" style="font-size:0.78rem;">Loading Caffeine in PANC-1 at 0.5 uM (0 GPU calls)...</div>
+      <div id="st-status-bar" class="mono muted" style="font-size:0.78rem;">Loading the selected condition…</div>
     </section>
 
-    <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
-    <section class="card" id="studio-canvas-stage" style="margin-bottom:18px;padding:14px;border-color:rgba(56,189,248,0.48);">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <strong id="cg-heading" style="font-size:1.05rem;">Interactive CellGemma Canvas &middot; Baseline View</strong>
-          <span class="badge badge-consensus" id="cg-mode-badge">SAVED RECEIPT REPLAY &middot; 0 GPU</span>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-sm btn-primary" id="cg-play">Replay prediction</button>
-          <span role="group" aria-label="Evidence tier shown on canvas" style="display:inline-flex;gap:4px;">
-            <button type="button" class="btn btn-sm" id="cg-tier-fast" aria-pressed="false">Speedrun</button>
-            <button type="button" class="btn btn-sm" id="cg-tier-full" aria-pressed="false">Full decoder</button>
-          </span>
-          <select id="cg-full-version" aria-label="Full receipt version" style="display:none;width:auto;min-height:32px;padding:4px 30px 4px 10px;font-size:0.76rem;"></select>
-          <button type="button" class="btn btn-sm" id="cg-export-csv" disabled>Export Recorded Genes (CSV)</button>
-          <a class="btn btn-sm" id="cg-receipt-link" href="/map" target="_blank" rel="noopener" style="display:none;">Open source receipt &#8599;</a>
-        </div>
-      </div>
-      <figure class="cg-stage-figure">
-        <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate 3D molecules. Hover or click proportional gene bars to inspect and pin. Gene buttons follow the diagram."></canvas>
-        <figcaption class="cg-stage-caption">
-          <span>Drag or use arrow keys to rotate 3D conformers (2D diagrams use flat projection). Hover or tap/click any proportional gene bar (shaft or tip) to pin its exact saved score.</span>
-          <span class="mono" id="cg-mol-meta" style="font-size:0.72rem;color:#93c5fd;">Structure: lazy-loading by CID</span>
-        </figcaption>
-      </figure>
-      <div id="cg-genes" role="group" aria-label="Top saved genes for keyboard and touch selection"></div>
-      <div id="cg-detail" class="mono" aria-live="polite" style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">Select Replay prediction to reveal proportional gene bars.</div>
-      <details id="cg-gene-table-wrap" style="margin-top:12px;">
-        <summary style="cursor:pointer;font-weight:600;font-size:0.86rem;">All recorded genes &middot; <span id="cg-gene-count" class="mono muted">—</span></summary>
-        <div style="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap;">
-          <input id="cg-gene-search" type="search" placeholder="Search genes (e.g. PLEC)" style="max-width:260px;" />
-          <span class="mono muted" style="font-size:0.74rem;">Click a header to sort · click a row to pin</span>
-        </div>
-        <div style="max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:10px;">
-          <table>
-            <thead><tr>
-              <th data-sort="gene" style="cursor:pointer;">Gene</th><th data-sort="rank" style="cursor:pointer;">Direction / rank</th>
-              <th data-sort="value" style="cursor:pointer;">Signed value</th><th>Control</th><th>Predicted</th>
-            </tr></thead>
-            <tbody id="cg-gene-table-body"></tbody>
-          </table>
-        </div>
-      </details>
-    </section>
-
+    <div class="lesson-links"><a href="/map">Explore coverage</a><a href="/contribute">Contribute a GPU</a><button id="btn-copy-studio-link" type="button">Copy this view</button></div>
     <!-- MAIN STUDIO WORKBENCH (PATHWAY DETAILS + GAP/CONTRIBUTION FLOW BELOW) -->
     <div class="studio-shell" style="margin-bottom:18px;">
       <!-- LEFT: INTERACTIVE ILLUSTRATIVE CELL SCHEMATIC -->
@@ -250,12 +264,68 @@ export function renderStudioContent(): string {
           "MIA PaCa-2": [{ id: "tahoe-plate5-dmso-ach-000601-v2", label: "Pooled MIA PaCa-2 Vehicle v2 (40 cells · plate-5 DMSO_TF)", short: "MIA PaCa-2 pooled v2 (40c)" }],
           "AsPC-1": [{ id: "tahoe-plate5-dmso-ach-000222-v2", label: "Pooled AsPC-1 Vehicle v2 (40 cells · plate-5 DMSO_TF)", short: "AsPC-1 pooled v2 (40c)" }],
           "A549": [{ id: "tahoe-default-a549-v1", label: "Untreated A549 Cell #0 (Tahoe idx 0 · 95_006_105-lib_1873)", short: "Untreated A549 Cell #0" }],
+          "A-427": [{ id: "tahoe-plate5-dmso-ach-000757-v2", label: "Pooled A-427 Vehicle v2 (40 cells · plate-5 DMSO_TF · baseline prepared / awaiting worker verification)", short: "A-427 pooled v2 (40c)", awaitingWorkerVerification: true }],
         };
 
+        function cellStory(name) {
+          const meta = studioCatalog && studioCatalog.tahoe_lines.find(l => l.name === name);
+          const origin = meta ? meta.organ.toLowerCase() : (name === "A549" || name === "A-427" ? "lung" : "pancreas");
+          const line = name + " is a lab-grown cell line from " + origin + " tissue. ";
+          const profiles = RUNNABLE_CONTROLS[name];
+          if (!profiles) return line + "Its catalog record is available. To predict a response, the worker needs a verified gene-expression profile from this line before treatment.";
+          if (profiles[0].awaitingWorkerVerification && !(primaryState && primaryState.cell === name && (primaryState.fast || hasFullDecoded()))) {
+            return line + "Its verified starting profile (" + profiles[0].short + ", tahoe-plate5-dmso-ach-000757-v2) is prepared and registered; awaiting first live worker verification receipt (0.5 uM Bisoprolol hemifumarate) before general run requests open.";
+          }
+          return line + "The reference for new runs is " + profiles[0].short + ". CellGemma uses starting gene activity and the chosen compound and dose to predict which genes may change.";
+        }
+        let pinnedTopic = "cell";
+        let cgCellTargets=[];
+        function showTopic(key) {
+          const name = el("st-cell").value, drug = el("st-drug").value.trim();
+          const stories = {
+            cell: ["Starting cell",cellStory(name),"Choose a cell line","#st-cell"],
+            control: ["Starting profile","This is the gene activity the prediction starts from. A549 uses a single untreated reference cell. The three pancreatic campaign profiles pool vehicle-treated cells.","Inspect the starting profile","#st-control"],
+            drug: ["Molecule",drug + " is the selected compound. The diagram shows a chemical structure. Its position next to the cell is illustrative.","Choose a compound","#st-drug"],
+            dose: ["Concentration","The selected dose is " + el("st-dose").value + " micromolar. Changing it looks for evidence at that specific concentration in this cell line.","Choose a dose","#st-dose"],
+            model: ["CellGemma","The model reads a baseline, a chemical input and a concentration. Replaying loads stored predictions. A volunteer worker computes a new condition when a run is requested.","Read the model guide","/guide"],
+            genes: ["Gene response","Select a bar to see its gene and exact value. A longer bar means a larger magnitude on the current scale. Fast screens use ranking scores. Full decoder runs estimate expression changes.","Inspect recorded genes","#cg-gene-table-wrap"],
+            compare: ["Compare cell lines","Keep the compound and dose fixed and inspect a second line. Each cell line has its own starting profile.","Choose a comparison","#st-compare-cell"],
+            evidence: ["Evidence","Switch between model outputs and available measurements. The receipt records the inputs and the method behind each result.","Explore evidence","#st-evidence-tabs"]
+          };
+          const row = stories[key]; el("lesson-title").textContent=row[0]; el("lesson-text").textContent=row[1];
+          const link=el("lesson-link");link.textContent=row[2];link.href=row[3];
+          document.querySelectorAll("[data-topic]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.topic===pinnedTopic)));
+        }
+        function bindTopic(node,key,pin) {
+          if (!node) return;
+          const preview=()=>showTopic(key), restore=()=>showTopic(pinnedTopic);
+          node.addEventListener("pointerenter",preview);node.addEventListener("focusin",preview);
+          node.addEventListener("pointerleave",restore);node.addEventListener("focusout",restore);
+          if (pin) node.addEventListener("click",()=>{pinnedTopic=key;preview();});
+        }
+        document.querySelectorAll("[data-topic]").forEach(b=>bindTopic(b,b.dataset.topic,true));
+        Object.entries({"st-cell":"cell","st-control":"control","st-drug":"drug","st-dose":"dose","st-compare-cell":"compare","cg-play":"model","cg-tier-fast":"evidence","cg-tier-full":"evidence","cg-export-csv":"genes","cg-full-version":"evidence","st-evidence-tabs":"evidence","cg-gene-table-wrap":"genes","cg-genes":"genes"}).forEach(([id,key])=>bindTopic(el(id),key,false));
+        el("lesson-link").addEventListener("click",()=>{if(el("lesson-link").hash==="#cg-gene-table-wrap")el("cg-gene-table-wrap").open=true;});
+        function renderLineChoices() {
+          const box=el("line-options");box.replaceChildren();
+          const term=el("line-search").value.trim().toLowerCase();
+          const lines=studioCatalog && studioCatalog.tahoe_lines || [];
+          for (const line of lines.filter(l=>(l.name+" "+l.organ).toLowerCase().includes(term))) {
+            const b=document.createElement("button");b.type="button";b.textContent=line.name+" · "+line.organ;
+            const preview=()=>{el("line-preview").textContent=cellStory(line.name);};
+            b.addEventListener("pointerenter",preview);b.addEventListener("focus",preview);
+            b.addEventListener("click",()=>{el("st-cell").value=line.name;el("line-browser").open=false;el("st-cell").focus();loadStudio();});
+            box.append(b);
+          }
+          if (!box.childElementCount) box.textContent=studioCatalog ? "No matching lines." : "Loading cell catalog…";
+        }
+        el("line-search").addEventListener("input",renderLineChoices);
+        el("line-browser").addEventListener("toggle",()=>{if(el("line-browser").open)renderLineChoices();});
         function syncControlDropdown(cellName) {
           const sel = el("st-control");
           if (!sel) return;
           const opts = RUNNABLE_CONTROLS[cellName];
+          el("lesson-cell-description").textContent=cellStory(cellName);showTopic(pinnedTopic);
           if (opts && opts.length) {
             sel.innerHTML = opts.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>'; }).join("");
           } else {
@@ -336,7 +406,7 @@ export function renderStudioContent(): string {
         const cgReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
         let cgYaw = 0.54, cgPitch = 0.28, cgPinnedGene = "", cgHoverGene = "", cgStarted = 0, cgBars = [], cgMolBox = null, cgDrag = null;
 
-        let canvasTierPref = "auto"; // "auto" | "fast" | "full" — driven by the tier toggle and evidence tabs
+        let canvasTierPref = "${home ? "full" : "auto"}"; // "auto" | "fast" | "full" — driven by the tier toggle and evidence tabs
         function hasFullDecoded() { return Boolean(primaryState.full && Array.isArray(primaryState.full.decoded_genes) && primaryState.full.decoded_genes.length); }
         function getActiveCanvasTier() {
           if (canvasTierPref === "full" && hasFullDecoded()) return "full";
@@ -561,12 +631,14 @@ export function renderStudioContent(): string {
           drawAmbientGeodesicBackdrop(cgCtx, W, H, pal);
           const x = mobile ? 230 : 235, y = mobile ? 110 : 174, r = mobile ? 64 : 89;
           const outX = mobile ? 205 : 877, outY = mobile ? 431 : y;
+          cgCellTargets = [{x:x,y:y,r:r,key:"cell"},{x:outX,y:outY,r:r,key:"genes"}];
           const phase = (cgReduced && cgReduced.matches) ? 0 : time * 0.0008;
           drawLivingCell(cgCtx, x, y, r, "untreated", phase, 1, pal);
           for (const p of BASELINE_PEARLS) {
             drawAtomSphere(cgCtx, x + Math.cos(p.a) * p.d * r, y + Math.sin(p.a) * p.d * r, 3.2, "#cbd5e1", "#64748b", "#1e293b");
           }
           const mx = mobile ? 75 : 93, my = mobile ? 86 : 119, mr = mobile ? 50 : 57;
+          cgCellTargets.push({x:mx,y:my,r:mr,key:"drug"});
           cgMolBox = { x: mx, y: my, r: mr, scale: scale };
           cgCtx.beginPath();
           cgCtx.arc(mx, my, mr, 0, Math.PI * 2);
@@ -591,6 +663,7 @@ export function renderStudioContent(): string {
             cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), "#94a3b8");
           }
           const midX = mobile ? 203 : 557, midY = mobile ? 263 : y;
+          cgCellTargets.push({x:midX,y:midY,r:mobile?60:76,key:"model"});
           const eng = getEngineBoxMetrics(W, H, midX, midY);
           drawCellGemmaEngine(cgCtx, eng, midX, midY, mobile ? midX - 112 : x + r + 8, mobile ? midX + 115 : outX - r - 40, r, time, pal);
           const tier = getActiveCanvasTier();
@@ -639,6 +712,30 @@ export function renderStudioContent(): string {
             const sc = (cgMolBox && cgMolBox.scale) || 1;
             return { x: (e.clientX - b.left) / sc, y: (e.clientY - b.top) / sc };
           }
+          function handleLessonPoint(e) {
+            if (!cgMolBox || cgDrag) return;
+            const p=cgCoords(e);
+            const region=cgCellTargets.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<=q.r);
+            const gene=closestSpoke(cgBars,p.x,p.y,12);
+            const key=gene ? "genes" : region && region.key;
+            if (e.type==="pointerdown" && key) pinnedTopic=key;
+            const next=key||pinnedTopic;if(el("lesson-title").dataset.point!==next||e.type==="pointerdown"){showTopic(next);el("lesson-title").dataset.point=next;}
+            const box=el("lesson-float");
+            box.hidden=!key;
+            if (key) {
+              const value=gene ? formatGeneDetail(gene,false) : el("lesson-text").textContent;
+              if (box.textContent!==value) box.textContent=value;
+              const rect=cgScene.getBoundingClientRect();
+              box.style.left=Math.max(4,Math.min(rect.width-box.offsetWidth-4,e.clientX-rect.left+10))+"px";
+              const y=e.clientY-rect.top;
+              box.style.top=(y+box.offsetHeight+20<rect.height ? y+16 : Math.max(4,y-box.offsetHeight-10))+"px";
+            }
+          }
+          document.addEventListener("pointerdown",e=>{if(e.target!==cgScene)el("lesson-float").hidden=true;});
+          document.addEventListener("keydown",e=>{if(e.key==="Escape")el("lesson-float").hidden=true;});
+          cgScene.addEventListener("pointermove",handleLessonPoint);
+          cgScene.addEventListener("pointerdown",handleLessonPoint);
+          cgScene.addEventListener("pointerleave",(e)=>{if(e.pointerType==="touch")return;el("lesson-float").hidden=true;el("lesson-title").dataset.point="";showTopic(pinnedTopic);});
           cgScene.addEventListener("pointerdown", function (e) {
             if (!cgMolBox) return;
             const p = cgCoords(e);
@@ -719,15 +816,19 @@ export function renderStudioContent(): string {
             }).join("");
           }
           if (cat && Array.isArray(cat.tahoe_lines) && el("st-ref-lines-group")) {
-            const runnableSet = new Set(["PANC-1", "MIA PACA-2", "ASPC-1", "A549"]);
+            const runnableSet = new Set(Object.keys(RUNNABLE_CONTROLS).map(n => n.toUpperCase()));
             el("st-ref-lines-group").innerHTML = cat.tahoe_lines
               .filter(function (l) { return !runnableSet.has(String(l.name || "").toUpperCase()); })
               .map(function (l) {
-                return '<option value="' + esc(l.name) + '">' + esc(l.name) + ' (' + esc(l.organ || "Tahoe ref") + ' · browse only)</option>';
+                return '<option value="' + esc(l.name) + '">' + esc(l.name) + ' (' + esc(l.organ || "Tahoe ref") + ' · starting profile needed)</option>';
               }).join("");
           }
-          resolveActiveMolecule(primaryState.drug, primaryState.fast);
-        }).catch(function () {});
+          if(el("line-browser").open)renderLineChoices();
+          if (delayedCell && Array.from(el("st-cell").options).some(o=>o.value===delayedCell)) { el("st-cell").value=delayedCell; delayedCell=null; loadStudio(); }
+          else { syncControlDropdown(el("st-cell").value); resolveActiveMolecule(primaryState.drug, primaryState.fast); }
+        }).catch(function () {
+          if(delayedCell) el("st-status-bar").textContent="The catalog could not load. Refresh to look up this cell line.";
+        });
         requestAnimationFrame(cgRender);
 
         function parseDoseUm(str) {
@@ -893,7 +994,18 @@ export function renderStudioContent(): string {
           const pw = PATHWAYS[selectedPwIdx] || PATHWAYS[0];
           const fast = primaryState.fast;
           const gapBox = el("st-gap-banner");
-          if (primaryState.fetchError) {
+          if (!RUNNABLE_CONTROLS[primaryState.cell] && !primaryState.fetchError) {
+            gapBox.style.display="block";gapBox.replaceChildren();
+            const msg=document.createElement("p");msg.textContent=cellStory(primaryState.cell);
+            const link=document.createElement("a");link.textContent="Request support for this cell line";link.href="/feedback?category=dataset&context="+encodeURIComponent(primaryState.cell);
+            gapBox.append(msg,link);
+          } else if (RUNNABLE_CONTROLS[primaryState.cell] && RUNNABLE_CONTROLS[primaryState.cell][0].awaitingWorkerVerification && !fast && !primaryState.full && !primaryState.fetchError) {
+            gapBox.style.display="block";gapBox.replaceChildren();
+            const badge=document.createElement("span");badge.className="badge";badge.style.marginBottom="6px";badge.textContent="BASELINE PREPARED · AWAITING WORKER VERIFICATION";
+            const msg=document.createElement("p");msg.textContent=cellStory(primaryState.cell);
+            const link=document.createElement("a");link.textContent="Track A427-BREADTH-005 (#12) in the request queue";link.href="/bounties";
+            gapBox.append(badge,msg,link);
+          } else if (primaryState.fetchError) {
             gapBox.style.display = "block";
             gapBox.innerHTML =
               '<div class="card" style="border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.08);padding:12px;">' +
@@ -1119,20 +1231,25 @@ export function renderStudioContent(): string {
           }
         }
 
+        let loadSequence=0;
         async function loadStudio() {
+          const seq=++loadSequence;
           const cell = el("st-cell").value;
           const drug = el("st-drug").value.trim() || "Caffeine";
           const dose = Number(el("st-dose").value || 0.5);
           const cmpCell = el("st-compare-cell").value;
 
-          const nextUrl = "/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + "&dose=" + encodeURIComponent(dose) + (cmpCell ? ("&compare=" + encodeURIComponent(cmpCell)) : "");
+          const nextUrl = location.pathname + "?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + "&dose=" + encodeURIComponent(dose) + (cmpCell ? ("&compare=" + encodeURIComponent(cmpCell)) : "");
           if (window.history && window.history.replaceState) {
-            window.history.replaceState({}, "", nextUrl);
+            if (location.pathname !== "/" || window.location.search || cell !== "PANC-1" || drug !== "Furosemide" || dose !== 0.5 || cmpCell) window.history.replaceState({}, "", nextUrl + (canvasTierPref === "auto" ? "" : "&tier=" + canvasTierPref));
           }
 
           syncControlDropdown(cell);
           el("st-status-bar").textContent = "Loading saved receipts for " + drug + " in " + cell + " (" + dose + " uM)... (0 GPU calls)";
-          primaryState = await fetchConditionReceipts(cell, drug, dose);
+          el("lesson-condition").textContent=cell+" · "+drug+" · "+dose+" µM · Loading saved evidence…";
+          const state=await fetchConditionReceipts(cell, drug, dose);
+          if(seq!==loadSequence)return;
+          primaryState=state;
           await resolveActiveMolecule(primaryState.drug, primaryState.fast);
           compareState = (cmpCell && cmpCell !== cell) ? await fetchConditionReceipts(cmpCell, drug, dose) : null;
 
@@ -1141,7 +1258,10 @@ export function renderStudioContent(): string {
             "Fast=" + (primaryState.fast ? "SAVED" : "NONE") + " · Full=" + (primaryState.full ? "SAVED" : "NONE") + " · Wet-Lab=" + (primaryState.wetlab ? "MATCHED" : "NONE") +
             " · 0 GPU calls";
 
-          cgSyncStage(Boolean(getActiveCanvasTier()));
+          if(seq!==loadSequence)return;
+          const tier=getActiveCanvasTier();
+          el("lesson-condition").textContent=cell+" · "+drug+" · "+dose+" µM · "+(state.fetchError ? "Could not load receipts" : tier ? "Saved model prediction" : state.wetlab ? "Experimental reference" : "No saved prediction");
+          cgSyncStage(Boolean(tier));
           renderSchematic();
           renderPathwayInspector();
           renderComparePanel();
@@ -1171,12 +1291,16 @@ export function renderStudioContent(): string {
 
         // Hydrate from URL params (default: Caffeine in PANC-1 at 0.5 uM)
         const sp = new URLSearchParams(window.location.search);
-        if (sp.get("cell")) el("st-cell").value = sp.get("cell");
+        let delayedCell = null;
+        if (sp.get("cell")) {
+          if (Array.from(el("st-cell").options).some(o=>o.value===sp.get("cell"))) el("st-cell").value=sp.get("cell");
+          else delayedCell=sp.get("cell");
+        }
         if (sp.get("drug")) el("st-drug").value = sp.get("drug");
         if (sp.get("dose")) el("st-dose").value = sp.get("dose");
         if (sp.get("compare")) el("st-compare-cell").value = sp.get("compare");
         if (sp.get("tier") === "full" || sp.get("tier") === "fast") canvasTierPref = sp.get("tier");
-        loadStudio();
+        if (!delayedCell) loadStudio();
       })();
     </script>
   `;

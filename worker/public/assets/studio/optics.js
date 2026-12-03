@@ -1365,7 +1365,7 @@
       }
       dotCol = "#38bdf8";
     } else if (after) {
-      statusStr = "Saved Speedrun result";
+      statusStr = "Saved prediction";
       dotCol = "#10b981";
     }
 

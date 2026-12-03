@@ -1155,16 +1155,8 @@ export function renderHomePage(
     .join("");
 
   const bodyHtml = `
-    <!-- 1. HERO: purpose + two decisive actions + live proof -->
-    <section class="hero">
-      <div class="eyebrow">Open co-op &middot; volunteer GPUs &middot; CC0 data</div>
-      <h1>Mapping how every drug reshapes the human cell &mdash; <em>together.</em></h1>
-      <p class="lead">
-        Decades of wet-lab work have measured only a sliver of how drugs and genetic perturbations change human cells.
-        Open virtual-cell models like <strong>CellGemma</strong> can now sketch the rest. VirtualCellAtHome turns idle GPUs
-        and AI agents into one shared screening engine &mdash; publishing every prediction openly so scientists can choose
-        the highest-value experiments to confirm.
-      </p>
+    ${renderStudioContent(true)}
+    <section aria-label="Community contributions">
       <div class="btn-row">
         <a class="btn btn-primary" href="/map">Explore the live map &rarr;</a>
         <a class="btn" href="/contribute">Contribute a GPU</a>

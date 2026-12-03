@@ -624,7 +624,7 @@ def main() -> None:
 
         assets = vw.DatasetAssetCache()
         short_supported_contexts = sorted(
-            set(assets.get_supported_contexts()) | {"PANC-1", "MIA PaCa-2", "AsPC-1"}
+            set(assets.get_supported_contexts()) | {"PANC-1", "MIA PaCa-2", "AsPC-1", "A-427"}
         )
         pending_short_task_id: str | None = args.short_task_id
         gene_tok_cache: dict[str, tuple[list[str], list[int]]] = {}
