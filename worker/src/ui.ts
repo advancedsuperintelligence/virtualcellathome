@@ -11,6 +11,7 @@ import { renderFindingsContent } from "./findings";
 import { renderPdacPanelContent } from "./pdac";
 import { renderCoopMapContent } from "./map";
 import { renderDiOmicsBenchmarkContent } from "./di_omics";
+import { renderStudioContent } from "./studio";
 
 export interface CampaignRow {
   id: string;
@@ -985,7 +986,7 @@ export function buildDefaultAgentPrompt(apiUrl = PUBLIC_API_URL): string {
 export function renderPage(opts: {
   title: string;
   exactTitle?: boolean;
-  activeNav: "home" | "map" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
+  activeNav: "home" | "map" | "studio" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
   openboundsUrl: string;
   bodyHtml: string;
   extraHead?: string;
@@ -1026,6 +1027,7 @@ export function renderPage(opts: {
       <nav class="nav">
         ${navItem("/", "Home", "home")}
         ${navItem("/map", "Co-op Map", "map")}
+        ${navItem("/studio", "Cell Studio", "studio")}
         ${navItem("/atlas", "Atlas", "atlas")}
         ${navItem("/findings", "Findings", "findings")}
         ${navItem("/coverage", "Coverage", "coverage")}
@@ -5552,4 +5554,8 @@ export function renderCoopMapPage(openboundsUrl: string): string {
 
 export function renderDiOmicsPage(openboundsUrl: string): string {
   return renderPage({ title: "di-omics K562 20-Knockdown Benchmark", activeNav: "findings", openboundsUrl, bodyHtml: renderDiOmicsBenchmarkContent() });
+}
+
+export function renderStudioPage(openboundsUrl: string): string {
+  return renderPage({ title: "Native Interactive Cell Studio", activeNav: "studio", openboundsUrl, bodyHtml: renderStudioContent() });
 }

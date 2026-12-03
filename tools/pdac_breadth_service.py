@@ -271,14 +271,13 @@ def main() -> None:
 
             flush_outbox(args.api_url)
 
-            # Lease 1 runnable Speedrun block (prioritizes /run Speedrun requests, then PDAC-BREADTH-001)
+            # Lease 1 runnable Speedrun block (auto-advances across /run Speedrun -> PDAC-BREADTH-001 -> A549-BREADTH-002)
             lease_resp = http_json(
                 f"{args.api_url}/api/blocks/lease",
                 {
                     "worker_handle": args.handle,
                     "count": 1,
                     "duration": "10m",
-                    "campaign_id": "PDAC-BREADTH-001",
                 },
             )
             blocks = lease_resp.get("blocks") or []

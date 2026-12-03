@@ -153,16 +153,24 @@ export function renderCoopMapContent(): string {
       <!-- INTERACTIVE SEGMENTED PROGRESS BAR = PRIMARY NAVIGATION -->
       <div class="seg-bar-wrap" id="campaign-seg-bar" role="navigation" aria-label="Campaign Cell-Line Segments"></div>
 
-      <!-- ACTIVE BREADTH CAMPAIGN: PDAC-BREADTH-001 (448 CIDs x 3 Plate-5 Tahoe v2 Lines = 1,344 Conditions) -->
+      <!-- ACTIVE BREADTH CAMPAIGNS: PDAC-BREADTH-001 (1,344) & A549-BREADTH-002 (448) KEPT SEPARATE -->
       <div id="pdac-breadth-banner" style="margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(56,189,248,0.28);font-size:0.80rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
           <div>
-            <span class="badge" style="border-color:rgba(56,189,248,0.5);color:var(--cyan);">ACTIVE BREADTH CAMPAIGN &middot; PDAC-BREADTH-001</span>
+            <span class="badge badge-consensus">PDAC-BREADTH-001</span>
             <strong id="pdac-breadth-headline" style="margin-left:8px;">0 / 1,344 unique conditions screened (0.0%)</strong>
           </div>
           <span id="pdac-breadth-lines" class="mono muted" style="font-size:0.74rem;">PANC-1 0/448 &middot; MIA PaCa-2 0/448 &middot; AsPC-1 0/448</span>
         </div>
-        <div class="seg-track" style="height:8px;"><div id="pdac-breadth-fill" class="seg-fill" style="width:0%;background:var(--cyan);"></div></div>
+        <div class="seg-track" style="height:8px;margin-bottom:10px;"><div id="pdac-breadth-fill" class="seg-fill" style="width:0%;background:var(--emerald);"></div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <div>
+            <span class="badge" style="border-color:rgba(56,189,248,0.5);color:var(--cyan);">A549-BREADTH-002 (Request #6)</span>
+            <strong id="a549-breadth-headline" style="margin-left:8px;">0 / 448 unique conditions screened (0.0%) &middot; 0.05 &mu;M</strong>
+          </div>
+          <span id="a549-breadth-meta" class="mono muted" style="font-size:0.74rem;">A549 (#6): 0/448 &middot; tahoe-default-a549-v1</span>
+        </div>
+        <div class="seg-track" style="height:8px;"><div id="a549-breadth-fill" class="seg-fill" style="width:0%;background:var(--cyan);"></div></div>
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.16);font-size:0.78rem;">
@@ -550,9 +558,12 @@ export function renderCoopMapContent(): string {
           const wetList = idx.wetByKey.get(k) || [];
           const runUrl = "/run?q=" + encodeURIComponent(drug) + "&dataset=" + encodeURIComponent(ds) + "&cell=" + encodeURIComponent(cell);
 
+          const studioDose = fastList.length && fastList[0].dose_um != null ? fastList[0].dose_um : (cell.toUpperCase() === "A549" ? 0.05 : 0.5);
+          const studioUrl = "/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + "&dose=" + encodeURIComponent(studioDose);
           let html = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
             '<div><strong style="font-size:1.02rem;">' + esc(drug) + ' in ' + esc(cell) + '</strong> <span class="mono muted" style="font-size:0.78rem;">[' + esc(ds) + ']</span></div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<a class="btn btn-sm" style="border-color:rgba(56,189,248,0.55);color:var(--cyan);" href="' + studioUrl + '">Open in Studio &rarr;</a>' +
               ((fullList.length || fastList.length)
                 ? '<button type="button" class="btn btn-sm" id="btn-open-replay" style="border-color:rgba(52,211,153,0.55);color:var(--emerald);">Replay this prediction (read-only) &rarr;</button>'
                 : '') +
@@ -875,6 +886,15 @@ export function renderCoopMapContent(): string {
                 " · MIA PaCa-2 (#4): " + m2.screened + "/" + m2.eligible +
                 " · AsPC-1 (#5): " + a1.screened + "/" + a1.eligible +
                 " · Queued chunks: " + (pb.queued_chunks || 0);
+            }
+            const a549b = res[2].a549_breadth_002;
+            if (a549b && el("a549-breadth-headline")) {
+              const sc2 = Number(a549b.screened_unique || 0);
+              const tot2 = Number(a549b.eligible_total || 448);
+              const pct2 = tot2 > 0 ? ((100 * sc2) / tot2).toFixed(1) : "0.0";
+              el("a549-breadth-headline").textContent = sc2 + " / " + tot2 + " unique conditions screened (" + pct2 + "%) · 0.05 uM";
+              el("a549-breadth-fill").style.width = pct2 + "%";
+              el("a549-breadth-meta").textContent = "A549 (#6): " + sc2 + "/" + tot2 + " · Queued chunks: " + (a549b.queued_chunks || 0) + " · tahoe-default-a549-v1";
             }
             lastUpdatedIso = new Date().toISOString().slice(11, 19) + " UTC";
             renderCampaign();

@@ -538,8 +538,8 @@ export function renderGuideContent(): string {
         <strong>Attribution &amp; Scope:</strong> CellGemma and the CellGemma Perturbation Studio are created and hosted by <strong>Google / Google DeepMind</strong> (<a href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;">gemma.ai/models/cellgemma/demo/</a>). VirtualCellAtHome is an independent community-run volunteer compute atlas built around the open weights; loading the studio does not lease jobs, submit receipts, or alter campaign coverage.
       </div>
       <div class="btn-row" style="margin-bottom:14px;">
-        <button type="button" class="btn btn-primary" id="btn-load-perturbation-studio">Load Interactive Perturbation Studio</button>
-        <a class="btn" href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer">Open Perturbation Studio on gemma.ai &#8599;</a>
+        <a class="btn btn-primary" href="/studio?cell=PANC-1&drug=Caffeine&dose=0.5">Open Native VirtualCellAtHome Cell Studio &rarr;</a>
+        <a class="btn" href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer">Optional Reference: Google Standalone Demo &#8599;</a>
         <a class="btn" href="/map?replay=A549%7CBumetanide%7C5">Replay Saved Receipt (A549 / Bumetanide / 5 &mu;M) &rarr;</a>
       </div>
       <div id="perturbation-studio-mount" style="border:1px dashed rgba(148,163,184,0.35);border-radius:12px;padding:24px;text-align:center;background:rgba(2,6,23,0.45);">
