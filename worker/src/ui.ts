@@ -712,10 +712,16 @@ input, select, textarea {
   transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 input::placeholder, textarea::placeholder { color: var(--faint); }
+input { text-overflow: ellipsis; }
+select::-ms-expand { display: none; }
+@media (max-width: 720px) {
+  table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  th, td { white-space: nowrap; }
+}
 input:hover, select:hover, textarea:hover { border-color: rgba(148, 163, 184, 0.36); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(76, 196, 255, 0.6); box-shadow: var(--ring); }
 input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent-color: var(--emerald); }
-select { appearance: none; -webkit-appearance: none; padding-right: 32px;
+select { appearance: none !important; -webkit-appearance: none !important; -moz-appearance: none !important; padding-right: 32px !important; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 6px; font-weight: 550; }
@@ -1154,7 +1160,7 @@ export function renderHomePage(
       <div class="stat-strip" aria-label="Live project telemetry">
         <div>
           <div class="stat-label">${tip("Published predictions", TIPS.IN_SILICO_RUN, true)}</div>
-          <div class="stat-val">${telemetry.published_tasks}</div>
+          <div class="stat-val">${Number(telemetry.published_tasks || 0).toLocaleString("en-US")}</div>
         </div>
         <div>
           <div class="stat-label">Fast screens live</div>
@@ -1162,15 +1168,15 @@ export function renderHomePage(
         </div>
         <div>
           <div class="stat-label">Queued work</div>
-          <div class="stat-val">${telemetry.queued_tasks}</div>
+          <div class="stat-val">${Number(telemetry.queued_tasks || 0).toLocaleString("en-US")}</div>
         </div>
         <div>
           <div class="stat-label">Volunteer nodes</div>
-          <div class="stat-val">${telemetry.volunteers}</div>
+          <div class="stat-val">${Number(telemetry.volunteers || 0).toLocaleString("en-US")}</div>
         </div>
         <div>
           <div class="stat-label">Wet-lab guardrails</div>
-          <div class="stat-val">${telemetry.exclusion_entries}</div>
+          <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
         </div>
       </div>
     </section>
@@ -1327,7 +1333,7 @@ export function renderHomePage(
         const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
         fetch("/api/blocks").then((r) => (r.ok ? r.json() : null)).then((d) => {
           if (d && d.summary && document.getElementById("home-stat-screens")) {
-            document.getElementById("home-stat-screens").textContent = Number(d.summary.total_screen_entries || 0).toLocaleString();
+            document.getElementById("home-stat-screens").textContent = Number(d.summary.total_screen_entries || 0).toLocaleString("en-US");
           }
         }).catch(() => {});
         fetch("/api/bounties").then((r) => (r.ok ? r.json() : null)).then((d) => {
