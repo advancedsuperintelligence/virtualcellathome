@@ -79,6 +79,7 @@ import {
   renderAtlasPage,
   renderBountiesPage,
   renderContributePage,
+  renderCoopMapPage,
   renderCoveragePage,
   renderDrugPage,
   renderFeedbackPage,
@@ -1454,6 +1455,21 @@ async function runTests() {
     new Function(m[1]);
   }
   console.log(`[PASS] Per-Line PDAC Baselines (PANC-1/MIA PaCa-2/AsPC-1), Fail-Closed Validation & /pdac Panel Page`);
+
+  // 20. 3-Tier Live Co-op Map (/map), imported @TheMemeticist CC BY 4.0 external_fast_screen asset, & upgraded mission homepage
+  const mapHtml = renderCoopMapPage("https://openbounds.advancedsuperintelligence.workers.dev");
+  assert.ok(mapHtml.includes("tier-fast") && mapHtml.includes("tier-full") && mapHtml.includes("tier-wetlab"), "/map must render all 3 distinct evidence tier textures");
+  assert.ok(mapHtml.includes("external_memeticist_v1.json") && mapHtml.includes("CC BY 4.0"), "/map must load attributed CC BY 4.0 external fast-screen dataset");
+  assert.ok(mapHtml.includes("--mode logit-screen") && mapHtml.includes("Claim Next Batch"), "/map must include 1-click batch claim command");
+  for (const m of mapHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    new Function(m[1]);
+  }
+  const extJson = JSON.parse(fs.readFileSync(path.join(dataDir, "external_memeticist_v1.json"), "utf8"));
+  assert.equal(extJson.evidence_tier, "external_fast_screen", "External dataset must be tagged external_fast_screen");
+  assert.equal(extJson.attribution?.license, "CC BY 4.0", "External dataset must preserve CC BY 4.0 attribution");
+  assert.ok(extJson.counts?.screened_offpatent_compounds >= 2000, "Must import >=2,000 screened off-patent compounds");
+  assert.ok(homeHtmlCheck.includes('href="/map"') && homeHtmlCheck.includes("1,980 Drugs/Hr"), "Homepage must link to /map and show real measured RTX 4090 fast-screen throughput");
+  console.log(`[PASS] 3-Tier Live Co-op Map (/map), @TheMemeticist CC BY 4.0 Import (${extJson.counts.screened_offpatent_compounds} drugs) & Mission Homepage`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

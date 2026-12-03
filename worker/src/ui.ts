@@ -9,6 +9,7 @@ import { BADGE_CSS, renderBadgeGalleryHtml } from "./badges";
 import { renderGuideContent } from "./guide";
 import { renderFindingsContent } from "./findings";
 import { renderPdacPanelContent } from "./pdac";
+import { renderCoopMapContent } from "./map";
 
 export interface CampaignRow {
   id: string;
@@ -983,7 +984,7 @@ export function buildDefaultAgentPrompt(apiUrl = PUBLIC_API_URL): string {
 export function renderPage(opts: {
   title: string;
   exactTitle?: boolean;
-  activeNav: "home" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
+  activeNav: "home" | "map" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
   openboundsUrl: string;
   bodyHtml: string;
   extraHead?: string;
@@ -1023,6 +1024,7 @@ export function renderPage(opts: {
       </div>
       <nav class="nav">
         ${navItem("/", "Home", "home")}
+        ${navItem("/map", "Co-op Map", "map")}
         ${navItem("/atlas", "Atlas", "atlas")}
         ${navItem("/findings", "Findings", "findings")}
         ${navItem("/coverage", "Coverage", "coverage")}
@@ -1093,21 +1095,62 @@ export function renderHomePage(
 
   const bodyHtml = `
     <section class="hero">
-      <div class="eyebrow">DISTRIBUTED VIRTUAL CELL COMPUTE &middot; OPEN IN SILICO ATLAS &middot; CC0-1.0</div>
+      <div class="eyebrow">DISTRIBUTED VIRTUAL CELL COMPUTE &middot; 3-TIER OPEN ATLAS &middot; 0BSD / CC0-1.0</div>
       <h1>Folding@home for Single-Cell Perturbation Biology.</h1>
       <p class="lead">
-        Volunteer GPUs (16+ GB bf16) run open-weight CellGemma models over unmeasured FDA drugs, dual-CRISPR pairs,
-        and biologist-nominated panels. Every valid <strong>${tip("In Silico Run", TIPS.IN_SILICO_RUN)}</strong>
-        publishes immediately live to the atlas — and ${tip("Stage-1 Packed", TIPS.STAGE1_PACKED)} outputs decode in <strong>&lt; 1 ms</strong> in your browser.
+        It took decades of wet-lab biology to measure a tiny sliver of how drugs and genetic perturbations affect human cells.
+        Now open-weight virtual cell models like <strong>CellGemma</strong> exist &mdash; and <strong>VirtualCellAtHome</strong> is the open co-op engine
+        where anyone with a GPU or AI agent can help map single drugs, combinations, and doses across human cell lines.
+        Probabilistic in silico leads never replace wet-lab proof, but together they can point real scientists directly to the highest-value experiments to confirm.
       </p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="/run">Run / Pick Task</a>
+        <a class="btn btn-primary" href="/map">Explore Live 3-Tier Co-op Map &rarr;</a>
+        <a class="btn" href="/run" style="border-color:rgba(56,189,248,0.55);color:var(--cyan);">Run / Pick Task</a>
         <button class="btn" id="home-copy-agent-prompt" type="button" style="border-color:rgba(52,211,153,0.55);color:var(--emerald);">Copy Prompt for My AI Agent</button>
         <a class="btn" href="/atlas">Explore Published Atlas</a>
         <a class="btn" href="/contribute">Donate GPU Cycles</a>
-        <a class="btn" href="/gene">Reverse-Gene Search</a>
       </div>
     </section>
+
+    <section class="grid grid-3" style="margin-bottom:22px;">
+      <div class="card" style="border-color:rgba(251,191,36,0.42);background:rgba(251,191,36,0.04);">
+        <span class="badge" style="margin-bottom:8px;border-color:rgba(251,191,36,0.55);color:var(--amber);">TIER 1 &middot; FAST LOGIT SCREEN (DOTTED)</span>
+        <h3 style="margin:0 0 6px;font-size:1.02rem;">Sketch the Map at ~1,980 Drugs/Hr</h3>
+        <p class="muted" style="margin:0;font-size:0.84rem;line-height:1.52;">
+          Measured live on 1 RTX 4090 (<code>Batch=4</code>, <code>1,569 B/drug</code> packed) plus <strong>2,440 imported CC BY 4.0 compounds</strong>
+          (<code>@TheMemeticist</code>) across 12 cancer programs. High-speed probabilistic triage to spot leads fast.
+        </p>
+      </div>
+      <div class="card" style="border-color:rgba(52,211,153,0.42);background:rgba(52,211,153,0.04);">
+        <span class="badge badge-consensus" style="margin-bottom:8px;">TIER 2 &middot; FULL 8,192-TOKEN CHECK (STRIPED)</span>
+        <h3 style="margin:0 0 6px;font-size:1.02rem;">Official Decoder in &lt; 1 ms In-Browser</h3>
+        <p class="muted" style="margin:0;font-size:0.84rem;line-height:1.52;">
+          Full CellGemma Stage 1+2 generation with pinned per-line baselines, lossless ~8 KB receipts, 12-gauge pathway fingerprints,
+          and reproducible cohort findings (<code>/findings</code> &amp; <code>/pdac</code>).
+        </p>
+      </div>
+      <div class="card" style="border-color:rgba(56,189,248,0.42);background:rgba(14,165,233,0.04);">
+        <span class="badge badge-wetlab" style="margin-bottom:8px;">TIER 3 &middot; WET-LAB GROUND TRUTH (SOLID)</span>
+        <h3 style="margin:0 0 6px;font-size:1.02rem;">Anchored in 2,679+ Measured Experiments</h3>
+        <p class="muted" style="margin:0;font-size:0.84rem;line-height:1.52;">
+          Cross-referenced against 10 canonical public wet-lab atlases (Tahoe-100M, Replogle-Nadig, SciPlex 3, Parse 10M, Dong) +
+          35 viewable ground-truth profiles so volunteers never duplicate already-measured science.
+        </p>
+      </div>
+    </section>
+
+    <div class="card" style="margin-bottom:22px;border-color:rgba(52,211,153,0.45);background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(14,165,233,0.08));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+      <div style="max-width:740px;">
+        <div class="mono" style="font-size:0.74rem;color:var(--emerald);margin-bottom:4px;">OPEN PUBLIC CALL &middot; USE IT &middot; TEST IT &middot; BREAK IT &middot; CONTRIBUTE</div>
+        <div style="font-size:1.00rem;font-weight:600;color:#f8fafc;">
+          Help us fill in the unmapped perturbation space &mdash; run a 10-minute Fast-Screen batch, promote top leads to Full Verification, or inspect and challenge our data.
+        </div>
+      </div>
+      <div class="btn-row" style="margin:0;">
+        <a class="btn btn-primary" href="/map">Join Co-op Map &rarr;</a>
+        <a class="btn" href="/feedback">Report Bug / Suggest Panel</a>
+      </div>
+    </div>
 
     <section class="grid grid-2" style="margin-bottom:24px;">
       <div class="card" style="border-color:rgba(52,211,153,0.42);background:linear-gradient(145deg,rgba(10,22,38,0.94),rgba(6,12,24,0.92));">
@@ -5451,4 +5494,8 @@ export function renderFindingsPage(openboundsUrl: string): string {
 
 export function renderPdacPanelPage(openboundsUrl: string): string {
   return renderPage({ title: "ADULT_PDAC 3-Drug Benchmark Panel", activeNav: "findings", openboundsUrl, bodyHtml: renderPdacPanelContent() });
+}
+
+export function renderCoopMapPage(openboundsUrl: string): string {
+  return renderPage({ title: "Live 3-Tier Co-op Search-Space Map", activeNav: "map", openboundsUrl, bodyHtml: renderCoopMapContent() });
 }

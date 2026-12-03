@@ -65,6 +65,7 @@ import {
   renderAtlasPage,
   renderBountiesPage,
   renderContributePage,
+  renderCoopMapPage,
   renderCoveragePage,
   renderDrugPage,
   renderFeedbackPage,
@@ -3208,6 +3209,27 @@ export default {
         response = htmlResponse(renderFindingsPage(openboundsUrl), 200, "public, max-age=60");
       } else if (method === "GET" && path === "/pdac") {
         response = htmlResponse(renderPdacPanelPage(openboundsUrl), 200, "public, max-age=30");
+      } else if (method === "GET" && path === "/map") {
+        response = htmlResponse(renderCoopMapPage(openboundsUrl), 200, "public, max-age=30");
+      } else if (method === "GET" && path === "/api/external/memeticist") {
+        if (env.ASSETS) {
+          const assetResp = await env.ASSETS.fetch(new Request(new URL("/assets/data/external_memeticist_v1.json", url.origin)));
+          if (assetResp.ok) {
+            const body = await assetResp.text();
+            response = new Response(body, {
+              status: 200,
+              headers: {
+                "Content-Type": "application/json; charset=utf-8",
+                "Cache-Control": "public, max-age=300",
+                ...SECURITY_HEADERS,
+              },
+            });
+          } else {
+            response = jsonResponse({ error: "External fast-screen asset not found" }, 404);
+          }
+        } else {
+          response = jsonResponse({ error: "Assets binding unavailable" }, 503);
+        }
       } else if (method === "GET" && path === "/api/pdac") {
         if (env.ASSETS) {
           const assetResp = await env.ASSETS.fetch(new Request(new URL("/assets/data/pdac_panel.json", url.origin)));

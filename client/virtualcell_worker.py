@@ -1569,8 +1569,9 @@ def _extract_all_leased_blocks(resp: dict[str, Any]) -> list[tuple[str | None, s
     for block_obj in raw_blocks:
         lease_id = resp.get("lease_id") or block_obj.get("lease_id")
         block_id = str(block_obj.get("block_id") or block_obj.get("id") or lease_id or f"block-{int(time.time())}")
-        dataset = str(block_obj.get("dataset") or resp.get("dataset") or "tahoe").lower()
         cell_context = str(block_obj.get("cell_context") or block_obj.get("cell_name") or resp.get("cell_context") or "A549")
+        inferred_ds = "k562" if cell_context.upper() == "K562" else "tahoe"
+        dataset = str(block_obj.get("dataset") or resp.get("dataset") or inferred_ds).lower()
         items = (
             block_obj.get("drugs")
             or block_obj.get("tasks")
