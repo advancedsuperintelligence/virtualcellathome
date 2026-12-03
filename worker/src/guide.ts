@@ -26,6 +26,7 @@ export function renderGuideContent(): string {
         <a href="#sec-cellgemma">5. Inside CellGemma (T=0.7)</a>
         <a href="#sec-architecture">6. Zero-Bloat Web + 7&times; GPU Speedups</a>
         <a href="#sec-honesty">7. Epistemic Honesty &amp; Safety</a>
+        <a href="#sec-studio">8. Perturbation Studio (Google)</a>
       </nav>
     </section>
 
@@ -522,6 +523,50 @@ export function renderGuideContent(): string {
         <strong>Not Medical Advice &mdash; Research Hypotheses Only:</strong>
         VirtualCellAtHome is an open-science computational research platform maintained by <code class="mono">@advancedsuperintelligence</code>. Every in silico prediction on this site is a <strong>research hypothesis requiring physical wet-lab validation</strong> (e.g., cell-viability assays, qPCR, RNA-seq, and clinical pharmacology). Nothing on this site is medical advice, clinical guidance, or a treatment recommendation for any patient.
       </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 8: GOOGLE CELLGEMMA PERTURBATION STUDIO (CLICK-TO-LOAD)     -->
+    <!-- =================================================================== -->
+    <section class="card guide-section" id="sec-studio" style="margin-top:18px;border-color:rgba(56,189,248,0.35);">
+      <div class="eyebrow" style="margin-bottom:8px;color:#38bdf8;">SECTION 8 &middot; INTERACTIVE OFFICIAL DEMO &middot; CREDITED TO GOOGLE DEEPMIND</div>
+      <h2 style="font-size:1.55rem;margin-bottom:10px;">8. Google CellGemma Perturbation Studio</h2>
+      <p style="color:#cbd5e1;">
+        Want to experiment interactively with Google&rsquo;s official <strong>CellGemma Perturbation Studio</strong> right from this guide? Click below to load the official hosted studio on demand (zero third-party frame requests until you click), or open it directly on <code class="mono">gemma.ai</code>.
+      </p>
+      <div class="callout-box" style="margin:12px 0;background:rgba(15,23,42,0.55);border-color:rgba(56,189,248,0.28);">
+        <strong>Attribution &amp; Scope:</strong> CellGemma and the CellGemma Perturbation Studio are created and hosted by <strong>Google / Google DeepMind</strong> (<a href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;">gemma.ai/models/cellgemma/demo/</a>). VirtualCellAtHome is an independent community-run volunteer compute atlas built around the open weights; loading the studio does not lease jobs, submit receipts, or alter campaign coverage.
+      </div>
+      <div class="btn-row" style="margin-bottom:14px;">
+        <button type="button" class="btn btn-primary" id="btn-load-perturbation-studio">Load Interactive Perturbation Studio</button>
+        <a class="btn" href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer">Open Perturbation Studio on gemma.ai &#8599;</a>
+        <a class="btn" href="/map?replay=A549%7CBumetanide%7C5">Replay Saved Receipt (A549 / Bumetanide / 5 &mu;M) &rarr;</a>
+      </div>
+      <div id="perturbation-studio-mount" style="border:1px dashed rgba(148,163,184,0.35);border-radius:12px;padding:24px;text-align:center;background:rgba(2,6,23,0.45);">
+        <div style="font-weight:700;color:#e2e8f0;margin-bottom:6px;">Click-to-Load Interactive Studio Ready</div>
+        <div class="muted" style="font-size:0.84rem;max-width:640px;margin:0 auto;">
+          Click <strong>Load Interactive Perturbation Studio</strong> above to embed <code class="mono">https://gemma.ai/models/cellgemma/demo/</code> here. If your browser blocks third-party embeds, use the direct <a href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;">gemma.ai/models/cellgemma/demo/</a> fallback link.
+        </div>
+      </div>
+      <script>
+      (function () {
+        var btn = document.getElementById("btn-load-perturbation-studio");
+        var mount = document.getElementById("perturbation-studio-mount");
+        if (!btn || !mount) return;
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          btn.textContent = "Perturbation Studio Loaded";
+          mount.style.padding = "0";
+          mount.style.overflow = "hidden";
+          mount.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(15,23,42,0.9);border-bottom:1px solid rgba(148,163,184,0.2);font-size:0.78rem;color:#94a3b8;">' +
+              '<span>Embedded: Google CellGemma Perturbation Studio (gemma.ai)</span>' +
+              '<a href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;font-weight:700;">Fallback: Open directly on gemma.ai &#8599;</a>' +
+            '</div>' +
+            '<iframe src="https://gemma.ai/models/cellgemma/demo/" title="Google CellGemma Perturbation Studio" style="width:100%;height:680px;border:0;display:block;background:#020617;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>';
+        });
+      })();
+      </script>
     </section>
   `;
 }

@@ -1293,7 +1293,7 @@ async function runTests() {
     tahoeMeasuredDrugs: wetlabIdx.tahoeDrugs,
   });
   assert.ok(a549BlockDrugs.length > 0, "A549 block 1 must populate non-empty drugs");
-  assert.ok(a549Block2Drugs.length > 0, "A549 block 2 (drug_start_idx=250) must populate non-empty drugs");
+  assert.equal(a549Block2Drugs.length, 0, "A549 block 2 (drug_start_idx=250 >= pool.length) must NOT wrap/duplicate block 1");
   assert.ok(k562BlockDrugs.length === CURATED_FDA_DRUGS.length, "K562 block must keep full CURATED_FDA_DRUGS pool");
   assert.ok(a549BlockDrugs.length < k562BlockDrugs.length, "A549 block must exclude already-measured Tahoe drugs");
   for (const d of a549BlockDrugs) {
@@ -1459,8 +1459,10 @@ async function runTests() {
   // 20. 3-Tier Live Co-op Map (/map), imported @TheMemeticist CC BY 4.0 external_fast_screen asset, & upgraded mission homepage
   const mapHtml = renderCoopMapPage("https://openbounds.advancedsuperintelligence.workers.dev");
   assert.ok(mapHtml.includes("tier-fast") && mapHtml.includes("tier-full") && mapHtml.includes("tier-wetlab"), "/map must render all 3 distinct evidence tier textures");
+  assert.ok(mapHtml.includes("campaign-seg-bar") && mapHtml.includes("Watch this batch"), "/map must include clickable segmented progress bar and Watch this batch");
   assert.ok(mapHtml.includes("external_memeticist_v1.json") && mapHtml.includes("CC BY 4.0"), "/map must load attributed CC BY 4.0 external fast-screen dataset");
-  assert.ok(mapHtml.includes("--mode logit-screen") && mapHtml.includes("Claim Next Batch"), "/map must include 1-click batch claim command");
+  assert.ok(mapHtml.includes("--mode logit-screen") && mapHtml.includes("Claim next Speedrun"), "/map must include Claim next Speedrun command");
+  assert.ok(mapHtml.includes("&dataset=") && mapHtml.includes("&cell="), "/map empty tiles must pass dataset and cell to /run");
   for (const m of mapHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
     new Function(m[1]);
   }

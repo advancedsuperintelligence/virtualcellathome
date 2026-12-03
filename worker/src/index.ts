@@ -335,6 +335,19 @@ async function ensureSchemaUpgrades(db: D1Database): Promise<void> {
       await db.prepare("CREATE INDEX IF NOT EXISTS idx_screen_entries_drug ON screen_entries(drug_name, created_at DESC)").run();
       await db.prepare("CREATE INDEX IF NOT EXISTS idx_screen_entries_block ON screen_entries(block_id)").run();
 
+      for (const alterSql of [
+        "ALTER TABLE screen_entries ADD COLUMN baseline_id TEXT",
+        "ALTER TABLE screen_entries ADD COLUMN baseline_sha256 TEXT",
+        "ALTER TABLE screen_entries ADD COLUMN model_sha TEXT",
+        "ALTER TABLE screen_entries ADD COLUMN repeat_count INTEGER NOT NULL DEFAULT 1",
+      ]) {
+        try {
+          await db.prepare(alterSql).run();
+        } catch {
+          // Column already exists
+        }
+      }
+
       const blockCountRow = await db.prepare("SELECT COUNT(*) AS cnt FROM blocks").first<{ cnt: number }>();
       if (Number(blockCountRow?.cnt ?? 0) === 0) {
         const nowIso = new Date().toISOString();
@@ -2244,9 +2257,15 @@ async function handleSubmitBlocks(
     .bind(validated.worker_handle, validated.gpu_model, nowIso)
     .run();
 
-  // Deduplicated batch insert via INSERT OR IGNORE on deterministic exp_key
+  // Deduplicated batch insert via INSERT OR IGNORE on deterministic exp_key;
+  // replays increment `repeat_count` ONLY (visible replication credit, never inflating unique coverage).
+  const reqBaselineId = typeof body.baseline_id === "string" && body.baseline_id.trim() ? body.baseline_id.trim().slice(0, 80) : null;
+  const reqBaselineSha = typeof body.baseline_sha256 === "string" && body.baseline_sha256.trim() ? body.baseline_sha256.trim().slice(0, 80) : null;
+  const reqModelSha = typeof body.model_sha === "string" && body.model_sha.trim() ? body.model_sha.trim().slice(0, 64) : null;
+
   let inserted = 0;
   let skippedDuplicates = validated.intra_batch_duplicates;
+  const attempted = validated.entries.length + validated.intra_batch_duplicates;
   const CHUNK_SIZE = 50;
 
   for (let offset = 0; offset < validated.entries.length; offset += CHUNK_SIZE) {
@@ -2256,8 +2275,9 @@ async function handleSubmitBlocks(
         .prepare(
           `INSERT OR IGNORE INTO screen_entries
            (exp_key, block_id, mode, cell_depmap_id, cell_name, drug_name, pubchem_cid, dose_um,
-            pathway_12_json, compact_genes_json, worker_handle, source_credit, source_license, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            pathway_12_json, compact_genes_json, worker_handle, source_credit, source_license,
+            baseline_id, baseline_sha256, model_sha, repeat_count, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
         )
         .bind(
           e.exp_key,
@@ -2273,13 +2293,37 @@ async function handleSubmitBlocks(
           validated.worker_handle,
           validated.source_credit,
           validated.source_license,
+          reqBaselineId,
+          reqBaselineSha,
+          reqModelSha,
           nowIso
         )
     );
     const batchRes = await db.batch(stmts);
-    for (const r of batchRes) {
-      if (Number(r.meta.changes ?? 0) > 0) inserted++;
-      else skippedDuplicates++;
+    const replayKeys: string[] = [];
+    for (let i = 0; i < batchRes.length; i++) {
+      if (Number(batchRes[i].meta.changes ?? 0) > 0) {
+        inserted++;
+      } else {
+        skippedDuplicates++;
+        replayKeys.push(chunk[i].exp_key);
+      }
+    }
+    if (replayKeys.length > 0) {
+      await db.batch(
+        replayKeys.map((k) =>
+          db
+            .prepare(
+              `UPDATE screen_entries
+               SET repeat_count = COALESCE(repeat_count, 1) + 1,
+                   baseline_id = COALESCE(baseline_id, ?),
+                   baseline_sha256 = COALESCE(baseline_sha256, ?),
+                   model_sha = COALESCE(model_sha, ?)
+               WHERE exp_key = ?`
+            )
+            .bind(reqBaselineId, reqBaselineSha, reqModelSha, k)
+        )
+      );
     }
   }
 
@@ -2382,6 +2426,9 @@ async function handleSubmitBlocks(
       worker_handle: validated.worker_handle,
       block_id: validated.block_id,
       block_status: blockStatus,
+      attempted,
+      accepted_new: inserted,
+      duplicate_replays: skippedDuplicates,
       inserted,
       skipped_duplicates: skippedDuplicates,
       reward_points: rewardPoints,
@@ -2452,6 +2499,10 @@ async function handleGetScreens(db: D1Database, url: URL): Promise<Response> {
       worker_handle: r.worker_handle,
       source_credit: r.source_credit,
       source_license: r.source_license,
+      baseline_id: r.baseline_id ?? null,
+      baseline_sha256: r.baseline_sha256 ?? null,
+      model_sha: r.model_sha ?? null,
+      repeat_count: Number(r.repeat_count ?? 1),
       created_at: r.created_at,
     };
   });
@@ -2464,6 +2515,118 @@ async function handleGetScreens(db: D1Database, url: URL): Promise<Response> {
     },
     200,
     { "Cache-Control": "public, max-age=15" }
+  );
+}
+
+interface ExternalCollectionPayload {
+  schema: string;
+  evidence_tier: string;
+  attribution: Record<string, unknown>;
+  counts: Record<string, number>;
+  collections: Record<
+    string,
+    {
+      title: string;
+      source_file: string;
+      record_type: string;
+      total_rows: number;
+      rows: Record<string, unknown>[];
+    }
+  >;
+}
+
+let cachedExternalCollections: ExternalCollectionPayload | null = null;
+
+async function handleGetExternalMemeticist(env: Env, url: URL): Promise<Response> {
+  if (!cachedExternalCollections) {
+    if (!env.ASSETS) {
+      return jsonResponse({ ok: false, error: "Static assets binding unavailable" }, 503);
+    }
+    const assetUrl = new URL("/assets/data/external_memeticist_collections_v1.json", url.origin);
+    const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString()));
+    if (!assetRes.ok) {
+      return jsonResponse({ ok: false, error: "External collections asset unavailable" }, 503);
+    }
+    cachedExternalCollections = (await assetRes.json()) as ExternalCollectionPayload;
+  }
+
+  const data = cachedExternalCollections;
+  const colKey = (url.searchParams.get("collection") || "").trim().toLowerCase();
+
+  if (!colKey) {
+    const summary: Record<string, { title: string; source_file: string; record_type: string; total_rows: number }> = {};
+    for (const [k, v] of Object.entries(data.collections)) {
+      summary[k] = {
+        title: v.title,
+        source_file: v.source_file,
+        record_type: v.record_type,
+        total_rows: v.total_rows,
+      };
+    }
+    return jsonResponse(
+      {
+        ok: true,
+        schema: data.schema,
+        evidence_tier: data.evidence_tier,
+        attribution: data.attribution,
+        counts: data.counts,
+        collections: summary,
+        note: "External cohort rankings and reference panels credited to @TheMemeticist (CC BY 4.0). Kept strictly separate from exact-condition cell-line coverage.",
+      },
+      200,
+      { "Cache-Control": "public, max-age=300" }
+    );
+  }
+
+  const col = data.collections[colKey];
+  if (!col) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: `Unknown collection '${colKey}'. Valid collections: ${Object.keys(data.collections).join(", ")}`,
+      },
+      400
+    );
+  }
+
+  const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+  const rawLimit = Number(url.searchParams.get("limit") ?? 50);
+  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, Math.floor(rawLimit))) : 50;
+  const rawPage = Number(url.searchParams.get("page") ?? 1);
+  const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+
+  const filtered = q
+    ? col.rows.filter((row) =>
+        Object.values(row).some((val) => val !== null && val !== undefined && String(val).toLowerCase().includes(q))
+      )
+    : col.rows;
+
+  const totalRows = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / limit));
+  const startIdx = (page - 1) * limit;
+  const slice = startIdx < totalRows ? filtered.slice(startIdx, startIdx + limit) : [];
+
+  return jsonResponse(
+    {
+      ok: true,
+      collection: colKey,
+      title: col.title,
+      source_file: col.source_file,
+      record_type: col.record_type,
+      evidence_tier: data.evidence_tier,
+      attribution: data.attribution,
+      page,
+      limit,
+      total_rows: totalRows,
+      source_total_rows: col.total_rows,
+      total_pages: totalPages,
+      has_prev: page > 1,
+      has_next: page < totalPages,
+      returned_rows: slice.length,
+      rows: slice,
+    },
+    200,
+    { "Cache-Control": "public, max-age=300" }
   );
 }
 
@@ -2990,6 +3153,8 @@ export default {
         response = jsonResponse(res.payload, res.status);
       } else if (method === "GET" && path === "/api/screens") {
         response = await handleGetScreens(env.DB, url);
+      } else if (method === "GET" && path === "/api/external/memeticist") {
+        response = await handleGetExternalMemeticist(env, url);
       } else if (method === "POST" && path === "/api/lease") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const res = await handleLease(env.DB, body);

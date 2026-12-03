@@ -56,6 +56,10 @@ export interface ScreenEntryRow {
   worker_handle: string;
   source_credit: string | null;
   source_license: string;
+  baseline_id?: string | null;
+  baseline_sha256?: string | null;
+  model_sha?: string | null;
+  repeat_count?: number;
   created_at: string;
 }
 
@@ -255,21 +259,17 @@ export function populateBlockDrugs(
 
   const n = pool.length;
   const requested = Number.isFinite(block.drug_count) && block.drug_count > 0 ? Math.floor(block.drug_count) : n;
-  const count = Math.max(1, Math.min(requested, n));
-  const rawStart = Number.isFinite(block.drug_start_idx) ? Math.floor(block.drug_start_idx) : 0;
-  const start = ((rawStart % n) + n) % n;
+  const rawStart = Number.isFinite(block.drug_start_idx) && block.drug_start_idx >= 0 ? Math.floor(block.drug_start_idx) : 0;
+  // Strict disjoint slicing (NO modulo wrap-around so b002 never silently replays b001!)
+  if (rawStart >= n) return [];
 
-  const out: BlockDrugItem[] = [];
-  for (let i = 0; i < count; i++) {
-    const d = pool[(start + i) % n];
-    out.push({
-      drug_name: d.name,
-      smiles: d.canonical_smiles,
-      pubchem_cid: d.cid,
-      dose_um: doseUm,
-    });
-  }
-  return out;
+  const slice = pool.slice(rawStart, Math.min(n, rawStart + requested));
+  return slice.map((d) => ({
+    drug_name: d.name,
+    smiles: d.canonical_smiles,
+    pubchem_cid: d.cid,
+    dose_um: doseUm,
+  }));
 }
 
 /**

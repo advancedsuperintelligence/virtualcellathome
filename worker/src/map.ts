@@ -1,22 +1,58 @@
 /**
- * VirtualCellAtHome — Interactive 3-Tier Live Co-op Search-Space Map (`/map`)
- * Texture = Evidence Tier (Empty / Dotted Fast Screen / Striped Full Decoder / Solid Wet-Lab)
- * Color = Result Direction / Score / Disagreement | Pulsing Outline = Claimed / Running
+ * VirtualCellAtHome — Truthful 3-Tier Live Co-op Campaign Map (`/map`)
+ * The segmented progress bar IS the navigation: Campaign -> Cell-Line Segment -> Condition -> Live Receipts.
+ * External @TheMemeticist leads are kept separately inspectable and NEVER light up exact-condition tiles.
  * Public Identity: @advancedsuperintelligence | License: 0BSD (code) / CC0-1.0 (VCAH data)
  */
 
 export function renderCoopMapContent(): string {
   return `
     <style>
-      .map-tile-grid {
+      .seg-bar-wrap {
         display: grid;
-        gap: 6px;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        margin: 14px 0 12px;
+      }
+      @media (max-width: 780px) {
+        .seg-bar-wrap { grid-template-columns: 1fr; }
+      }
+      .seg-btn {
+        text-align: left;
+        background: rgba(8, 16, 30, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 10px;
+        padding: 10px 12px;
+        color: #e2e8f0;
+        cursor: pointer;
+        transition: border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+      }
+      .seg-btn:hover {
+        border-color: rgba(56, 189, 248, 0.72);
+        transform: translateY(-1px);
+      }
+      .seg-btn.seg-active {
+        border-color: var(--emerald);
+        box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+        background: rgba(16, 185, 129, 0.10);
+      }
+      .seg-track {
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.18);
+        overflow: hidden;
+        margin-top: 7px;
+      }
+      .seg-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.35s ease;
       }
       .coop-tile {
         position: relative;
         border-radius: 8px;
-        padding: 8px 9px;
-        min-height: 54px;
+        padding: 9px 10px;
+        min-height: 62px;
         border: 1px solid rgba(148, 163, 184, 0.22);
         background: rgba(15, 23, 42, 0.55);
         cursor: pointer;
@@ -24,246 +60,230 @@ export function renderCoopMapContent(): string {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        text-decoration: none;
-        color: inherit;
+        text-align: left;
+        color: #f8fafc;
+        width: 100%;
       }
       .coop-tile:hover {
         transform: translateY(-1px);
-        border-color: rgba(56, 189, 248, 0.72);
-        box-shadow: 0 4px 14px rgba(14, 165, 233, 0.16);
+        border-color: rgba(56, 189, 248, 0.78);
+      }
+      .coop-tile.tile-selected {
+        box-shadow: 0 0 0 2px var(--cyan);
       }
       .tier-empty {
         border-style: dashed;
-        border-color: rgba(148, 163, 184, 0.25);
-        background: rgba(8, 15, 28, 0.55);
+        border-color: rgba(148, 163, 184, 0.26);
+        background: rgba(8, 15, 28, 0.58);
       }
       .tier-fast {
-        background-image: radial-gradient(rgba(251, 191, 36, 0.28) 1.3px, transparent 1.3px);
+        background-image: radial-gradient(rgba(251, 191, 36, 0.30) 1.3px, transparent 1.3px);
         background-size: 7px 7px;
-        background-color: rgba(251, 191, 36, 0.08);
-        border-color: rgba(251, 191, 36, 0.48);
+        background-color: rgba(251, 191, 36, 0.09);
+        border-color: rgba(251, 191, 36, 0.52);
       }
       .tier-full {
         background-image: repeating-linear-gradient(
           -45deg,
-          rgba(52, 211, 153, 0.16),
-          rgba(52, 211, 153, 0.16) 5px,
-          rgba(6, 18, 30, 0.75) 5px,
-          rgba(6, 18, 30, 0.75) 10px
+          rgba(52, 211, 153, 0.18),
+          rgba(52, 211, 153, 0.18) 5px,
+          rgba(6, 18, 30, 0.78) 5px,
+          rgba(6, 18, 30, 0.78) 10px
         );
-        border-color: rgba(52, 211, 153, 0.62);
+        border-color: rgba(52, 211, 153, 0.65);
       }
       .tier-wetlab {
-        background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.16));
-        border-color: rgba(56, 189, 248, 0.78);
-      }
-      .tier-claimed {
-        box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.75);
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.30), rgba(14, 165, 233, 0.16));
+        border-color: rgba(56, 189, 248, 0.80);
       }
       .legend-swatch {
         display: inline-block;
-        width: 18px;
-        height: 18px;
-        border-radius: 5px;
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
         vertical-align: middle;
-        margin-right: 6px;
+        margin-right: 5px;
       }
-      .prog-bar-wrap {
-        height: 8px;
-        border-radius: 999px;
-        background: rgba(148, 163, 184, 0.16);
-        overflow: hidden;
-      }
-      .prog-bar-fill {
-        height: 100%;
-        border-radius: 999px;
-        transition: width 0.3s ease;
+      .map-tab-active {
+        background: linear-gradient(135deg, #34d399, #38bdf8) !important;
+        color: #03111c !important;
+        border-color: transparent !important;
+        font-weight: 700 !important;
       }
     </style>
 
-    <section class="hero" style="padding-bottom:18px;">
-      <div class="eyebrow">LIVE CO-OP SEARCH-SPACE MAP &middot; 3 EVIDENCE TIERS &middot; CLAIM &amp; FINISH PANELS</div>
-      <h1>Help Humanity Fill In the Cellular Perturbation Map.</h1>
+    <section class="hero" style="padding-bottom:16px;">
+      <div class="eyebrow">VERSIONED CO-OP CAMPAIGN &middot; VCAH-COOP-CAMPAIGN-V1 &middot; EXACT-CONDITION COVERAGE</div>
+      <h1>Click the Progress Bar to Zoom Into the Perturbation Map.</h1>
       <p class="lead">
-        Watch the open-science community light up unmapped <strong>compound &times; cell-line</strong> tiles across three distinct evidence tiers &mdash;
-        from high-speed probabilistic <strong>Fast Logit Screens</strong> (dotted) to <strong>Full 8,192-Token CellGemma Checks</strong> (striped)
-        and <strong>Measured Wet-Lab Ground Truth</strong> (solid). Pick a panel, switch views, or claim the next batch on your GPU.
+        Only committed, exact-condition receipts (matching compound, cell line, and verified baseline) fill campaign tiles.
+        External <code>@TheMemeticist</code> 12-cancer fast-screen leads (<code>CC BY 4.0</code>) stay separately inspectable and never inflate exact-condition coverage.
+        Replays earn visible replication credit without double-counting unique conditions.
       </p>
-      <div class="btn-row">
-        <a class="btn btn-primary" href="#claim-batch-box">Claim Next Batch (10m / 1h / Overnight) &darr;</a>
-        <a class="btn" href="/atlas">Open Interactive Atlas</a>
-        <a class="btn" href="/pdac">PDAC v1/v2 Benchmark</a>
-        <a class="btn" href="/contribute">Donate GPU Cycles</a>
-      </div>
     </section>
 
-    <section class="card" style="margin-bottom:18px;padding:14px 16px;">
-      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;">
-        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.82rem;">
-          <span><span class="legend-swatch tier-empty"></span><strong>Empty</strong> Untouched Gap</span>
-          <span><span class="legend-swatch tier-fast"></span><strong>Dotted</strong> Tier 1: Fast Screen (Probabilistic)</span>
-          <span><span class="legend-swatch tier-full"></span><strong>Striped</strong> Tier 2: Full 8,192-Token Check</span>
-          <span><span class="legend-swatch tier-wetlab"></span><strong>Solid</strong> Tier 3: Wet-Lab Measured</span>
+    <section class="card" style="margin-bottom:20px;border-color:rgba(52,211,153,0.42);background:linear-gradient(145deg,rgba(10,22,38,0.95),rgba(6,12,24,0.94));">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <span class="badge badge-consensus">CAMPAIGN: VCAH-COOP-CAMPAIGN-V1</span>
+          <span id="map-next-milestone" class="mono" style="font-size:0.78rem;color:var(--cyan);margin-left:8px;">Loading milestone...</span>
         </div>
-        <span class="mono muted" style="font-size:0.74rem;">Texture = Evidence Tier &middot; Separate compute vs. wet-lab counters</span>
-      </div>
-    </section>
-
-    <section class="grid grid-4" style="margin-bottom:20px;">
-      <div class="card">
-        <div class="stat-label">Tier 1 &middot; Fast Screen Leads</div>
-        <div class="stat-val" id="map-stat-tier1" style="color:var(--amber);">Loading...</div>
-        <div class="muted" id="map-stat-tier1-sub" style="font-size:0.76rem;">External CC BY 4.0 + Volunteer Blocks</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Tier 2 &middot; Full Decoder Runs</div>
-        <div class="stat-val" id="map-stat-tier2" style="color:var(--emerald);">Loading...</div>
-        <div class="muted" style="font-size:0.76rem;">Full 8,192-token Stage 1+2 in <code>/atlas</code></div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Tier 3 &middot; Wet-Lab Ground Truth</div>
-        <div class="stat-val" id="map-stat-tier3" style="color:var(--cyan);">2,679+</div>
-        <div class="muted" style="font-size:0.76rem;">10 public atlases &middot; 35 viewable A549 profiles</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Active Volunteer Blocks</div>
-        <div class="stat-val" id="map-stat-blocks" style="color:#e2e8f0;">Loading...</div>
-        <div class="muted" id="map-stat-blocks-sub" style="font-size:0.76rem;">Disjoint 250-drug blocks on <code>/api/blocks</code></div>
-      </div>
-    </section>
-
-    <section class="card" style="margin-bottom:22px;">
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(148,163,184,0.16);">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <span class="mono muted" style="font-size:0.76rem;">VIEW LAYER</span>
-          <div class="btn-row" id="map-tier-tabs" style="margin:0;">
-            <button type="button" class="btn btn-sm btn-primary" data-tier="all">All 3 Tiers</button>
-            <button type="button" class="btn btn-sm" data-tier="fast">Tier 1: Fast Screen</button>
-            <button type="button" class="btn btn-sm" data-tier="full">Tier 2: Full Decoder</button>
-            <button type="button" class="btn btn-sm" data-tier="wetlab">Tier 3: Wet-Lab</button>
-          </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <input id="map-handle-filter" type="search" placeholder="Your handle (own vs community)..." style="max-width:210px;padding:6px 10px;font-size:0.80rem;" />
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.80rem;color:#e2e8f0;cursor:pointer;user-select:none;">
+            <input id="map-watch-toggle" type="checkbox" checked style="accent-color:var(--emerald);" />
+            <span>Watch this batch (live 8s)</span>
+          </label>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <span class="mono muted" style="font-size:0.76rem;">BOARD</span>
-          <div class="btn-row" id="map-board-tabs" style="margin:0;">
-            <button type="button" class="btn btn-sm btn-primary" data-board="coop">Live Co-op Matrix (5 Cell Lines)</button>
-            <button type="button" class="btn btn-sm" data-board="external">@TheMemeticist 12-Cancer Screen (2,440 Drugs)</button>
-          </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-top:12px;">
+        <div>
+          <strong style="font-size:1.12rem;" id="campaign-headline">Loading exact-condition progress...</strong>
+          <span id="campaign-own-split" class="mono muted" style="font-size:0.78rem;margin-left:10px;"></span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="map-tier-tabs">
+          <button type="button" class="btn btn-sm map-tab-active" data-tier="full">Tier 2: Full Check</button>
+          <button type="button" class="btn btn-sm" data-tier="fast">Tier 1: Fast Screen</button>
+          <button type="button" class="btn btn-sm" data-tier="wetlab">Tier 3: Wet-Lab</button>
+          <button type="button" class="btn btn-sm" data-tier="all">Layered (All 3)</button>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE SEGMENTED PROGRESS BAR = PRIMARY NAVIGATION -->
+      <div class="seg-bar-wrap" id="campaign-seg-bar" role="navigation" aria-label="Campaign Cell-Line Segments"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.16);font-size:0.78rem;">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <span><span class="legend-swatch tier-empty"></span>Untouched</span>
+          <span><span class="legend-swatch tier-fast"></span>Dotted: Fast Screen</span>
+          <span><span class="legend-swatch tier-full"></span>Striped: Full 8,192-Tok</span>
+          <span><span class="legend-swatch tier-wetlab"></span>Solid: Wet-Lab</span>
+        </div>
+        <div id="map-last-event" class="mono muted">Last updated: loading...</div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 id="panel-title" style="margin:0;font-size:1.10rem;">Selected Panel: A549 (ACH-000681)</h2>
+          <button type="button" class="btn btn-sm" id="btn-show-all-lines">Show All 5 Lines</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm map-tab-active" id="btn-board-coop">Exact-Condition Campaign</button>
+          <button type="button" class="btn btn-sm" id="btn-board-ext">@TheMemeticist External Screen (2,440 Drugs, CC BY 4.0)</button>
+          <a class="btn btn-sm btn-primary" href="#claim-batch-box">Claim next Speedrun &darr;</a>
         </div>
       </div>
 
       <div id="board-coop-wrap">
-        <div class="grid grid-3" style="margin-bottom:16px;gap:12px;">
-          <div class="card" style="padding:12px;background:rgba(4,8,18,0.68);">
-            <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:6px;">
-              <span style="color:var(--amber);font-weight:600;">Tier 1 Fast-Screen Coverage</span>
-              <span id="prog-fast-label" class="mono">0%</span>
-            </div>
-            <div class="prog-bar-wrap"><div id="prog-fast-bar" class="prog-bar-fill" style="width:0%;background:var(--amber);"></div></div>
-          </div>
-          <div class="card" style="padding:12px;background:rgba(4,8,18,0.68);">
-            <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:6px;">
-              <span style="color:var(--emerald);font-weight:600;">Tier 2 Full-Model Checks</span>
-              <span id="prog-full-label" class="mono">0%</span>
-            </div>
-            <div class="prog-bar-wrap"><div id="prog-full-bar" class="prog-bar-fill" style="width:0%;background:var(--emerald);"></div></div>
-          </div>
-          <div class="card" style="padding:12px;background:rgba(4,8,18,0.68);">
-            <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:6px;">
-              <span style="color:var(--cyan);font-weight:600;">Tier 3 Wet-Lab Measured</span>
-              <span id="prog-wetlab-label" class="mono">0%</span>
-            </div>
-            <div class="prog-bar-wrap"><div id="prog-wetlab-bar" class="prog-bar-fill" style="width:0%;background:var(--cyan);"></div></div>
-          </div>
+        <div id="panel-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin-bottom:16px;">
+          <div class="muted mono" style="padding:20px;">Loading exact-condition tiles...</div>
         </div>
 
-        <p class="muted" style="margin:0 0 12px;font-size:0.84rem;">
-          Each tile is a <strong>drug &times; cell line</strong> condition. Click a completed tile to inspect its live receipt in <code>/atlas</code>,
-          or click an empty tile to queue it on <code>/run</code>.
-        </p>
-        <div id="coop-matrix-container" style="overflow-x:auto;">
-          <div class="muted mono" style="padding:24px;text-align:center;">Loading live co-op board...</div>
-        </div>
+        <div id="condition-drawer" class="card" style="display:none;background:rgba(4,8,18,0.86);border-color:rgba(56,189,248,0.45);"></div>
+        <div id="replay-drawer" class="card" style="display:none;margin-top:14px;background:rgba(2,6,23,0.94);border-color:rgba(52,211,153,0.55);"></div>
       </div>
 
       <div id="board-external-wrap" style="display:none;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <div>
-            <span class="badge" style="border-color:rgba(251,191,36,0.5);color:var(--amber);">EXTERNAL FAST SCREEN &middot; @TheMemeticist &middot; CC BY 4.0</span>
+            <span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">SEPARATELY INSPECTABLE EXTERNAL COHORT RANKINGS &middot; @TheMemeticist &middot; CC BY 4.0 &middot; rev 63f1c1b</span>
             <p class="muted" style="margin:6px 0 0;font-size:0.83rem;">
-              2,440 off-patent compounds scored across 12 cancer programs (DepMap 24Q4 bulk baseline; probabilistic fast-screen leads, NOT wet-lab validation).
-              Click <strong>Promote to Full Check</strong> on any candidate to verify it with CellGemma&rsquo;s full 8,192-token decoder.
+              Source-complete external cohort rankings and reference panels credited to <strong>@TheMemeticist</strong> (<a href="https://github.com/TheMemeticist/cellgemma-open-repurposing/tree/63f1c1b78f7f6f78c90555f1f775d4a259d18f04" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);">commit 63f1c1b</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);">CC BY 4.0</a>).
+              Counted strictly as <strong>cohort rankings / reference panels</strong> &mdash; <strong>NOT</strong> exact-condition cell-line coverage.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="ext-search" type="search" placeholder="Search 2,440 compounds..." style="max-width:220px;padding:7px 10px;font-size:0.84rem;" />
-            <select id="ext-program" style="max-width:200px;padding:7px 10px;font-size:0.84rem;">
+            <input id="ext-search" type="search" placeholder="Search current collection..." style="max-width:210px;padding:7px 10px;font-size:0.84rem;" />
+            <select id="ext-program" style="max-width:190px;padding:7px 10px;font-size:0.84rem;">
               <option value="all">Sort by Best Overall</option>
             </select>
           </div>
         </div>
-        <div style="overflow-x:auto;max-height:520px;overflow-y:auto;">
+        <div id="ext-collection-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" class="btn btn-sm map-tab-active" data-col="offpatent">Off-Patent 12-Cancer (2,440)</button>
+          <button type="button" class="btn btn-sm" data-col="subtypes">192-Subtype Rankings (957)</button>
+          <button type="button" class="btn btn-sm" data-col="dimensions">18-Dimension Rankings (177)</button>
+          <button type="button" class="btn btn-sm" data-col="longcovid">Long-COVID Endotypes (108)</button>
+          <button type="button" class="btn btn-sm" data-col="finalists">12-Cancer Cohort Finalists (60)</button>
+          <button type="button" class="btn btn-sm" data-col="cell_lines_36">36-Cell-Line Reference (36)</button>
+        </div>
+        <div id="ext-pager-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:0.78rem;">
+          <span id="ext-pager-info" class="mono muted">Showing Off-Patent 12-Cancer (2,440)</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <a id="ext-api-link" class="btn btn-sm" href="/api/external/memeticist" target="_blank" rel="noopener">JSON API &#8599;</a>
+            <button type="button" class="btn btn-sm" id="ext-prev-btn" disabled>&larr; Prev</button>
+            <button type="button" class="btn btn-sm" id="ext-next-btn" disabled>Next &rarr;</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;max-height:500px;overflow-y:auto;">
           <table>
-            <thead>
+            <thead id="ext-table-thead">
               <tr>
                 <th>#</th>
                 <th>Compound</th>
-                <th>Best Program</th>
-                <th>Fast-Screen Score</th>
-                <th>Top Programs (12-Cancer Fast Screen)</th>
-                <th>Verify</th>
+                <th>Program</th>
+                <th>External Score</th>
+                <th>Top Programs</th>
+                <th>Promote</th>
               </tr>
             </thead>
             <tbody id="ext-table-tbody">
-              <tr><td colspan="6" class="muted mono" style="text-align:center;">Loading external CC BY 4.0 dataset...</td></tr>
+              <tr><td colspan="6" class="muted mono" style="text-align:center;">Loading external CC BY 4.0 table...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
     </section>
 
-    <section class="card" id="claim-batch-box" style="margin-bottom:24px;border-color:rgba(52,211,153,0.45);background:linear-gradient(145deg,rgba(10,22,38,0.95),rgba(6,12,24,0.94));">
+    <section class="card" id="claim-batch-box" style="margin-bottom:24px;border-color:rgba(52,211,153,0.42);">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <span class="badge badge-consensus">CLAIM NEXT BATCH &middot; FAST LOGIT SCREEN OR FULL DECODER</span>
-        <span class="mono muted" style="font-size:0.76rem;">Disjoint blocks &middot; Zero duplicate work &middot; +15 pts/block</span>
+        <span class="badge badge-consensus">CLAIM NEXT SPEEDRUN OR FULL VERIFICATION BATCH</span>
+        <span id="map-block-telemetry" class="mono muted" style="font-size:0.76rem;">Loading block telemetry...</span>
       </div>
-      <h2 style="margin:0 0 8px;font-size:1.18rem;">Donate 10 Minutes, 1 Hour, or Overnight on Any 16+ GB GPU</h2>
-      <p style="margin:0 0 12px;color:#cbd5e1;font-size:0.88rem;line-height:1.55;">
-        Choose <strong>Fast Logit-Screen Mode</strong> (<code>--mode logit-screen</code>, 2-step screening packed to ~700 B/drug)
-        to rapidly sketch untouched regions of the map, or <strong>Full Verification Mode</strong> (<code>--mode full</code>, 8,192-token Stage 1+2)
-        to promote top leads into full decoded gene profiles.
-      </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;" id="batch-preset-btns">
-        <button type="button" class="btn btn-sm btn-primary" data-mode="logit-screen" data-dur="10m">Fast Screen &middot; 10 min (1 block)</button>
-        <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="1h">Fast Screen &middot; 1 hour (8 blocks)</button>
-        <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="overnight">Fast Screen &middot; Overnight (48 blocks)</button>
+        <button type="button" class="btn btn-sm map-tab-active" data-mode="logit-screen" data-dur="10m">Speedrun &middot; 10m (1 block)</button>
+        <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="1h">Speedrun &middot; 1h (8 blocks)</button>
+        <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="overnight">Speedrun &middot; Overnight</button>
         <button type="button" class="btn btn-sm" data-mode="full" data-dur="1h">Full 8,192-Token Verification</button>
       </div>
       <pre id="batch-cmd-pre" style="margin:0 0 10px;padding:12px 14px;font-size:0.80rem;background:rgba(4,8,18,0.88);border:1px solid rgba(56,189,248,0.30);border-radius:10px;overflow-x:auto;"><code>python client/virtualcell_worker.py --handle your-handle --mode logit-screen --duration 10m --batch-size 4</code></pre>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" id="btn-copy-batch-cmd">Copy GPU Command</button>
         <a class="btn" href="/contribute">Full Worker Setup &amp; AI Agent Prompt &rarr;</a>
-        <a class="btn" href="/api/blocks" target="_blank" rel="noopener">Inspect Live Block Queue &#8599;</a>
+        <a class="btn" href="/api/blocks" target="_blank" rel="noopener">Live Block Queue &#8599;</a>
       </div>
     </section>
 
     <script>
       (function () {
-        let activeTier = "all";
-        let activeBoard = "coop";
-        let atlasTasks = [];
-        let screenEntries = [];
-        let blockSummary = null;
-        let wetlabProfiles = [];
-        let extData = null;
-
-        const CELL_COLS = ["A549", "K562", "PANC-1", "MIA PaCa-2", "AsPC-1"];
-        const FEATURED_DRUGS = [
+        const CAMPAIGN_LINES = [
+          { cell: "A549", depmap: "ACH-000681", dataset: "tahoe" },
+          { cell: "K562", depmap: "ACH-000551", dataset: "k562" },
+          { cell: "PANC-1", depmap: "ACH-000164", dataset: "tahoe" },
+          { cell: "MIA PaCa-2", depmap: "ACH-000601", dataset: "tahoe" },
+          { cell: "AsPC-1", depmap: "ACH-000222", dataset: "tahoe" },
+        ];
+        const CAMPAIGN_DRUGS = [
           "Furosemide", "Piretanide", "Bumetanide", "Panobinostat", "Trametinib",
           "Metformin", "Sirolimus", "Disulfiram", "Niclosamide", "Vorinostat",
           "Venetoclax", "Osimertinib", "Baclofen", "Memantine", "Oxcarbazepine",
           "Carbamazepine", "Bupropion", "Lamotrigine", "Acetaminophen", "Caffeine"
         ];
+
+        let activeTier = "full";
+        let selectedLine = "A549"; // or "ALL"
+        let selectedTileKey = null;
+        let activeBoard = "coop";
+        let myHandle = "";
+        let atlasTasks = [];
+        let screenEntries = [];
+        let blockSummary = {};
+        let wetlabProfiles = [];
+        let extData = null;
+        let lastUpdatedIso = null;
 
         function el(id) { return document.getElementById(id); }
         function esc(s) {
@@ -271,166 +291,570 @@ export function renderCoopMapContent(): string {
             .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         }
+        function normName(s) { return String(s || "").trim().toLowerCase(); }
 
-        function renderCoopMatrix() {
-          const fullMap = new Map();
+        function extractExactDrug(task) {
+          if (task.perturbation_type && String(task.perturbation_type).toLowerCase() === "combo") return null;
+          let p = task.perturbation;
+          if (!p && task.perturbation_json) {
+            try { p = JSON.parse(task.perturbation_json); } catch (_) { p = null; }
+          }
+          if (p && Array.isArray(p.drugs)) {
+            if (p.drugs.length !== 1) return null;
+            return normName(p.drugs[0]);
+          }
+          if (p && typeof p.drug === "string") return normName(p.drug);
+          const lbl = String(task.label || "").trim();
+          if (lbl.includes("+")) return null; // preserve combos separately
+          const m = lbl.match(/^([^()]+?)(?:\\s*\\(|$)/);
+          return m ? normName(m[1]) : null;
+        }
+
+        function buildIndex() {
+          const fullByKey = new Map();
+          const fastByKey = new Map();
+          const wetByKey = new Map();
+
           for (const t of atlasTasks) {
-            const ctx = String(t.cell_context || "").toUpperCase();
-            const lbl = String(t.label || "").toLowerCase();
-            for (const d of FEATURED_DRUGS) {
-              if (lbl.includes(d.toLowerCase())) {
-                const key = d.toLowerCase() + "|" + ctx;
-                if (!fullMap.has(key)) fullMap.set(key, t);
-              }
-            }
+            const d = extractExactDrug(t);
+            const c = String(t.cell_context || "").trim().toUpperCase();
+            if (!d || !c) continue;
+            const k = d + "|" + c;
+            if (!fullByKey.has(k)) fullByKey.set(k, []);
+            fullByKey.get(k).push(t);
           }
 
-          const fastMap = new Map();
           for (const s of screenEntries) {
-            const key = String(s.drug_name || "").toLowerCase() + "|" + String(s.cell_name || "").toUpperCase();
-            if (!fastMap.has(key)) fastMap.set(key, s);
+            const d = normName(s.drug_name);
+            const c = String(s.cell_name || "").trim().toUpperCase();
+            if (!d || !c) continue;
+            const k = d + "|" + c;
+            if (!fastByKey.has(k)) fastByKey.set(k, []);
+            fastByKey.get(k).push(s);
           }
 
-          const extMap = new Map();
-          if (extData && Array.isArray(extData.screened_offpatent_library)) {
-            for (const row of extData.screened_offpatent_library) {
-              extMap.set(String(row.drug || "").toLowerCase(), row);
-            }
-          }
-
-          const wetMap = new Map();
           for (const p of wetlabProfiles) {
-            const key = String(p.drug || "").toLowerCase() + "|" + String(p.cell_context || "").toUpperCase();
-            if (!wetMap.has(key)) wetMap.set(key, p);
+            const d = normName(p.drug);
+            const c = String(p.cell_context || "").trim().toUpperCase();
+            if (!d || !c) continue;
+            const k = d + "|" + c;
+            if (!wetByKey.has(k)) wetByKey.set(k, []);
+            wetByKey.get(k).push(p);
           }
+          return { fullByKey, fastByKey, wetByKey };
+        }
 
-          const totalTiles = FEATURED_DRUGS.length * CELL_COLS.length;
-          let countFast = 0, countFull = 0, countWet = 0;
+        function isCoveredForTier(tier, fullList, fastList, wetList) {
+          if (tier === "full") return fullList.length > 0;
+          if (tier === "fast") return fastList.length > 0;
+          if (tier === "wetlab") return wetList.length > 0;
+          return fullList.length > 0 || fastList.length > 0 || wetList.length > 0;
+        }
 
-          let html = '<table><thead><tr><th style="min-width:140px;">Compound</th>';
-          for (const c of CELL_COLS) html += '<th style="min-width:130px;">' + esc(c) + '</th>';
-          html += '</tr></thead><tbody>';
+        function renderCampaign() {
+          const idx = buildIndex();
+          const totalTarget = CAMPAIGN_LINES.length * CAMPAIGN_DRUGS.length;
+          let totalUnique = 0;
+          let totalReplications = 0;
+          let ownCount = 0;
+          const handleLow = normName(myHandle);
 
-          for (const drug of FEATURED_DRUGS) {
-            html += '<tr><td><strong>' + esc(drug) + '</strong></td>';
-            const extRow = extMap.get(drug.toLowerCase()) || null;
-            for (const cell of CELL_COLS) {
-              const key = drug.toLowerCase() + "|" + cell.toUpperCase();
-              const fullHit = fullMap.get(key) || null;
-              const fastHit = fastMap.get(key) || null;
-              const wetHit = wetMap.get(key) || null;
-              const hasFast = Boolean(fastHit || (extRow && (cell === "PANC-1" || cell === "MIA PaCa-2" || cell === "AsPC-1" || cell === "A549")));
+          const segStats = CAMPAIGN_LINES.map(function (ln) {
+            let lineUnique = 0;
+            let lineReps = 0;
+            for (const drug of CAMPAIGN_DRUGS) {
+              const k = normName(drug) + "|" + ln.cell.toUpperCase();
+              const fullList = idx.fullByKey.get(k) || [];
+              const fastList = idx.fastByKey.get(k) || [];
+              const wetList = idx.wetByKey.get(k) || [];
+              if (isCoveredForTier(activeTier, fullList, fastList, wetList)) {
+                lineUnique++;
+                if (handleLow) {
+                  const mine =
+                    fastList.some(function (s) { return normName(s.worker_handle) === handleLow; }) ||
+                    fullList.length > 0 && handleLow === "advancedsuperintelligence";
+                  if (mine) ownCount++;
+                }
+              }
+              for (const s of fastList) {
+                const rc = Number(s.repeat_count || 1);
+                if (rc > 1) lineReps += (rc - 1);
+              }
+              if (fullList.length > 1) lineReps += (fullList.length - 1);
+            }
+            totalUnique += lineUnique;
+            totalReplications += lineReps;
+            return { line: ln, unique: lineUnique, target: CAMPAIGN_DRUGS.length, reps: lineReps };
+          });
 
-              if (hasFast) countFast++;
-              if (fullHit) countFull++;
-              if (wetHit) countWet++;
+          const pctTotal = Math.round((100 * totalUnique) / totalTarget);
+          const tierName = activeTier === "full" ? "Tier 2 Full Checks" : (activeTier === "fast" ? "Tier 1 Volunteer Fast Screens" : (activeTier === "wetlab" ? "Tier 3 Wet-Lab Measured" : "Any Exact-Condition Tier"));
+          el("campaign-headline").textContent =
+            totalUnique + " / " + totalTarget + " unique exact conditions (" + pctTotal + "%) — " + tierName;
+          el("campaign-own-split").textContent =
+            "Replications: +" + totalReplications + (handleLow ? (" · Your handle @" + myHandle + ": " + ownCount) : "");
+
+          const nextMilestoneTarget = Math.min(totalTarget, Math.ceil((totalUnique + 1) / 10) * 10);
+          el("map-next-milestone").textContent =
+            totalUnique >= totalTarget
+              ? "Campaign milestone 100% complete!"
+              : ("Next milestone: " + (nextMilestoneTarget - totalUnique) + " more unique condition(s) to reach " + nextMilestoneTarget + "/" + totalTarget);
+
+          // Render clickable segmented progress bar
+          el("campaign-seg-bar").innerHTML = segStats.map(function (st) {
+            const pct = Math.round((100 * st.unique) / st.target);
+            const isSel = selectedLine === st.line.cell;
+            const barCol = activeTier === "fast" ? "var(--amber)" : (activeTier === "wetlab" ? "var(--cyan)" : "var(--emerald)");
+            return '<button type="button" class="seg-btn ' + (isSel ? "seg-active" : "") + '" data-cell="' + esc(st.line.cell) + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+                '<strong>' + esc(st.line.cell) + '</strong>' +
+                '<span class="mono" style="font-size:0.78rem;color:' + barCol + ';">' + st.unique + '/' + st.target + '</span>' +
+              '</div>' +
+              '<div class="mono muted" style="font-size:0.70rem;">' + esc(st.line.depmap) + (st.reps > 0 ? (' · +' + st.reps + ' rep') : '') + '</div>' +
+              '<div class="seg-track"><div class="seg-fill" style="width:' + pct + '%;background:' + barCol + ';"></div></div>' +
+            '</button>';
+          }).join("");
+
+          document.querySelectorAll("#campaign-seg-bar .seg-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              selectedLine = btn.getAttribute("data-cell") || "A549";
+              selectedTileKey = null;
+              el("condition-drawer").style.display = "none";
+              renderCampaign();
+            });
+          });
+
+          // Render zoomed cell-line panel (or All 5 Lines)
+          const linesToShow = selectedLine === "ALL"
+            ? CAMPAIGN_LINES
+            : CAMPAIGN_LINES.filter(function (l) { return l.cell === selectedLine; });
+          el("panel-title").textContent = selectedLine === "ALL"
+            ? "All 5 Campaign Cell Lines (100 Exact Conditions)"
+            : ("Panel: " + linesToShow[0].cell + " (" + linesToShow[0].depmap + ") — Click a tile to inspect or queue");
+
+          const tilesHtml = [];
+          for (const ln of linesToShow) {
+            for (const drug of CAMPAIGN_DRUGS) {
+              const k = normName(drug) + "|" + ln.cell.toUpperCase();
+              const fullList = idx.fullByKey.get(k) || [];
+              const fastList = idx.fastByKey.get(k) || [];
+              const wetList = idx.wetByKey.get(k) || [];
 
               let cls = "tier-empty";
-              let tierLabel = "Untouched";
-              let detail = "Click to queue";
-              let href = "/run?q=" + encodeURIComponent(drug);
-
-              const showWet = wetHit && (activeTier === "all" || activeTier === "wetlab");
-              const showFull = fullHit && (activeTier === "all" || activeTier === "full");
-              const showFast = hasFast && (activeTier === "all" || activeTier === "fast");
+              let badge = "Untouched";
+              let sub = "Click to queue";
+              const showWet = wetList.length > 0 && (activeTier === "all" || activeTier === "wetlab");
+              const showFull = fullList.length > 0 && (activeTier === "all" || activeTier === "full");
+              const showFast = fastList.length > 0 && (activeTier === "all" || activeTier === "fast");
 
               if (showWet) {
                 cls = "tier-wetlab";
-                tierLabel = "Tier 3 · Wet-Lab";
-                detail = wetHit.dose || "Tahoe measured";
-                href = "/atlas?task=" + encodeURIComponent(wetHit.id);
+                badge = "Tier 3 · Wet-Lab";
+                sub = (wetList[0].dose || "measured") + " (" + wetList.length + ")";
               } else if (showFull) {
                 cls = "tier-full";
-                tierLabel = "Tier 2 · Full Check";
-                detail = "8,192-tok decoded";
-                href = "/atlas?task=" + encodeURIComponent(fullHit.id);
+                badge = "Tier 2 · Full (" + fullList.length + ")";
+                sub = "8,192-tok decoded";
               } else if (showFast) {
                 cls = "tier-fast";
-                tierLabel = fastHit ? "Tier 1 · Volunteer Fast" : "Tier 1 · Ext Fast";
-                detail = fastHit
-                  ? ("2-step @" + (fastHit.worker_handle || "gpu"))
-                  : ("@TheMemeticist (" + (extRow.best_score != null ? extRow.best_score : "screened") + ")");
-                href = fastHit ? ("/atlas?task=" + encodeURIComponent("screen-" + fastHit.exp_key)) : ("/run?q=" + encodeURIComponent(drug));
+                const reps = fastList.reduce(function (a, s) { return a + Number(s.repeat_count || 1); }, 0);
+                badge = "Tier 1 · Fast" + (reps > 1 ? (" ×" + reps) : "");
+                sub = "@" + (fastList[0].worker_handle || "gpu") + " · " + (fastList[0].dose_um || "5") + " uM";
               }
 
-              html += '<td><a class="coop-tile ' + cls + '" href="' + href + '">' +
-                '<div class="mono" style="font-size:0.70rem;font-weight:700;">' + esc(tierLabel) + '</div>' +
-                '<div class="muted" style="font-size:0.70rem;margin-top:3px;">' + esc(detail) + '</div>' +
-              '</a></td>';
+              const isSel = selectedTileKey === k;
+              tilesHtml.push(
+                '<button type="button" class="coop-tile ' + cls + (isSel ? " tile-selected" : "") + '" data-tile-key="' + esc(k) + '" data-drug="' + esc(drug) + '" data-cell="' + esc(ln.cell) + '" data-ds="' + esc(ln.dataset) + '">' +
+                  '<div style="font-weight:700;font-size:0.84rem;">' + esc(drug) + (selectedLine === "ALL" ? (' <span class="muted mono" style="font-size:0.70rem;">' + esc(ln.cell) + '</span>') : '') + '</div>' +
+                  '<div class="mono" style="font-size:0.70rem;margin-top:4px;">' + esc(badge) + '</div>' +
+                  '<div class="muted" style="font-size:0.69rem;">' + esc(sub) + '</div>' +
+                '</button>'
+              );
             }
-            html += '</tr>';
           }
-          html += '</tbody></table>';
-          el("coop-matrix-container").innerHTML = html;
+          el("panel-grid").innerHTML = tilesHtml.join("");
 
-          const pFast = Math.round((100 * countFast) / totalTiles);
-          const pFull = Math.round((100 * countFull) / totalTiles);
-          const pWet = Math.round((100 * countWet) / totalTiles);
-          el("prog-fast-label").textContent = countFast + "/" + totalTiles + " (" + pFast + "%)";
-          el("prog-fast-bar").style.width = pFast + "%";
-          el("prog-full-label").textContent = countFull + "/" + totalTiles + " (" + pFull + "%)";
-          el("prog-full-bar").style.width = pFull + "%";
-          el("prog-wetlab-label").textContent = countWet + "/" + totalTiles + " (" + pWet + "%)";
-          el("prog-wetlab-bar").style.width = pWet + "%";
+          document.querySelectorAll("#panel-grid .coop-tile").forEach(function (tile) {
+            tile.addEventListener("click", function () {
+              const k = tile.getAttribute("data-tile-key");
+              const drug = tile.getAttribute("data-drug");
+              const cell = tile.getAttribute("data-cell");
+              const ds = tile.getAttribute("data-ds");
+              selectedTileKey = k;
+              renderConditionDrawer(k, drug, cell, ds, idx);
+              document.querySelectorAll("#panel-grid .coop-tile").forEach(function (t) {
+                t.classList.toggle("tile-selected", t.getAttribute("data-tile-key") === k);
+              });
+            });
+          });
+
+          // Latest real event + updated timestamp
+          const latestTask = atlasTasks[0];
+          const latestScreen = screenEntries[0];
+          const latestEventStr = latestTask
+            ? ("Last published: " + latestTask.label + " (" + latestTask.cell_context + ")")
+            : (latestScreen ? ("Last screen: " + latestScreen.drug_name + " (" + latestScreen.cell_name + ")") : "No committed receipts yet");
+          el("map-last-event").textContent = latestEventStr + " · Updated " + (lastUpdatedIso || "—");
+          el("map-block-telemetry").textContent =
+            "Blocks: " + (blockSummary.done || 0) + "/" + (blockSummary.total_blocks || 8) + " done · " +
+            (blockSummary.total_screen_entries || screenEntries.length || 0) + " unique volunteer screens";
         }
 
-        function renderExternalTable() {
-          if (!extData || !Array.isArray(extData.screened_offpatent_library)) return;
-          const q = (el("ext-search").value || "").trim().toLowerCase();
-          const prog = el("ext-program").value || "all";
-          let rows = extData.screened_offpatent_library;
-          if (q) {
-            rows = rows.filter(function (r) {
-              return String(r.drug || "").toLowerCase().includes(q) || String(r.best_program || "").toLowerCase().includes(q);
+        function renderConditionDrawer(k, drug, cell, ds, idx) {
+          const fullList = idx.fullByKey.get(k) || [];
+          const fastList = idx.fastByKey.get(k) || [];
+          const wetList = idx.wetByKey.get(k) || [];
+          const runUrl = "/run?q=" + encodeURIComponent(drug) + "&dataset=" + encodeURIComponent(ds) + "&cell=" + encodeURIComponent(cell);
+
+          let html = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
+            '<div><strong style="font-size:1.02rem;">' + esc(drug) + ' in ' + esc(cell) + '</strong> <span class="mono muted" style="font-size:0.78rem;">[' + esc(ds) + ']</span></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              ((fullList.length || fastList.length)
+                ? '<button type="button" class="btn btn-sm" id="btn-open-replay" style="border-color:rgba(52,211,153,0.55);color:var(--emerald);">Replay this prediction (read-only) &rarr;</button>'
+                : '') +
+              '<a class="btn btn-sm btn-primary" href="' + runUrl + '">Queue ' + esc(drug) + ' in ' + esc(cell) + ' on /run &rarr;</a>' +
+            '</div>' +
+          '</div>';
+
+          if (!fullList.length && !fastList.length && !wetList.length) {
+            html += '<div class="muted" style="font-size:0.86rem;">No exact-condition receipts yet for <strong>' + esc(drug) + '</strong> in <strong>' + esc(cell) + '</strong>. Click the button above to queue it with <code>' + esc(cell) + '</code> pre-selected.</div>';
+          } else {
+            html += '<div style="display:grid;gap:8px;font-size:0.82rem;">';
+            fullList.forEach(function (t) {
+              html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.35);">' +
+                '<div><span class="badge badge-consensus">Tier 2 · Full</span> <strong>' + esc(t.label) + '</strong> <span class="mono muted" style="font-size:0.74rem;">' + esc(t.id) + '</span></div>' +
+                '<a class="btn btn-sm btn-primary" href="/atlas?task=' + encodeURIComponent(t.id) + '">Inspect Receipt &rarr;</a>' +
+              '</div>';
+            });
+            fastList.forEach(function (s) {
+              html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.35);">' +
+                '<div><span class="badge" style="border-color:rgba(251,191,36,0.5);color:var(--amber);">Tier 1 · Fast</span> <strong>' + esc(s.drug_name) + ' (' + esc(s.dose_um) + ' uM)</strong> ' +
+                  '<span class="mono muted" style="font-size:0.74rem;">block=' + esc(s.block_id) + ' · repeats=' + esc(s.repeat_count || 1) + (s.baseline_id ? (' · ' + esc(s.baseline_id)) : '') + '</span></div>' +
+                '<a class="btn btn-sm" href="/atlas?task=' + encodeURIComponent("screen-" + s.exp_key) + '">View Screen &rarr;</a>' +
+              '</div>';
+            });
+            wetList.forEach(function (w) {
+              html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.45);">' +
+                '<div><span class="badge badge-wetlab">Tier 3 · Wet-Lab</span> <strong>' + esc(w.label) + '</strong></div>' +
+                '<a class="btn btn-sm" href="/atlas?task=' + encodeURIComponent(w.id) + '">View Ground Truth &rarr;</a>' +
+              '</div>';
+            });
+            html += '</div>';
+          }
+          const drawer = el("condition-drawer");
+          drawer.innerHTML = html;
+          drawer.style.display = "block";
+          const replayBtn = el("btn-open-replay");
+          if (replayBtn) {
+            replayBtn.addEventListener("click", function () {
+              openReplayDrawer(cell, drug, fastList, fullList);
             });
           }
-          rows = rows.slice().sort(function (a, b) {
-            const va = prog === "all" ? (a.best_score ?? -999) : ((a.scores && a.scores[prog]) ?? -999);
-            const vb = prog === "all" ? (b.best_score ?? -999) : ((b.scores && b.scores[prog]) ?? -999);
-            return vb - va;
+        }
+
+        function openReplayDrawer(cell, drug, fastList, fullList) {
+          const box = el("replay-drawer");
+          box.style.display = "block";
+          box.innerHTML = '<div class="mono muted" style="padding:12px;">Loading saved receipts for ' + esc(cell) + ' / ' + esc(drug) + ' (read-only: 0 leases, 0 GPU calls)...</div>';
+
+          // Pick exact-dose matching pair when available (prefer 5 uM for pilot consistency, else first available)
+          const fastRec = (fastList || []).find(function (s) { return s.baseline_sha256; }) || (fastList || [])[0] || null;
+          const fullMeta = (fullList || []).find(function (t) { return /5[\s_-]*u?m/i.test(String(t.label || t.id)); }) || (fullList || [])[0] || null;
+
+          const fullPromise = fullMeta
+            ? fetch("/api/atlas/" + encodeURIComponent(fullMeta.id)).then(function (r) { return r.ok ? r.json() : null; })
+            : Promise.resolve(null);
+
+          fullPromise.then(function (fullDetail) {
+            const doseLabel = fastRec && fastRec.dose_um != null ? (fastRec.dose_um + " uM") : (fullMeta ? String(fullMeta.label || "") : "5 uM");
+            const fastUp = (fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_up)) ? fastRec.compact_genes.top_up : [];
+            const fastDown = (fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_down)) ? fastRec.compact_genes.top_down : [];
+
+            const fullGenes = fullDetail && Array.isArray(fullDetail.top_genes) ? fullDetail.top_genes : [];
+            const fullUp = fullGenes.filter(function (g) { return Number(g.lfc) > 0; }).slice(0, 20);
+            const fullDown = fullGenes.filter(function (g) { return Number(g.lfc) < 0; }).slice(0, 20);
+
+            const fastUp20 = fastUp.slice(0, 20).map(function (p) { return String(p[0] || "").toUpperCase(); });
+            const fastDown20 = fastDown.slice(0, 20).map(function (p) { return String(p[0] || "").toUpperCase(); });
+            const fullUp20Set = new Set(fullUp.map(function (g) { return String(g.gene || "").toUpperCase(); }));
+            const fullDown20Set = new Set(fullDown.map(function (g) { return String(g.gene || "").toUpperCase(); }));
+
+            const sharedUp = fastUp20.filter(function (g) { return fullUp20Set.has(g); });
+            const sharedDown = fastDown20.filter(function (g) { return fullDown20Set.has(g); });
+            const totalShared = sharedUp.length + sharedDown.length;
+            const overlapDenom = (fastUp20.length > 0 && fullUp.length > 0 ? 20 : 0) + (fastDown20.length > 0 && fullDown.length > 0 ? 20 : 0);
+            const overlapPct = overlapDenom > 0 ? ((100 * totalShared) / overlapDenom).toFixed(1) : "—";
+
+            const fastBaseId = fastRec && fastRec.baseline_id ? fastRec.baseline_id : null;
+            const fastBaseSha = fastRec && fastRec.baseline_sha256 ? fastRec.baseline_sha256 : null;
+            const fastModelSha = fastRec && fastRec.model_sha ? fastRec.model_sha : null;
+            const fullBaseId = fullDetail ? (fullDetail.baseline_id || (fullDetail.dataset === "tahoe" && String(cell).toUpperCase() === "A549" ? "tahoe-default-a549-v1" : null)) : null;
+            const fullModelId = fullDetail ? (fullDetail.model_id || "google/cellgemma-e4b") : null;
+            const baselineMatch = Boolean(fastBaseId && fullBaseId && fastBaseId === fullBaseId);
+            const matchBadge = baselineMatch
+              ? '<span class="badge badge-consensus">✓ Baseline Verified Match (' + esc(fastBaseId) + ')</span>'
+              : (fastRec && fullDetail
+                ? '<span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">⚠ Baseline Digest Partial / Unverified</span>'
+                : '<span class="badge">Single-Tier Saved Receipt</span>');
+
+            const fastUnits = "2-step logit difference: log P(+|g) - log P(-|g) (rank-ordered fast screen)";
+            const fullUnits = (fullDetail && fullDetail.lfc_units) ? fullDetail.lfc_units : "log1p_normalized_delta (official ExpressionDecoder)";
+
+            function renderFastTab() {
+              if (!fastRec) return '<div class="muted" style="padding:10px;">No saved Tier 1 Speedrun receipt for this condition.</div>';
+              const upRows = fastUp.slice(0, 20).map(function (p, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(p[0]) + '</strong></td><td class="mono" style="color:var(--emerald);">+' + esc(p[1]) + '</td></tr>'; }).join("");
+              const downRows = fastDown.slice(0, 20).map(function (p, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(p[0]) + '</strong></td><td class="mono" style="color:var(--rose);">' + esc(p[1]) + '</td></tr>'; }).join("");
+              return '<div class="mono muted" style="font-size:0.74rem;margin-bottom:8px;">Units: ' + esc(fastUnits) + ' · baseline_id=' + esc(fastBaseId || "none") + (fastBaseSha ? (' · sha256=' + esc(fastBaseSha.slice(0, 12)) + '…') : '') + (fastModelSha ? (' · model=' + esc(fastModelSha)) : '') + ' · repeats=' + esc(fastRec.repeat_count || 1) + '</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">' +
+                  '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Top 20 Upregulated (Speedrun)</div><table><thead><tr><th>#</th><th>Gene</th><th>Logit Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
+                  '<div><div style="font-weight:700;color:var(--rose);margin-bottom:4px;">Top 20 Downregulated (Speedrun)</div><table><thead><tr><th>#</th><th>Gene</th><th>Logit Δ</th></tr></thead><tbody>' + downRows + '</tbody></table></div>' +
+                '</div>';
+            }
+
+            function renderFullTab() {
+              if (!fullDetail) return '<div class="muted" style="padding:10px;">No saved Tier 2 Full Decoder receipt for this condition.</div>';
+              const upRows = fullUp.map(function (g, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(g.gene) + '</strong></td><td class="mono" style="color:var(--emerald);">+' + Number(g.lfc).toFixed(3) + '</td></tr>'; }).join("");
+              const downRows = fullDown.map(function (g, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(g.gene) + '</strong></td><td class="mono" style="color:var(--rose);">' + Number(g.lfc).toFixed(3) + '</td></tr>'; }).join("");
+              return '<div class="mono muted" style="font-size:0.74rem;margin-bottom:8px;">Units: ' + esc(fullUnits) + ' · baseline_id=' + esc(fullBaseId || "default") + ' · model=' + esc(fullModelId || "google/cellgemma-e4b") + ' · decoder=' + esc(fullDetail.decoder_id || fullDetail.dataset || "tahoe") + '</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">' +
+                  '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Top 20 Upregulated (Full Decoder)</div><table><thead><tr><th>#</th><th>Gene</th><th>log1p Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
+                  '<div><div style="font-weight:700;color:var(--rose);margin-bottom:4px;">Top 20 Downregulated (Full Decoder)</div><table><thead><tr><th>#</th><th>Gene</th><th>log1p Δ</th></tr></thead><tbody>' + downRows + '</tbody></table></div>' +
+                '</div>';
+            }
+
+            function renderOverlapTab() {
+              if (!fastRec || !fullDetail) {
+                return '<div class="muted" style="padding:10px;">Both a Tier 1 Speedrun receipt and a Tier 2 Full Decoder receipt are required to compute signed Top-20 overlap.</div>';
+              }
+              return '<div style="display:grid;gap:10px;font-size:0.84rem;">' +
+                '<div style="padding:10px 12px;border-radius:8px;background:rgba(15,23,42,0.75);border:1px solid rgba(56,189,248,0.30);">' +
+                  '<strong>Computed Top-20 Signed Overlap (Live from Saved Receipts):</strong> ' +
+                  '<span class="mono" style="color:var(--cyan);">' + sharedUp.length + '/20 UP + ' + sharedDown.length + '/20 DOWN = ' + totalShared + '/' + overlapDenom + ' (' + overlapPct + '%)</span>' +
+                '</div>' +
+                '<div><strong>Shared Upregulated Genes (' + sharedUp.length + '):</strong> ' + (sharedUp.length ? sharedUp.map(function (g) { return '<span class="badge badge-consensus" style="margin:2px;">' + esc(g) + '</span>'; }).join(" ") : '<span class="muted">None in Top 20</span>') + '</div>' +
+                '<div><strong>Shared Downregulated Genes (' + sharedDown.length + '):</strong> ' + (sharedDown.length ? sharedDown.map(function (g) { return '<span class="badge" style="margin:2px;border-color:rgba(244,63,94,0.5);color:var(--rose);">' + esc(g) + '</span>'; }).join(" ") : '<span class="muted">None in Top 20</span>') + '</div>' +
+                '<div class="mono muted" style="font-size:0.74rem;">Speedrun units: ' + esc(fastUnits) + '<br/>Full units: ' + esc(fullUnits) + '<br/>Baseline match: fast=' + esc(fastBaseId || "unrecorded") + ' vs full=' + esc(fullBaseId || "default") + (fastBaseSha ? (' · baseline_sha256=' + esc(fastBaseSha)) : '') + (fastModelSha ? (' · model_sha=' + esc(fastModelSha)) : '') + '</div>' +
+              '</div>';
+            }
+
+            const screenApiUrl = "/api/screens?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug);
+            const fullAtlasUrl = fullMeta ? ("/atlas?task=" + encodeURIComponent(fullMeta.id)) : null;
+            const fullApiUrl = fullMeta ? ("/api/atlas/" + encodeURIComponent(fullMeta.id)) : null;
+
+            box.innerHTML =
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+                '<div>' +
+                  '<span class="badge badge-consensus">READ-ONLY RECEIPT REPLAY · 0 GPU · 0 LEASES · 0 COVERAGE CHANGE</span> ' + matchBadge +
+                  '<h3 style="margin:6px 0 0;font-size:1.05rem;">Replay: ' + esc(cell) + ' / ' + esc(drug) + ' / ' + esc(doseLabel) + '</h3>' +
+                '</div>' +
+                '<button type="button" class="btn btn-sm" id="btn-close-replay">Close Replay &times;</button>' +
+              '</div>' +
+              '<div id="replay-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
+                '<button type="button" class="btn btn-sm map-tab-active" data-rtab="overlap">Top-20 Signed Overlap (' + totalShared + '/' + (overlapDenom || 40) + ')</button>' +
+                '<button type="button" class="btn btn-sm" data-rtab="fast">Tier 1 Speedrun (' + fastUp.length + '↑ / ' + fastDown.length + '↓)</button>' +
+                '<button type="button" class="btn btn-sm" data-rtab="full">Tier 2 Full Decoder (' + fullUp.length + '↑ / ' + fullDown.length + '↓)</button>' +
+              '</div>' +
+              '<div id="replay-tab-body">' + renderOverlapTab() + '</div>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.18);font-size:0.78rem;">' +
+                (fullAtlasUrl ? '<a class="btn btn-sm btn-primary" href="' + fullAtlasUrl + '">Open Full Atlas Receipt &rarr;</a>' : '') +
+                (fullApiUrl ? '<a class="btn btn-sm" href="' + fullApiUrl + '" target="_blank" rel="noopener">Full JSON Receipt &#8599;</a>' : '') +
+                '<a class="btn btn-sm" href="' + screenApiUrl + '" target="_blank" rel="noopener">Speedrun JSON Receipt &#8599;</a>' +
+              '</div>';
+
+            el("btn-close-replay").addEventListener("click", function () { box.style.display = "none"; });
+            document.querySelectorAll("#replay-tabs button").forEach(function (b) {
+              b.addEventListener("click", function () {
+                document.querySelectorAll("#replay-tabs button").forEach(function (x) { x.classList.toggle("map-tab-active", x === b); });
+                const tab = b.getAttribute("data-rtab");
+                el("replay-tab-body").innerHTML = tab === "fast" ? renderFastTab() : (tab === "full" ? renderFullTab() : renderOverlapTab());
+              });
+            });
           });
-          const shown = rows.slice(0, 120);
-          el("ext-table-tbody").innerHTML = shown.map(function (r, idx) {
-            const scoreVal = prog === "all" ? r.best_score : (r.scores && r.scores[prog]);
-            const topProgs = Object.entries(r.scores || {})
-              .sort(function (a, b) { return b[1] - a[1]; })
-              .slice(0, 3)
-              .map(function (kv) { return kv[0] + ": " + (kv[1] > 0 ? "+" : "") + kv[1]; })
-              .join(" · ");
-            return '<tr>' +
-              '<td class="mono">' + (idx + 1) + '</td>' +
-              '<td><strong>' + esc(r.drug) + '</strong></td>' +
-              '<td class="mono" style="font-size:0.78rem;color:var(--cyan);">' + esc(prog === "all" ? (r.best_program || "—") : prog) + '</td>' +
-              '<td class="mono"><strong style="color:' + (Number(scoreVal) >= 0 ? 'var(--emerald)' : 'var(--rose)') + ';">' + (scoreVal != null ? ((scoreVal > 0 ? "+" : "") + scoreVal) : "—") + '</strong></td>' +
-              '<td class="mono muted" style="font-size:0.74rem;">' + esc(topProgs) + '</td>' +
-              '<td><a class="btn btn-sm btn-primary" href="/run?q=' + encodeURIComponent(r.drug) + '">Promote to Full Check &rarr;</a></td>' +
-            '</tr>';
-          }).join("");
+        }
+
+        let activeExtCol = "offpatent";
+        let extPage = 1;
+        const EXT_PAGE_LIMIT = 50;
+
+        function renderExternalTable() {
+          const q = (el("ext-search").value || "").trim().toLowerCase();
+          if (activeExtCol === "offpatent") {
+            el("ext-program").style.display = "inline-block";
+            if (!extData || !Array.isArray(extData.screened_offpatent_library)) return;
+            const prog = el("ext-program").value || "all";
+            let rows = extData.screened_offpatent_library;
+            if (q) {
+              rows = rows.filter(function (r) {
+                return String(r.drug || "").toLowerCase().includes(q) || String(r.best_program || "").toLowerCase().includes(q);
+              });
+            }
+            rows = rows.slice().sort(function (a, b) {
+              const va = prog === "all" ? (a.best_score ?? -999) : ((a.scores && a.scores[prog]) ?? -999);
+              const vb = prog === "all" ? (b.best_score ?? -999) : ((b.scores && b.scores[prog]) ?? -999);
+              return vb - va;
+            });
+            const totalPages = Math.max(1, Math.ceil(rows.length / EXT_PAGE_LIMIT));
+            if (extPage > totalPages) extPage = totalPages;
+            const start = (extPage - 1) * EXT_PAGE_LIMIT;
+            const slice = rows.slice(start, start + EXT_PAGE_LIMIT);
+            el("ext-pager-info").textContent = "Off-Patent 12-Cancer · Page " + extPage + "/" + totalPages + " (" + rows.length + " rows)";
+            el("ext-api-link").href = "/assets/data/external_memeticist_v1.json";
+            el("ext-prev-btn").disabled = extPage <= 1;
+            el("ext-next-btn").disabled = extPage >= totalPages;
+            el("ext-table-thead").innerHTML = "<tr><th>#</th><th>Compound</th><th>Program</th><th>External Score</th><th>Top Programs</th><th>Promote</th></tr>";
+            el("ext-table-tbody").innerHTML = slice.map(function (r, i) {
+              const scoreVal = prog === "all" ? r.best_score : (r.scores && r.scores[prog]);
+              const topProgs = Object.entries(r.scores || {}).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3)
+                .map(function (kv) { return kv[0] + ": " + (kv[1] > 0 ? "+" : "") + kv[1]; }).join(" · ");
+              return '<tr>' +
+                '<td class="mono">' + (start + i + 1) + '</td>' +
+                '<td><strong>' + esc(r.drug) + '</strong></td>' +
+                '<td class="mono" style="font-size:0.78rem;color:var(--cyan);">' + esc(prog === "all" ? (r.best_program || "—") : prog) + '</td>' +
+                '<td class="mono"><strong>' + (scoreVal != null ? ((scoreVal > 0 ? "+" : "") + scoreVal) : "—") + '</strong></td>' +
+                '<td class="mono muted" style="font-size:0.74rem;">' + esc(topProgs) + '</td>' +
+                '<td><a class="btn btn-sm btn-primary" href="/run?q=' + encodeURIComponent(r.drug) + '&dataset=tahoe&cell=PANC-1">Promote &rarr;</a></td>' +
+              '</tr>';
+            }).join("");
+            return;
+          }
+
+          el("ext-program").style.display = "none";
+          const apiUrl = "/api/external/memeticist?collection=" + encodeURIComponent(activeExtCol) + "&page=" + extPage + "&limit=" + EXT_PAGE_LIMIT + (q ? ("&q=" + encodeURIComponent(q)) : "");
+          el("ext-api-link").href = apiUrl;
+          el("ext-table-tbody").innerHTML = '<tr><td colspan="6" class="muted mono" style="text-align:center;">Loading page ' + extPage + '...</td></tr>';
+          fetch(apiUrl).then(function (r) { return r.json(); }).then(function (res) {
+            if (!res || !res.ok) return;
+            el("ext-pager-info").textContent = res.title + " (" + res.source_file + ") · Page " + res.page + "/" + res.total_pages + " · " + res.total_rows + " total cohort rows";
+            el("ext-prev-btn").disabled = !res.has_prev;
+            el("ext-next-btn").disabled = !res.has_next;
+            const rows = res.rows || [];
+            if (activeExtCol === "finalists") {
+              el("ext-table-thead").innerHTML = "<tr><th>Row</th><th>Cancer Cohort</th><th>Cohort Members (Cell Lines)</th><th>Drug (Rank)</th><th>Positive Count</th><th>Verified Score</th></tr>";
+              el("ext-table-tbody").innerHTML = rows.map(function (r) {
+                return '<tr>' +
+                  '<td class="mono">' + esc(r.source_row) + '</td>' +
+                  '<td><strong>' + esc(r.cancer_name || r.cancer_id) + '</strong> <span class="mono muted" style="font-size:0.72rem;">(' + esc(r.cohort || "") + ')</span></td>' +
+                  '<td class="mono" style="font-size:0.75rem;">' + esc(r.cell_lines || "—") + '</td>' +
+                  '<td><strong>' + esc(r.generic_name) + '</strong> <span class="mono muted">#' + esc(r.rank) + '</span></td>' +
+                  '<td class="mono" style="color:var(--emerald);font-weight:700;">' + esc(r.cells_positive || "—") + '</td>' +
+                  '<td class="mono">' + esc(r.verified_score ?? "—") + '</td>' +
+                '</tr>';
+              }).join("");
+            } else if (activeExtCol === "cell_lines_36") {
+              el("ext-table-thead").innerHTML = "<tr><th>Row</th><th>Cell Line</th><th>DepMap ID</th><th>Cancer Cohort</th><th>Cohort</th><th>Top Off-Patent Generics</th></tr>";
+              el("ext-table-tbody").innerHTML = rows.map(function (r) {
+                return '<tr>' +
+                  '<td class="mono">' + esc(r.source_row) + '</td>' +
+                  '<td><strong>' + esc(r.cell_line) + '</strong></td>' +
+                  '<td class="mono" style="color:var(--cyan);">' + esc(r.depmap_model_id) + '</td>' +
+                  '<td>' + esc(r.cancer_name || r.cancer_id) + '</td>' +
+                  '<td class="mono">' + esc(r.cohort || "—") + '</td>' +
+                  '<td class="muted" style="font-size:0.76rem;">' + esc(r.top_offpatent_generics_in_cell || "—") + '</td>' +
+                '</tr>';
+              }).join("");
+            } else if (activeExtCol === "subtypes") {
+              el("ext-table-thead").innerHTML = "<tr><th>Row</th><th>Subtype / Disease</th><th>Lineage</th><th>Drug (Rank)</th><th>DepMap Cohort Lines</th><th>Score / Pos</th></tr>";
+              el("ext-table-tbody").innerHTML = rows.map(function (r) {
+                return '<tr>' +
+                  '<td class="mono">' + esc(r.source_row) + '</td>' +
+                  '<td><strong>' + esc(r.subtype_name || r.primary_disease) + '</strong></td>' +
+                  '<td class="mono muted" style="font-size:0.75rem;">' + esc(r.lineage || "—") + '</td>' +
+                  '<td><strong>' + esc(r.generic_name || r.drug_name || "—") + '</strong>' + (r.rank != null ? (' <span class="mono muted">#' + esc(r.rank) + '</span>') : '') + '</td>' +
+                  '<td class="mono muted" style="font-size:0.74rem;">' + esc(r.depmap_cell_lines || "—") + '</td>' +
+                  '<td class="mono">' + esc(r.verified_score ?? r.mean_score ?? r.score ?? "—") + (r.cells_positive ? (' (' + esc(r.cells_positive) + ')') : '') + '</td>' +
+                '</tr>';
+              }).join("");
+            } else if (activeExtCol === "dimensions") {
+              el("ext-table-thead").innerHTML = "<tr><th>Row</th><th>Dimension</th><th>Category</th><th>Drug (Rank)</th><th>MOA</th><th>Score</th></tr>";
+              el("ext-table-tbody").innerHTML = rows.map(function (r) {
+                return '<tr>' +
+                  '<td class="mono">' + esc(r.source_row) + '</td>' +
+                  '<td><strong>' + esc(r.dimension_title || r.dimension_id) + '</strong></td>' +
+                  '<td class="mono muted" style="font-size:0.75rem;">' + esc(r.category || "—") + '</td>' +
+                  '<td><strong>' + esc(r.drug_name || r.generic_name || "—") + '</strong> <span class="mono muted">#' + esc(r.rank ?? "") + '</span></td>' +
+                  '<td class="muted" style="font-size:0.76rem;">' + esc(r.moa || "—") + '</td>' +
+                  '<td class="mono">' + esc(r.verified_score ?? r.score ?? r.mean_score ?? "—") + '</td>' +
+                '</tr>';
+              }).join("");
+            } else {
+              el("ext-table-thead").innerHTML = "<tr><th>Row</th><th>Endotype</th><th>Primary Cell Types</th><th>Drug (Rank)</th><th>MOA</th><th>Score</th></tr>";
+              el("ext-table-tbody").innerHTML = rows.map(function (r) {
+                return '<tr>' +
+                  '<td class="mono">' + esc(r.source_row) + '</td>' +
+                  '<td><strong>' + esc(r.endotype_name || r.endotype_id) + '</strong></td>' +
+                  '<td class="mono muted" style="font-size:0.74rem;">' + esc(r.primary_cell_types || "—") + '</td>' +
+                  '<td><strong>' + esc(r.generic_name || r.drug_name || "—") + '</strong> <span class="mono muted">#' + esc(r.rank ?? "") + '</span></td>' +
+                  '<td class="muted" style="font-size:0.76rem;">' + esc(r.moa || "—") + '</td>' +
+                  '<td class="mono">' + esc(r.verified_score ?? r.score ?? r.mean_score ?? "—") + '</td>' +
+                '</tr>';
+              }).join("");
+            }
+          });
+        }
+
+        function refreshLiveState() {
+          return Promise.all([
+            fetch("/api/atlas?limit=500").then(function (r) { return r.ok ? r.json() : { tasks: [] }; }),
+            fetch("/api/screens?limit=500").then(function (r) { return r.ok ? r.json() : { entries: [] }; }),
+            fetch("/api/blocks").then(function (r) { return r.ok ? r.json() : { summary: {} }; }),
+          ]).then(function (res) {
+            atlasTasks = res[0].tasks || res[0].results || [];
+            screenEntries = res[1].entries || res[1].screens || [];
+            blockSummary = res[2].summary || {};
+            lastUpdatedIso = new Date().toISOString().slice(11, 19) + " UTC";
+            renderCampaign();
+          });
         }
 
         document.querySelectorAll("#map-tier-tabs button").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            activeTier = btn.getAttribute("data-tier") || "all";
-            document.querySelectorAll("#map-tier-tabs button").forEach(function (b) { b.classList.toggle("btn-primary", b === btn); });
-            renderCoopMatrix();
+            activeTier = btn.getAttribute("data-tier") || "full";
+            document.querySelectorAll("#map-tier-tabs button").forEach(function (b) { b.classList.toggle("map-tab-active", b === btn); });
+            renderCampaign();
           });
         });
 
-        document.querySelectorAll("#map-board-tabs button").forEach(function (btn) {
+        el("btn-show-all-lines").addEventListener("click", function () {
+          selectedLine = selectedLine === "ALL" ? "A549" : "ALL";
+          el("btn-show-all-lines").textContent = selectedLine === "ALL" ? "Zoom Back to A549" : "Show All 5 Lines";
+          renderCampaign();
+        });
+
+        el("btn-board-coop").addEventListener("click", function () {
+          activeBoard = "coop";
+          el("btn-board-coop").classList.add("map-tab-active");
+          el("btn-board-ext").classList.remove("map-tab-active");
+          el("board-coop-wrap").style.display = "block";
+          el("board-external-wrap").style.display = "none";
+        });
+        el("btn-board-ext").addEventListener("click", function () {
+          activeBoard = "ext";
+          el("btn-board-ext").classList.add("map-tab-active");
+          el("btn-board-coop").classList.remove("map-tab-active");
+          el("board-coop-wrap").style.display = "none";
+          el("board-external-wrap").style.display = "block";
+        });
+
+        el("map-handle-filter").addEventListener("input", function () {
+          myHandle = el("map-handle-filter").value || "";
+          renderCampaign();
+        });
+        el("ext-search").addEventListener("input", function () { extPage = 1; renderExternalTable(); });
+        el("ext-program").addEventListener("change", function () { extPage = 1; renderExternalTable(); });
+        document.querySelectorAll("#ext-collection-tabs button").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            activeBoard = btn.getAttribute("data-board") || "coop";
-            document.querySelectorAll("#map-board-tabs button").forEach(function (b) { b.classList.toggle("btn-primary", b === btn); });
-            el("board-coop-wrap").style.display = activeBoard === "coop" ? "block" : "none";
-            el("board-external-wrap").style.display = activeBoard === "external" ? "block" : "none";
+            activeExtCol = btn.getAttribute("data-col") || "offpatent";
+            extPage = 1;
+            document.querySelectorAll("#ext-collection-tabs button").forEach(function (b) { b.classList.toggle("map-tab-active", b === btn); });
+            renderExternalTable();
           });
         });
-
-        el("ext-search").addEventListener("input", renderExternalTable);
-        el("ext-program").addEventListener("change", renderExternalTable);
+        el("ext-prev-btn").addEventListener("click", function () { if (extPage > 1) { extPage--; renderExternalTable(); } });
+        el("ext-next-btn").addEventListener("click", function () { extPage++; renderExternalTable(); });
 
         document.querySelectorAll("#batch-preset-btns button").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            document.querySelectorAll("#batch-preset-btns button").forEach(function (b) { b.classList.toggle("btn-primary", b === btn); });
+            document.querySelectorAll("#batch-preset-btns button").forEach(function (b) { b.classList.toggle("map-tab-active", b === btn); });
             const mode = btn.getAttribute("data-mode");
             const dur = btn.getAttribute("data-dur");
             const cmd = mode === "full"
@@ -443,31 +867,18 @@ export function renderCoopMapContent(): string {
         el("btn-copy-batch-cmd").addEventListener("click", function () {
           const text = el("batch-cmd-pre").textContent.trim();
           navigator.clipboard && navigator.clipboard.writeText(text);
-          el("btn-copy-batch-cmd").textContent = "Copied Command!";
-          setTimeout(function () { el("btn-copy-batch-cmd").textContent = "Copy GPU Command"; }, 1600);
+          el("btn-copy-batch-cmd").textContent = "Copied!";
+          setTimeout(function () { el("btn-copy-batch-cmd").textContent = "Copy GPU Command"; }, 1500);
         });
 
+        // Initial load (static wetlab + external once, live APIs refreshed every 8s when Watch is checked)
         Promise.all([
-          fetch("/api/atlas?limit=500").then(function (r) { return r.ok ? r.json() : { tasks: [] }; }),
-          fetch("/api/screens?limit=500").then(function (r) { return r.ok ? r.json() : { entries: [] }; }),
-          fetch("/api/blocks").then(function (r) { return r.ok ? r.json() : { summary: {} }; }),
           fetch("/assets/data/wetlab_profiles.json").then(function (r) { return r.ok ? r.json() : { profiles: [] }; }),
           fetch("/assets/data/external_memeticist_v1.json").then(function (r) { return r.ok ? r.json() : null; }),
+          refreshLiveState(),
         ]).then(function (res) {
-          atlasTasks = res[0].tasks || res[0].results || [];
-          screenEntries = res[1].entries || res[1].screens || [];
-          blockSummary = res[2].summary || {};
-          wetlabProfiles = res[3].profiles || [];
-          extData = res[4];
-
-          const extCount = (extData && extData.counts && extData.counts.screened_offpatent_compounds) || 0;
-          const volScreens = Number(blockSummary.total_screen_entries || screenEntries.length || 0);
-          el("map-stat-tier1").textContent = (extCount + volScreens).toLocaleString();
-          el("map-stat-tier1-sub").textContent = extCount.toLocaleString() + " @TheMemeticist (CC BY 4.0) + " + volScreens + " volunteer screens";
-          el("map-stat-tier2").textContent = String(atlasTasks.length);
-          el("map-stat-blocks").textContent = (blockSummary.done || 0) + " / " + (blockSummary.total_blocks || 8) + " done";
-          el("map-stat-blocks-sub").textContent = (blockSummary.queued || 0) + " queued · " + (blockSummary.leased || 0) + " leased";
-
+          wetlabProfiles = res[0].profiles || [];
+          extData = res[1];
           if (extData && Array.isArray(extData.cancer_programs)) {
             const sel = el("ext-program");
             extData.cancer_programs.forEach(function (p) {
@@ -477,10 +888,31 @@ export function renderCoopMapContent(): string {
               sel.appendChild(opt);
             });
           }
-
-          renderCoopMatrix();
+          renderCampaign();
           renderExternalTable();
+          const replayParam = new URLSearchParams(window.location.search).get("replay");
+          if (replayParam) {
+            const parts = replayParam.split("|");
+            if (parts.length >= 2) {
+              const rCell = parts[0].trim();
+              const rDrug = parts[1].trim();
+              const idx = buildExactIndexes();
+              const rk = normName(rDrug) + "|" + rCell.toUpperCase();
+              selectedLine = rCell;
+              selectedTileKey = rk;
+              renderCampaign();
+              const ln = CAMPAIGN_LINES.find(function (l) { return l.cell.toUpperCase() === rCell.toUpperCase(); });
+              renderConditionDrawer(rk, rDrug, rCell, ln ? ln.dataset : "tahoe", idx);
+              openReplayDrawer(rCell, rDrug, idx.fastByKey.get(rk) || [], idx.fullByKey.get(rk) || []);
+            }
+          }
         });
+
+        setInterval(function () {
+          if (el("map-watch-toggle") && el("map-watch-toggle").checked) {
+            refreshLiveState();
+          }
+        }, 8000);
       })();
     </script>
   `;
