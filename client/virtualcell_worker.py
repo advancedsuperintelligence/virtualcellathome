@@ -91,6 +91,11 @@ COMMON_FDA_SMILES: dict[str, str] = {
     "tamoxifen": "CCC(=C(C1=CC=CC=C1)C2=CC=C(C=C2)OCCN(C)C)C3=CC=CC=C3",
     "aspirin": "CC(=O)OC1=CC=CC=C1C(=O)O",
     "acetylsalicylic acid": "CC(=O)OC1=CC=CC=C1C(=O)O",
+    "furosemide": "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl",
+    "piretanide": "C1CCN(C1)C2=C(C(=CC(=C2)C(=O)O)S(=O)(=O)N)OC3=CC=CC=C3",
+    "bumetanide": "CCCCNC1=C(C(=CC(=C1)C(=O)O)S(=O)(=O)N)OC2=CC=CC=C2",
+    "dmso": "CS(=O)C",
+    "dmso_tf": "CS(=O)C",
 }
 
 DATASET_DEFAULT_CONTEXTS: dict[str, str] = {
@@ -280,7 +285,71 @@ class DatasetAssetCache:
         except Exception as exc:
             print(f"[warn] Could not inspect controls_sample.json for contexts ({exc}); using default ['A549', 'K562'].", flush=True)
 
+        # Advertise verified per-line baselines supported by this worker
+        for extra_ctx in ("PANC-1", "MIA PaCa-2", "AsPC-1"):
+            _add(extra_ctx)
+
         return contexts or ["A549", "K562"]
+
+    def load_verified_per_line_baseline(
+        self,
+        dataset: str,
+        baseline_asset: str,
+        expected_baseline_id: str | None,
+        expected_sha256: str | None,
+        api_base_url: str = DEFAULT_API_URL,
+    ) -> tuple[list[str], dict[str, int], np.ndarray, np.ndarray]:
+        """Load a pinned per-line baseline JSON (local assets dir or API URL) and FAIL CLOSED on digest mismatch."""
+        ds = dataset.lower()
+        cache_key = ("per_line", ds, baseline_asset, expected_sha256 or "")
+        if cache_key in self._cell_cache:
+            return self._cell_cache[cache_key]
+
+        # 1. Try local repo worker/public/<baseline_asset> first, then fetch from API URL
+        repo_asset_path = Path(__file__).resolve().parent.parent / "worker" / "public" / baseline_asset.lstrip("/")
+        if repo_asset_path.exists():
+            raw_json = json.loads(repo_asset_path.read_text(encoding="utf-8"))
+        else:
+            url = f"{api_base_url.rstrip('/')}/{baseline_asset.lstrip('/')}"
+            req = urllib.request.Request(url, headers={"User-Agent": f"VirtualCellAtHome-Worker/{CLIENT_VERSION}"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw_json = json.loads(resp.read().decode("utf-8"))
+
+        actual_id = str(raw_json.get("baseline_id") or "")
+        actual_sha = str(raw_json.get("baseline_sha256") or "")
+        if expected_baseline_id and actual_id != expected_baseline_id:
+            raise ValueError(
+                f"Baseline ID mismatch for {baseline_asset}: expected '{expected_baseline_id}', got '{actual_id}'."
+            )
+
+        ctrl_list = raw_json.get("ctrl_expr")
+        base_list = raw_json.get("baseline")
+        if not isinstance(ctrl_list, list) or not isinstance(base_list, list) or len(ctrl_list) != len(base_list):
+            raise ValueError(f"Malformed per-line baseline asset {baseline_asset}: missing ctrl_expr/baseline vectors.")
+
+        # Recompute SHA-256 directly from payload vectors to catch tampering/corruption
+        depmap_id = str(raw_json.get("depmap_id") or "")
+        recomputed_src = json.dumps(
+            {"depmap_id": depmap_id, "n_genes": len(ctrl_list), "ctrl_expr": ctrl_list},
+            separators=(",", ":"),
+        ).encode("utf-8")
+        recomputed_sha = hashlib.sha256(recomputed_src).hexdigest()
+        if expected_sha256 and recomputed_sha.lower() != expected_sha256.lower():
+            raise ValueError(
+                f"Baseline SHA-256 mismatch for {baseline_asset}: expected '{expected_sha256}', recomputed '{recomputed_sha}' (file header '{actual_sha}')."
+            )
+
+        controls = self.controls_all[ds]
+        genes = [g.upper() for g in controls["genes"]]
+        if len(genes) != len(ctrl_list):
+            raise ValueError(f"Gene count mismatch for {baseline_asset}: expected {len(genes)}, got {len(ctrl_list)}.")
+        gene_to_idx = {g: i for i, g in enumerate(genes)}
+        ctrl_expr = np.asarray(ctrl_list, dtype=np.float32)
+        baseline = np.asarray(base_list, dtype=np.float32)
+
+        entry = (genes, gene_to_idx, ctrl_expr, baseline)
+        self._cell_cache[cache_key] = entry
+        return entry
 
     def get_control_cell(
         self, dataset: str, cell_index: int = 0
@@ -434,10 +503,37 @@ class DatasetAssetCache:
 
         raise ValueError(f"Could not format perturbation from task: {task_id}")
 
-    def build_task_turn(self, task: dict[str, Any]) -> tuple[str, list[str], dict[str, int]]:
+    def build_task_turn(
+        self, task: dict[str, Any], api_base_url: str = DEFAULT_API_URL
+    ) -> tuple[str, list[str], dict[str, int]]:
         dataset = str(task.get("dataset", "tahoe")).lower()
-        cell_index = int(task.get("cell_index", 0))
-        genes, gene_to_idx, ctrl_expr, baseline = self.get_control_cell(dataset, cell_index)
+        cell_context = str(task.get("cell_context") or "").strip()
+        pert = task.get("perturbation") if isinstance(task.get("perturbation"), dict) else {}
+        baseline_asset = task.get("baseline_asset") or pert.get("baseline_asset")
+        baseline_id = task.get("baseline_id") or pert.get("baseline_id")
+        baseline_sha256 = task.get("baseline_sha256") or pert.get("baseline_sha256")
+
+        is_default_context = (
+            (dataset == "tahoe" and (not cell_context or cell_context.upper() == "A549"))
+            or (dataset == "k562" and (not cell_context or cell_context.upper() == "K562"))
+        )
+
+        if baseline_asset and not str(baseline_asset).endswith("_baseline_0.json"):
+            genes, gene_to_idx, ctrl_expr, baseline = self.load_verified_per_line_baseline(
+                dataset=dataset,
+                baseline_asset=str(baseline_asset),
+                expected_baseline_id=str(baseline_id) if baseline_id else None,
+                expected_sha256=str(baseline_sha256) if baseline_sha256 else None,
+                api_base_url=api_base_url,
+            )
+        elif not is_default_context:
+            raise ValueError(
+                f"Refusing to fall back to default {dataset} baseline for non-default cell_context='{cell_context}' "
+                f"(missing verified per-line baseline_asset / baseline_sha256)."
+            )
+        else:
+            cell_index = int(task.get("cell_index", 0))
+            genes, gene_to_idx, ctrl_expr, baseline = self.get_control_cell(dataset, cell_index)
 
         if task.get("prompt"):
             prompt = str(task["prompt"])
@@ -1031,6 +1127,7 @@ class VirtualCellClient:
             "model_id": model_id,
             "model_sha": model_sha,
             "client_version": CLIENT_VERSION,
+            "capabilities": ["per_line_baselines_v1"],
         }
         if task_id:
             payload["task_id"] = task_id
@@ -1272,7 +1369,7 @@ def run_worker_loop(args: argparse.Namespace) -> None:
         for t in tasks:
             tid = t.get("task_id") or t.get("id") or "unknown"
             try:
-                full_turn, genes, gene_to_idx = assets.build_task_turn(t)
+                full_turn, genes, gene_to_idx = assets.build_task_turn(t, api_base_url=args.api_url)
             except (MissingSmilesError, ValueError, KeyError) as exc:
                 print(f"[warn] Skipping task {tid}: {exc}", flush=True)
                 continue
@@ -1346,7 +1443,9 @@ def run_worker_loop(args: argparse.Namespace) -> None:
             up, down, invalid = parse_genes(text, item["gene_to_idx"])
             stage1_b64, packed_bytes = pack_stage1_b64(up, down, item["gene_to_idx"])
             total_packed_bytes += packed_bytes
-            results.append({
+            t_obj = item["task"]
+            t_pert = t_obj.get("perturbation") if isinstance(t_obj.get("perturbation"), dict) else {}
+            sub_entry: dict[str, Any] = {
                 "task_id": item["task_id"],
                 "n_up": len(up),
                 "n_down": len(down),
@@ -1358,7 +1457,14 @@ def run_worker_loop(args: argparse.Namespace) -> None:
                 "n_tokens": len(gids),
                 "elapsed_sec": round(batch_sec / len(prepared), 2),
                 "spec_accept_rate": spec_stats["accept_rate"],
-            })
+            }
+            b_id = t_obj.get("baseline_id") or t_pert.get("baseline_id")
+            b_sha = t_obj.get("baseline_sha256") or t_pert.get("baseline_sha256")
+            if b_id:
+                sub_entry["baseline_id"] = b_id
+            if b_sha:
+                sub_entry["baseline_sha256"] = b_sha
+            results.append(sub_entry)
 
         try:
             sub_resp = client.submit(

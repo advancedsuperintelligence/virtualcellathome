@@ -59,7 +59,43 @@ def main() -> None:
         outbox.mark_sent({att3})
         assert len(outbox.pending()) == 0
 
-    print("[PASS] Client/Server Block Contract (plural blocks[], dose_um) & LocalOutbox / attempt_id Idempotency")
+    # 4. Per-line PDAC baseline fail-closed verification on GPU worker
+    assets = vw.DatasetAssetCache("google/cellgemma-e4b")
+    try:
+        assets.build_task_turn({"id": "bad-ctx", "dataset": "tahoe", "cell_context": "PANC-1", "perturbation": {"drug": "Furosemide", "smiles": "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl", "dose": "0.5 uM"}})
+        raise AssertionError("Worker must fail closed when non-default cell_context lacks baseline_asset")
+    except ValueError as exc:
+        assert "Refusing to fall back" in str(exc)
+
+    try:
+        assets.load_verified_per_line_baseline(
+            dataset="tahoe",
+            baseline_asset="/assets/data/tahoe_baseline_ach-000164.json",
+            expected_baseline_id="tahoe-plate5-dmso-ach-000164-v1",
+            expected_sha256="deadbeef00000000",
+        )
+        raise AssertionError("Worker must fail closed on baseline SHA-256 mismatch")
+    except ValueError as exc:
+        assert "SHA-256 mismatch" in str(exc)
+
+    # Distinct per-line baselines produce distinct prompts
+    turn_p1, _, _ = assets.build_task_turn({
+        "id": "t-p1", "dataset": "tahoe", "cell_context": "PANC-1",
+        "baseline_id": "tahoe-plate5-dmso-ach-000164-v1",
+        "baseline_sha256": "4adfe3017b1fe6545801904eaefabd061ea739cfedb8602193921f8a292040a0",
+        "baseline_asset": "/assets/data/tahoe_baseline_ach-000164.json",
+        "perturbation": {"drug": "Furosemide", "smiles": "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl", "dose": "0.5 uM"},
+    })
+    turn_m2, _, _ = assets.build_task_turn({
+        "id": "t-m2", "dataset": "tahoe", "cell_context": "MIA PaCa-2",
+        "baseline_id": "tahoe-plate5-dmso-ach-000601-v1",
+        "baseline_sha256": "85e4642c82f1b2b35bdec866a97a26dc512914d7cffc731050984840938d9350",
+        "baseline_asset": "/assets/data/tahoe_baseline_ach-000601.json",
+        "perturbation": {"drug": "Furosemide", "smiles": "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl", "dose": "0.5 uM"},
+    })
+    assert turn_p1 != turn_m2, "PANC-1 and MIA PaCa-2 prompts must differ (distinct per-line expression baselines)"
+
+    print("[PASS] Client/Server Block Contract, LocalOutbox Idempotency & Fail-Closed Per-Line PDAC Baselines")
 
 
 if __name__ == "__main__":

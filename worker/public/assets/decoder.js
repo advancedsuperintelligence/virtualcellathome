@@ -138,30 +138,42 @@
     return "tahoe";
   }
 
-  async function loadDatasetAssets(dataset) {
+  async function loadDatasetAssets(dataset, baselineAsset, expectedBaselineSha256) {
     const key = normalizeDatasetKey(dataset);
-    if (datasetAssetCache.has(key)) {
-      return datasetAssetCache.get(key);
+    const baseUrl = (typeof baselineAsset === "string" && baselineAsset.startsWith("/assets/data/"))
+      ? baselineAsset
+      : ("/assets/data/" + key + "_baseline_0.json");
+    const cacheKey = key + "|" + baseUrl + "|" + (expectedBaselineSha256 || "");
+    if (datasetAssetCache.has(cacheKey)) {
+      return datasetAssetCache.get(cacheKey);
     }
     const promise = (async () => {
       const [genesResp, decoderResp, baselineResp] = await Promise.all([
         fetch("/assets/data/" + key + "_genes.json"),
         fetch("/assets/data/" + key + "_decoder.json"),
-        fetch("/assets/data/" + key + "_baseline_0.json"),
+        fetch(baseUrl),
       ]);
       if (!genesResp.ok) {
         throw new Error("Failed to load /assets/data/" + key + "_genes.json (" + genesResp.status + ")");
       }
+      if (baselineAsset && !baselineResp.ok) {
+        throw new Error("Failed to load required per-line baseline " + baseUrl + " (" + baselineResp.status + ")");
+      }
       const genes = await genesResp.json();
       const decoder = decoderResp.ok ? await decoderResp.json() : null;
       const baseline = baselineResp.ok ? await baselineResp.json() : null;
-      return { key, genes, decoder, baseline };
+      if (expectedBaselineSha256 && (!baseline || String(baseline.baseline_sha256 || "").toLowerCase() !== String(expectedBaselineSha256).toLowerCase())) {
+        throw new Error(
+          "Baseline SHA-256 mismatch for " + baseUrl + ": expected " + expectedBaselineSha256 + ", got " + (baseline && baseline.baseline_sha256)
+        );
+      }
+      return { key, genes, decoder, baseline, baselineAsset: baseUrl };
     })();
-    datasetAssetCache.set(key, promise);
+    datasetAssetCache.set(cacheKey, promise);
     try {
       return await promise;
     } catch (err) {
-      datasetAssetCache.delete(key);
+      datasetAssetCache.delete(cacheKey);
       throw err;
     }
   }
@@ -172,8 +184,14 @@
     let baselineArr = opts && opts.baselineExpr ? opts.baselineExpr : null;
     let decoder = opts && opts.decoder ? opts.decoder : null;
     let datasetKey = opts && opts.dataset ? normalizeDatasetKey(opts.dataset) : "tahoe";
+    const baselineAsset = opts && opts.baselineAsset ? opts.baselineAsset : null;
+    const expectedBaselineSha256 = opts && opts.baselineSha256 ? opts.baselineSha256 : null;
     if (!genes || !decoder || !baselineArr || !ctrlArr) {
-      const assets = await loadDatasetAssets(opts && opts.dataset ? opts.dataset : "tahoe");
+      const assets = await loadDatasetAssets(
+        opts && opts.dataset ? opts.dataset : "tahoe",
+        baselineAsset,
+        expectedBaselineSha256
+      );
       datasetKey = assets.key || datasetKey;
       if (!genes) genes = assets.genes;
       if (!ctrlArr && assets.baseline && Array.isArray(assets.baseline.ctrl_expr)) {

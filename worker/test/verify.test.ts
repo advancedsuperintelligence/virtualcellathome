@@ -33,9 +33,11 @@ import {
 import {
   CELLGEMMA_CONTEXTS,
   CURATED_FDA_DRUGS,
+  VERIFIED_BASELINES,
   fetchPubChemDrugInfo,
   resolveCanonicalDrug,
   resolveCanonicalGene,
+  resolveVerifiedBaseline,
 } from "../src/validation";
 import {
   ALLOWED_RUNTIME_PRECISIONS,
@@ -84,6 +86,7 @@ import {
   renderGenePage,
   renderGuidePage,
   renderHomePage,
+  renderPdacPanelPage,
   renderProfilePage,
   renderRunPage,
 } from "../src/ui";
@@ -1404,6 +1407,43 @@ async function runTests() {
   console.log(
     `[PASS] Last-Write-Wins Duplicate Parity, 3-Way Missingness Mask & 501-Task D1 gene_postings Index`
   );
+
+  // 19. Per-line PDAC baseline binding, fail-closed rejection, & /pdac panel page
+  const panc1 = resolveVerifiedBaseline("tahoe", "PANC-1");
+  const mia = resolveVerifiedBaseline("tahoe", "MIA PaCa-2");
+  const aspc1 = resolveVerifiedBaseline("tahoe", "AsPC-1");
+  assert.ok(panc1.ok && panc1.spec.depmap_id === "ACH-000164" && panc1.spec.baseline_sha256, "PANC-1 must resolve to verified ACH-000164 baseline");
+  assert.ok(mia.ok && mia.spec.depmap_id === "ACH-000601" && mia.spec.baseline_sha256, "MIA PaCa-2 must resolve to verified ACH-000601 baseline");
+  assert.ok(aspc1.ok && aspc1.spec.depmap_id === "ACH-000222" && aspc1.spec.baseline_sha256, "AsPC-1 must resolve to verified ACH-000222 baseline");
+  assert.notEqual(panc1.spec.baseline_sha256, mia.spec.baseline_sha256, "PANC-1 and MIA PaCa-2 must have distinct baseline digests");
+  assert.notEqual(mia.spec.baseline_sha256, aspc1.spec.baseline_sha256, "MIA PaCa-2 and AsPC-1 must have distinct baseline digests");
+
+  // Reject unsupported cell context & mismatched baseline digest/ID
+  const badCtx = resolveVerifiedBaseline("tahoe", "BXPC-3-UNSUPPORTED");
+  assert.equal(badCtx.ok, false, "Unsupported pancreatic cell context must be rejected before queueing");
+  const badSha = resolveVerifiedBaseline("tahoe", "PANC-1", panc1.spec.baseline_id, "0000000000000000deadbeef");
+  assert.equal(badSha.ok, false, "Mismatched baseline SHA-256 must fail closed");
+  const badId = resolveVerifiedBaseline("tahoe", "PANC-1", "tahoe-default-a549-v1");
+  assert.equal(badId.ok, false, "Mismatched baseline ID (A549 for PANC-1) must fail closed");
+
+  // Verify on-disk PDAC baseline files exist and match pinned SHA-256
+  for (const spec of [panc1.spec, mia.spec, aspc1.spec]) {
+    const filePath = path.join(dataDir, path.basename(spec.baseline_asset));
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    assert.equal(parsed.baseline_id, spec.baseline_id, `${spec.cell_context} asset baseline_id must match registry`);
+    assert.equal(parsed.baseline_sha256, spec.baseline_sha256, `${spec.cell_context} asset baseline_sha256 must match registry`);
+    assert.equal(parsed.ctrl_expr.length, 19720, `${spec.cell_context} ctrl_expr must have 19,720 genes`);
+  }
+
+  // Verify /pdac page renders cleanly & inline JS parses
+  const pdacHtml = renderPdacPanelPage("https://openbounds.advancedsuperintelligence.workers.dev");
+  assert.ok(pdacHtml.includes("Awaiting independent measurements"), "/pdac must explicitly label independent measurements status");
+  assert.ok(pdacHtml.includes("CC BY 4.0") && pdacHtml.includes("@TheMemeticist"), "/pdac must preserve CC BY 4.0 attribution");
+  assert.ok(pdacHtml.includes("ACH-000164") && pdacHtml.includes("ACH-000601") && pdacHtml.includes("ACH-000222"));
+  for (const m of pdacHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    new Function(m[1]);
+  }
+  console.log(`[PASS] Per-Line PDAC Baselines (PANC-1/MIA PaCa-2/AsPC-1), Fail-Closed Validation & /pdac Panel Page`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

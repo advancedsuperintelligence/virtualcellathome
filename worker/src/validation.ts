@@ -24,6 +24,50 @@ export interface CuratedDrug {
  */
 export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
   {
+    name: "Furosemide",
+    aliases: ["lasix"],
+    cid: 3440,
+    molecular_formula: "C12H11ClN2O5S",
+    molecular_weight: "330.74",
+    canonical_smiles: "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl",
+    drug_class: "Loop diuretic / NKCC1-NKCC2 inhibitor (FDA-approved, off-patent)",
+    description:
+      "Furosemide is a sulfonamide loop diuretic inhibiting Na+-K+-2Cl- cotransporters (SLC12A1/SLC12A2); included in the pre-registered ADULT_PDAC 3-drug loop-diuretic panel.",
+  },
+  {
+    name: "Piretanide",
+    aliases: ["arelix"],
+    cid: 4849,
+    molecular_formula: "C17H18N2O5S",
+    molecular_weight: "362.4",
+    canonical_smiles: "C1CCN(C1)C2=C(C(=CC(=C2)C(=O)O)S(=O)(=O)N)OC3=CC=CC=C3",
+    drug_class: "Loop diuretic / NKCC1-NKCC2 inhibitor (off-patent)",
+    description:
+      "Piretanide is a phenoxybenzoic acid sulfonamide loop diuretic structurally related to furosemide and bumetanide; included in the pre-registered ADULT_PDAC 3-drug panel.",
+  },
+  {
+    name: "Bumetanide",
+    aliases: ["bumex"],
+    cid: 2471,
+    molecular_formula: "C17H20N2O5S",
+    molecular_weight: "364.4",
+    canonical_smiles: "CCCCNC1=C(C(=CC(=C1)C(=O)O)S(=O)(=O)N)OC2=CC=CC=C2",
+    drug_class: "Loop diuretic / NKCC1-NKCC2 inhibitor (FDA-approved, off-patent)",
+    description:
+      "Bumetanide is a potent sulfonamide loop diuretic inhibiting NKCC1/NKCC2; serves as the negative-scoring structural comparator in the pre-registered ADULT_PDAC 3-drug panel.",
+  },
+  {
+    name: "DMSO",
+    aliases: ["dimethyl sulfoxide", "dmso_tf", "vehicle"],
+    cid: 679,
+    molecular_formula: "C2H6OS",
+    molecular_weight: "78.14",
+    canonical_smiles: "CS(=O)C",
+    drug_class: "Vehicle control solvent",
+    description:
+      "Dimethyl sulfoxide (DMSO) 0.0 uM matched vehicle control used to anchor control-subtracted model predictions per cell line.",
+  },
+  {
     name: "Panobinostat",
     aliases: ["lbh589", "farydak"],
     cid: 6918837,
@@ -896,10 +940,138 @@ export interface CellGemmaContextSpec {
   value: string;
   dataset: string;
   cell_context: string;
+  depmap_id?: string;
+  cellosaur_id?: string;
+  baseline_id?: string;
+  baseline_sha256?: string;
+  baseline_asset?: string;
+  requires_capability?: string;
   label: string;
   subtitle: string;
   group: "active" | "healthy" | "organ_immune" | "cancer_clinical";
   active: boolean;
+}
+
+export interface VerifiedBaselineSpec {
+  dataset: string;
+  cell_context: string;
+  aliases: string[];
+  depmap_id: string | null;
+  cellosaur_id: string | null;
+  baseline_id: string;
+  baseline_sha256: string | null;
+  baseline_asset: string;
+  requires_capability: string | null;
+}
+
+export const VERIFIED_BASELINES: readonly VerifiedBaselineSpec[] = [
+  {
+    dataset: "tahoe",
+    cell_context: "A549",
+    aliases: ["a549", "ach-000681", "cvcl_0023"],
+    depmap_id: "ACH-000681",
+    cellosaur_id: "CVCL_0023",
+    baseline_id: "tahoe-default-a549-v1",
+    baseline_sha256: null,
+    baseline_asset: "/assets/data/tahoe_baseline_0.json",
+    requires_capability: null,
+  },
+  {
+    dataset: "k562",
+    cell_context: "K562",
+    aliases: ["k562", "ach-000551", "cvcl_0004"],
+    depmap_id: "ACH-000551",
+    cellosaur_id: "CVCL_0004",
+    baseline_id: "k562-default-v1",
+    baseline_sha256: null,
+    baseline_asset: "/assets/data/k562_baseline_0.json",
+    requires_capability: null,
+  },
+  {
+    dataset: "tahoe",
+    cell_context: "PANC-1",
+    aliases: ["panc-1", "panc1", "ach-000164", "cvcl_0480"],
+    depmap_id: "ACH-000164",
+    cellosaur_id: "CVCL_0480",
+    baseline_id: "tahoe-plate5-dmso-ach-000164-v1",
+    baseline_sha256: "4adfe3017b1fe6545801904eaefabd061ea739cfedb8602193921f8a292040a0",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000164.json",
+    requires_capability: "per_line_baselines_v1",
+  },
+  {
+    dataset: "tahoe",
+    cell_context: "MIA PaCa-2",
+    aliases: ["mia paca-2", "miapaca-2", "miapaca2", "mia-paca-2", "ach-000601", "cvcl_0428"],
+    depmap_id: "ACH-000601",
+    cellosaur_id: "CVCL_0428",
+    baseline_id: "tahoe-plate5-dmso-ach-000601-v1",
+    baseline_sha256: "85e4642c82f1b2b35bdec866a97a26dc512914d7cffc731050984840938d9350",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000601.json",
+    requires_capability: "per_line_baselines_v1",
+  },
+  {
+    dataset: "tahoe",
+    cell_context: "AsPC-1",
+    aliases: ["aspc-1", "aspc1", "ach-000222", "cvcl_0152"],
+    depmap_id: "ACH-000222",
+    cellosaur_id: "CVCL_0152",
+    baseline_id: "tahoe-plate5-dmso-ach-000222-v1",
+    baseline_sha256: "f80789598605783837ab575dbffe3073282f0eb14fc3a1afd25ebf0049431de9",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000222.json",
+    requires_capability: "per_line_baselines_v1",
+  },
+];
+
+export function resolveVerifiedBaseline(
+  datasetRaw: string,
+  cellContextRaw: string,
+  requestedBaselineId?: string | null,
+  requestedBaselineSha256?: string | null
+): { ok: true; spec: VerifiedBaselineSpec } | { ok: false; error: string } {
+  const ds = String(datasetRaw || "tahoe").trim().toLowerCase();
+  const ctxNorm = String(cellContextRaw || "").trim().toLowerCase();
+
+  let matched: VerifiedBaselineSpec | undefined;
+  if (!ctxNorm) {
+    matched = VERIFIED_BASELINES.find((b) => b.dataset === ds && !b.requires_capability);
+  } else {
+    matched = VERIFIED_BASELINES.find(
+      (b) =>
+        b.dataset === ds &&
+        (b.cell_context.toLowerCase() === ctxNorm || b.aliases.includes(ctxNorm))
+    );
+  }
+
+  if (!matched) {
+    const allowed = VERIFIED_BASELINES.filter((b) => b.dataset === ds)
+      .map((b) => `${b.cell_context}${b.depmap_id ? ` (${b.depmap_id})` : ""}`)
+      .join(", ");
+    return {
+      ok: false,
+      error: `Unsupported or unverified cell_context '${cellContextRaw}' for dataset '${ds}'. Verified baselines: ${allowed || "none"}.`,
+    };
+  }
+
+  if (requestedBaselineId && requestedBaselineId.trim() && requestedBaselineId.trim() !== matched.baseline_id) {
+    return {
+      ok: false,
+      error: `Baseline ID mismatch for ${matched.cell_context}: expected '${matched.baseline_id}', got '${requestedBaselineId.trim()}'.`,
+    };
+  }
+
+  if (
+    requestedBaselineSha256 &&
+    requestedBaselineSha256.trim() &&
+    matched.baseline_sha256 &&
+    requestedBaselineSha256.trim().toLowerCase() !== matched.baseline_sha256.toLowerCase()
+  ) {
+    return {
+      ok: false,
+      error: `Baseline SHA-256 mismatch for ${matched.cell_context} (${matched.baseline_id}): expected '${matched.baseline_sha256}', got '${requestedBaselineSha256.trim()}'.`,
+    };
+  }
+
+  return { ok: true, spec: matched };
 }
 
 /**
@@ -914,8 +1086,56 @@ export const CELLGEMMA_CONTEXTS: readonly CellGemmaContextSpec[] = [
     value: "tahoe|A549",
     dataset: "tahoe",
     cell_context: "A549",
+    depmap_id: "ACH-000681",
+    baseline_id: "tahoe-default-a549-v1",
+    baseline_asset: "/assets/data/tahoe_baseline_0.json",
     label: "A549 Lung Cancer [tahoe]",
     subtitle: "Small-molecule cancer screen",
+    group: "active",
+    active: true,
+  },
+  {
+    value: "tahoe|PANC-1",
+    dataset: "tahoe",
+    cell_context: "PANC-1",
+    depmap_id: "ACH-000164",
+    cellosaur_id: "CVCL_0480",
+    baseline_id: "tahoe-plate5-dmso-ach-000164-v1",
+    baseline_sha256: "4adfe3017b1fe6545801904eaefabd061ea739cfedb8602193921f8a292040a0",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000164.json",
+    requires_capability: "per_line_baselines_v1",
+    label: "PANC-1 Pancreatic Ductal Adenocarcinoma (ACH-000164) [tahoe]",
+    subtitle: "Verified Tahoe-100M plate5 DMSO_TF baseline (118 cells)",
+    group: "active",
+    active: true,
+  },
+  {
+    value: "tahoe|MIA PaCa-2",
+    dataset: "tahoe",
+    cell_context: "MIA PaCa-2",
+    depmap_id: "ACH-000601",
+    cellosaur_id: "CVCL_0428",
+    baseline_id: "tahoe-plate5-dmso-ach-000601-v1",
+    baseline_sha256: "85e4642c82f1b2b35bdec866a97a26dc512914d7cffc731050984840938d9350",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000601.json",
+    requires_capability: "per_line_baselines_v1",
+    label: "MIA PaCa-2 Pancreatic Ductal Adenocarcinoma (ACH-000601) [tahoe]",
+    subtitle: "Verified Tahoe-100M plate5 DMSO_TF baseline (42 cells)",
+    group: "active",
+    active: true,
+  },
+  {
+    value: "tahoe|AsPC-1",
+    dataset: "tahoe",
+    cell_context: "AsPC-1",
+    depmap_id: "ACH-000222",
+    cellosaur_id: "CVCL_0152",
+    baseline_id: "tahoe-plate5-dmso-ach-000222-v1",
+    baseline_sha256: "f80789598605783837ab575dbffe3073282f0eb14fc3a1afd25ebf0049431de9",
+    baseline_asset: "/assets/data/tahoe_baseline_ach-000222.json",
+    requires_capability: "per_line_baselines_v1",
+    label: "AsPC-1 Pancreatic Ductal Adenocarcinoma (ACH-000222) [tahoe]",
+    subtitle: "Verified Tahoe-100M plate5 DMSO_TF baseline (53 cells)",
     group: "active",
     active: true,
   },
@@ -923,6 +1143,9 @@ export const CELLGEMMA_CONTEXTS: readonly CellGemmaContextSpec[] = [
     value: "k562|K562",
     dataset: "k562",
     cell_context: "K562",
+    depmap_id: "ACH-000551",
+    baseline_id: "k562-default-v1",
+    baseline_asset: "/assets/data/k562_baseline_0.json",
     label: "K562 Leukemia [k562]",
     subtitle: "Genome-scale CRISPRi",
     group: "active",

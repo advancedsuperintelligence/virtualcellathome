@@ -8,6 +8,7 @@ import { CELLGEMMA_CONTEXTS, CURATED_FDA_DRUGS, GENE_ALIAS_MAP } from "./validat
 import { BADGE_CSS, renderBadgeGalleryHtml } from "./badges";
 import { renderGuideContent } from "./guide";
 import { renderFindingsContent } from "./findings";
+import { renderPdacPanelContent } from "./pdac";
 
 export interface CampaignRow {
   id: string;
@@ -1279,22 +1280,34 @@ export function renderAtlasPage(
   const initialTask = tasks.find((t) => t.id === selectedTaskId) ?? tasks[0] ?? null;
 
   const taskPayloadJson = JSON.stringify(
-    tasks.map((t) => ({
-      id: t.id,
-      source_tier: "in_silico",
-      campaign_id: t.campaign_id,
-      dataset: t.dataset,
-      cell_context: t.cell_context,
-      perturbation_type: t.perturbation_type,
-      label: perturbationLabel(t.perturbation_json, t.id),
-      drugs: extractDrugNames(t.perturbation_json, t.perturbation_type),
-      perturbation_json: t.perturbation_json,
-      mean_rbo: t.mean_rbo,
-      mean_pearson_r: t.mean_pearson_r,
-      consensus_at: t.consensus_at,
-      runtime_precision: t.runtime_precision || "pytorch-bf16",
-      stage1_b64: t.consensus_stage1_b64,
-    }))
+    tasks.map((t) => {
+      let pertObj: Record<string, unknown> = {};
+      try {
+        pertObj = JSON.parse(t.perturbation_json || "{}");
+      } catch {
+        pertObj = {};
+      }
+      return {
+        id: t.id,
+        source_tier: "in_silico",
+        campaign_id: t.campaign_id,
+        dataset: t.dataset,
+        cell_context: t.cell_context,
+        depmap_id: typeof pertObj.depmap_id === "string" ? pertObj.depmap_id : null,
+        baseline_id: typeof pertObj.baseline_id === "string" ? pertObj.baseline_id : null,
+        baseline_sha256: typeof pertObj.baseline_sha256 === "string" ? pertObj.baseline_sha256 : null,
+        baseline_asset: typeof pertObj.baseline_asset === "string" ? pertObj.baseline_asset : null,
+        perturbation_type: t.perturbation_type,
+        label: perturbationLabel(t.perturbation_json, t.id),
+        drugs: extractDrugNames(t.perturbation_json, t.perturbation_type),
+        perturbation_json: t.perturbation_json,
+        mean_rbo: t.mean_rbo,
+        mean_pearson_r: t.mean_pearson_r,
+        consensus_at: t.consensus_at,
+        runtime_precision: t.runtime_precision || "pytorch-bf16",
+        stage1_b64: t.consensus_stage1_b64,
+      };
+    })
   ).replace(/</g, "\\u003c");
 
   const campaignOptions = campaigns
@@ -1713,7 +1726,11 @@ export function renderAtlasPage(
           decodedCache.set(task.id, empty);
           return empty;
         }
-        const res = await window.VCAHDecoder.unpackStage1Base64(task.stage1_b64, { dataset: task.dataset });
+        const res = await window.VCAHDecoder.unpackStage1Base64(task.stage1_b64, {
+          dataset: task.dataset,
+          baselineAsset: task.baseline_asset || null,
+          baselineSha256: task.baseline_sha256 || null,
+        });
         res.all_rows = res.rows || [];
         task.lfc_method = res.lfc_method || "rank_estimate_fallback";
         task.decoder_id = res.decoder_id || null;
@@ -5430,4 +5447,8 @@ export function renderGuidePage(openboundsUrl: string): string {
 
 export function renderFindingsPage(openboundsUrl: string): string {
   return renderPage({ title: "What We Learned — Cohort Findings", activeNav: "findings", openboundsUrl, bodyHtml: renderFindingsContent() });
+}
+
+export function renderPdacPanelPage(openboundsUrl: string): string {
+  return renderPage({ title: "ADULT_PDAC 3-Drug Benchmark Panel", activeNav: "findings", openboundsUrl, bodyHtml: renderPdacPanelContent() });
 }

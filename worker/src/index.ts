@@ -31,10 +31,13 @@ import {
 import {
   CELLGEMMA_CONTEXTS,
   GENE_SYMBOL_RE,
+  VERIFIED_BASELINES,
+  VerifiedBaselineSpec,
   fetchGeneInfo,
   fetchPubChemDrugInfo,
   resolveCanonicalDrug,
   resolveCanonicalGene,
+  resolveVerifiedBaseline,
 } from "./validation";
 import {
   decodeStage1Entries,
@@ -69,6 +72,7 @@ import {
   renderGenePage,
   renderGuidePage,
   renderHomePage,
+  renderPdacPanelPage,
   renderProfilePage,
   renderRunPage,
 } from "./ui";
@@ -402,13 +406,34 @@ function normalizeDatasetAssetKey(dataset: string): "tahoe" | "k562" {
   return "tahoe";
 }
 
+function extractTaskBaselineMeta(task: Pick<TaskRow, "dataset" | "cell_context" | "perturbation_json">): VerifiedBaselineSpec {
+  let pert: Record<string, unknown> = {};
+  try {
+    pert = JSON.parse(task.perturbation_json || "{}");
+  } catch {
+    pert = {};
+  }
+  const reqId = typeof pert.baseline_id === "string" ? pert.baseline_id : null;
+  const reqSha = typeof pert.baseline_sha256 === "string" ? pert.baseline_sha256 : null;
+  const resolved = resolveVerifiedBaseline(task.dataset, task.cell_context, reqId, reqSha);
+  if (resolved.ok) return resolved.spec;
+  // Fallback for legacy rows (A549/K562)
+  const fallback = resolveVerifiedBaseline(task.dataset, "");
+  if (fallback.ok) return fallback.spec;
+  return VERIFIED_BASELINES[0];
+}
+
 async function loadDatasetUnpackOptions(
   env: Env,
   origin: string,
-  dataset: string
+  dataset: string,
+  baselineSpec?: VerifiedBaselineSpec | null
 ): Promise<UnpackStage1Options> {
   const key = normalizeDatasetAssetKey(dataset);
-  const existing = datasetVocabCache.get(key);
+  const baselineAsset = baselineSpec?.baseline_asset || `/assets/data/${key}_baseline_0.json`;
+  const expectedSha = baselineSpec?.baseline_sha256 || null;
+  const cacheKey = `${key}|${baselineAsset}|${expectedSha || ""}`;
+  const existing = datasetVocabCache.get(cacheKey);
   if (existing) return existing;
 
   const p = (async (): Promise<UnpackStage1Options> => {
@@ -416,13 +441,21 @@ async function loadDatasetUnpackOptions(
     try {
       const [genesResp, baseResp, decResp] = await Promise.all([
         env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_genes.json`)),
-        env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_baseline_0.json`)),
+        env.ASSETS.fetch(new Request(`${origin}${baselineAsset}`)),
         env.ASSETS.fetch(new Request(`${origin}/assets/data/${key}_decoder.json`)),
       ]);
       const genes = genesResp.ok ? ((await genesResp.json()) as string[]) : undefined;
       const baseJson = baseResp.ok
-        ? ((await baseResp.json()) as { ctrl_expr?: number[]; baseline?: number[] })
+        ? ((await baseResp.json()) as { ctrl_expr?: number[]; baseline?: number[]; baseline_sha256?: string; baseline_id?: string })
         : undefined;
+      if (
+        expectedSha &&
+        (!baseJson || String(baseJson.baseline_sha256 || "").toLowerCase() !== expectedSha.toLowerCase())
+      ) {
+        throw new Error(
+          `Server baseline SHA-256 mismatch for ${baselineAsset}: expected ${expectedSha}, got ${baseJson?.baseline_sha256}`
+        );
+      }
       const decoder = decResp.ok
         ? ((await decResp.json()) as OfficialExpressionDecoderJson)
         : undefined;
@@ -433,12 +466,13 @@ async function loadDatasetUnpackOptions(
         baselineExpr: Array.isArray(baseJson?.baseline) ? baseJson.baseline : undefined,
         decoder: decoder && decoder.bn && Array.isArray(decoder.layers) ? decoder : undefined,
       };
-    } catch {
+    } catch (err) {
+      if (expectedSha) throw err;
       return { dataset: key };
     }
   })();
 
-  datasetVocabCache.set(key, p);
+  datasetVocabCache.set(cacheKey, p);
   return p;
 }
 
@@ -991,6 +1025,10 @@ async function handleLease(
   const specificTaskId = typeof body.task_id === "string" && body.task_id.trim() ? body.task_id.trim() : null;
   const supportedContexts = parseStringFilterList(body.supported_contexts);
   const supportedDatasets = parseStringFilterList(body.supported_datasets);
+  const workerCapabilities = new Set(
+    (parseStringFilterList(body.capabilities) ?? []).map((c) => c.toLowerCase())
+  );
+  const supportsPerLineBaselines = workerCapabilities.has("per_line_baselines_v1");
 
   const now = new Date();
   const nowIso = now.toISOString();
@@ -1053,7 +1091,16 @@ async function handleLease(
     poolRows = (await stmt.all<TaskRow>()).results ?? [];
   }
 
-  const candidates = selectTasksForLease(poolRows, {
+  // Capability gate: only workers advertising `per_line_baselines_v1` may lease per-line baseline tasks
+  const capabilityFilteredPool = poolRows.filter((t) => {
+    const bSpec = extractTaskBaselineMeta(t);
+    if (bSpec.requires_capability && !supportsPerLineBaselines) {
+      return false;
+    }
+    return true;
+  });
+
+  const candidates = selectTasksForLease(capabilityFilteredPool, {
     workerHandle: handle,
     limit: specificTaskId ? 1 : n,
     activeLeases,
@@ -1082,17 +1129,25 @@ async function handleLease(
       expires_at: expiresAt,
       count: candidates.length,
       dispatch_policy: "frontier_priority_single_run",
-      tasks: candidates.map((t) => ({
-        id: t.id,
-        campaign_id: t.campaign_id,
-        status: t.status,
-        dataset: t.dataset,
-        cell_context: t.cell_context,
-        perturbation_type: t.perturbation_type,
-        perturbation: JSON.parse(t.perturbation_json),
-        prompt_sha256: t.prompt_sha256,
-        reward_points: pointsForTaskId(t.id),
-      })),
+      tasks: candidates.map((t) => {
+        const bSpec = extractTaskBaselineMeta(t);
+        return {
+          id: t.id,
+          campaign_id: t.campaign_id,
+          status: t.status,
+          dataset: t.dataset,
+          cell_context: t.cell_context,
+          depmap_id: bSpec.depmap_id,
+          cellosaur_id: bSpec.cellosaur_id,
+          baseline_id: bSpec.baseline_id,
+          baseline_sha256: bSpec.baseline_sha256,
+          baseline_asset: bSpec.baseline_asset,
+          perturbation_type: t.perturbation_type,
+          perturbation: JSON.parse(t.perturbation_json),
+          prompt_sha256: t.prompt_sha256,
+          reward_points: pointsForTaskId(t.id),
+        };
+      }),
     },
   };
 }
@@ -1145,7 +1200,32 @@ async function handleSubmit(
       continue;
     }
 
-    const unpackOpts = await loadDatasetUnpackOptions(env, origin, task.dataset);
+    const taskBaseline = extractTaskBaselineMeta(task);
+    if (taskBaseline.requires_capability) {
+      const subBaseId = typeof item.baseline_id === "string" ? item.baseline_id.trim() : "";
+      const subBaseSha = typeof item.baseline_sha256 === "string" ? item.baseline_sha256.trim() : "";
+      if (!subBaseId || subBaseId !== taskBaseline.baseline_id) {
+        results.push({
+          task_id: taskId,
+          ok: false,
+          error: `Baseline ID mismatch: task requires '${taskBaseline.baseline_id}', got '${subBaseId || "missing"}'.`,
+        });
+        continue;
+      }
+      if (
+        taskBaseline.baseline_sha256 &&
+        (!subBaseSha || subBaseSha.toLowerCase() !== taskBaseline.baseline_sha256.toLowerCase())
+      ) {
+        results.push({
+          task_id: taskId,
+          ok: false,
+          error: `Baseline SHA-256 mismatch: task requires '${taskBaseline.baseline_sha256}', got '${subBaseSha || "missing"}'.`,
+        });
+        continue;
+      }
+    }
+
+    const unpackOpts = await loadDatasetUnpackOptions(env, origin, task.dataset, taskBaseline);
     let stage1B64 = normalized.stage1B64;
     let entries: Stage1GeneEntry[] = [];
     let nUp = 0;
@@ -1465,16 +1545,15 @@ async function handleCustomTask(
     };
   }
 
-  const allowedContexts: Record<string, { dataset: string; cell_context: string }> = {
-    tahoe: { dataset: "tahoe", cell_context: cellContextRaw || "A549" },
-    k562: { dataset: "k562", cell_context: cellContextRaw || "K562" },
-  };
-  const ctxInfo = allowedContexts[datasetRaw];
-  if (!ctxInfo) {
-    return { status: 400, payload: { error: "Unsupported cell context. Use 'tahoe' (A549) or 'k562' (K562)." } };
+  const requestedBaselineId = typeof body.baseline_id === "string" ? body.baseline_id.trim() : null;
+  const requestedBaselineSha256 = typeof body.baseline_sha256 === "string" ? body.baseline_sha256.trim() : null;
+  const resolvedBase = resolveVerifiedBaseline(datasetRaw, cellContextRaw, requestedBaselineId, requestedBaselineSha256);
+  if (!resolvedBase.ok) {
+    return { status: 400, payload: { error: resolvedBase.error } };
   }
-  const dataset = ctxInfo.dataset;
-  const cellContext = ctxInfo.cell_context;
+  const baselineSpec = resolvedBase.spec;
+  const dataset = baselineSpec.dataset;
+  const cellContext = baselineSpec.cell_context;
 
   const mode = typeof body.mode === "string" ? body.mode.trim().toLowerCase() : "single_drug";
   let perturbationType: "drug" | "crispr" | "combo";
@@ -1760,9 +1839,24 @@ async function handleCustomTask(
   }
   const wetlabMatchTier: WetlabMatchTier = wetlabNotice ? "related_catalog" : "unmeasured_gap";
 
-  const canonicalPrompt = `${dataset}|${cellContext.toUpperCase()}|${perturbationType}|${label.toLowerCase()}`;
+  // Attach verified per-line baseline provenance to perturbationObj
+  perturbationObj = {
+    ...perturbationObj,
+    depmap_id: baselineSpec.depmap_id,
+    cellosaur_id: baselineSpec.cellosaur_id,
+    baseline_id: baselineSpec.baseline_id,
+    baseline_sha256: baselineSpec.baseline_sha256,
+    baseline_asset: baselineSpec.baseline_asset,
+  };
+
+  const canonicalPrompt = baselineSpec.requires_capability
+    ? `${dataset}|${cellContext.toUpperCase()}|${baselineSpec.baseline_id}|${baselineSpec.baseline_sha256 || ""}|${perturbationType}|${label.toLowerCase()}`
+    : `${dataset}|${cellContext.toUpperCase()}|${perturbationType}|${label.toLowerCase()}`;
   const promptSha = await sha256Hex(canonicalPrompt);
-  const taskId = `custom-${slugBase}`.slice(0, 64);
+  const digestSuffix = baselineSpec.requires_capability && baselineSpec.baseline_sha256
+    ? `-${baselineSpec.baseline_sha256.slice(0, 8)}`
+    : "";
+  const taskId = `custom-${slugBase}${digestSuffix}`.slice(0, 64);
 
   // 2. Check existing tasks (by id, prompt_sha256, or matching dataset + cell_context + label)
   const existingRows = (
@@ -2983,7 +3077,8 @@ export default {
             404
           );
         } else {
-          const unpackOpts = await loadDatasetUnpackOptions(env, url.origin, task.dataset);
+          const taskBaseline = extractTaskBaselineMeta(task);
+          const unpackOpts = await loadDatasetUnpackOptions(env, url.origin, task.dataset, taskBaseline);
           const unpacked = task.consensus_stage1_b64
             ? await unpackStage1Base64(task.consensus_stage1_b64, unpackOpts)
             : null;
@@ -2995,6 +3090,11 @@ export default {
             status: task.status,
             dataset: task.dataset,
             cell_context: task.cell_context,
+            depmap_id: taskBaseline.depmap_id,
+            cellosaur_id: taskBaseline.cellosaur_id,
+            baseline_id: taskBaseline.baseline_id,
+            baseline_sha256: taskBaseline.baseline_sha256,
+            baseline_asset: taskBaseline.baseline_asset,
             perturbation_type: task.perturbation_type,
             runtime_precision: normalizeRuntimePrecision(task.runtime_precision),
             lfc_method: unpacked?.lfc_method ?? "rank_estimate_fallback",
@@ -3105,6 +3205,27 @@ export default {
         response = htmlResponse(renderGuidePage(openboundsUrl), 200, "public, max-age=60");
       } else if (method === "GET" && path === "/findings") {
         response = htmlResponse(renderFindingsPage(openboundsUrl), 200, "public, max-age=60");
+      } else if (method === "GET" && path === "/pdac") {
+        response = htmlResponse(renderPdacPanelPage(openboundsUrl), 200, "public, max-age=30");
+      } else if (method === "GET" && path === "/api/pdac") {
+        if (env.ASSETS) {
+          const assetResp = await env.ASSETS.fetch(new Request(new URL("/assets/data/pdac_panel.json", url.origin)));
+          if (assetResp.ok) {
+            const body = await assetResp.text();
+            response = new Response(body, {
+              status: 200,
+              headers: {
+                "Content-Type": "application/json; charset=utf-8",
+                "Cache-Control": "public, max-age=30",
+                ...SECURITY_HEADERS,
+              },
+            });
+          } else {
+            response = jsonResponse({ error: "PDAC panel asset not found" }, 404);
+          }
+        } else {
+          response = jsonResponse({ error: "Assets binding unavailable" }, 503);
+        }
       } else if (method === "GET" && path === "/api/findings") {
         if (env.ASSETS) {
           const assetResp = await env.ASSETS.fetch(new Request(new URL("/assets/data/cohort_findings.json", url.origin)));
