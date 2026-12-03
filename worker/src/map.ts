@@ -153,6 +153,18 @@ export function renderCoopMapContent(): string {
       <!-- INTERACTIVE SEGMENTED PROGRESS BAR = PRIMARY NAVIGATION -->
       <div class="seg-bar-wrap" id="campaign-seg-bar" role="navigation" aria-label="Campaign Cell-Line Segments"></div>
 
+      <!-- ACTIVE BREADTH CAMPAIGN: PDAC-BREADTH-001 (448 CIDs x 3 Plate-5 Tahoe v2 Lines = 1,344 Conditions) -->
+      <div id="pdac-breadth-banner" style="margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(56,189,248,0.28);font-size:0.80rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <div>
+            <span class="badge" style="border-color:rgba(56,189,248,0.5);color:var(--cyan);">ACTIVE BREADTH CAMPAIGN &middot; PDAC-BREADTH-001</span>
+            <strong id="pdac-breadth-headline" style="margin-left:8px;">0 / 1,344 unique conditions screened (0.0%)</strong>
+          </div>
+          <span id="pdac-breadth-lines" class="mono muted" style="font-size:0.74rem;">PANC-1 0/448 &middot; MIA PaCa-2 0/448 &middot; AsPC-1 0/448</span>
+        </div>
+        <div class="seg-track" style="height:8px;"><div id="pdac-breadth-fill" class="seg-fill" style="width:0%;background:var(--cyan);"></div></div>
+      </div>
+
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.16);font-size:0.78rem;">
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
           <span><span class="legend-swatch tier-empty"></span>Untouched</span>
@@ -254,7 +266,39 @@ export function renderCoopMapContent(): string {
         <button type="button" class="btn btn-primary" id="btn-copy-batch-cmd">Copy GPU Command</button>
         <a class="btn" href="/contribute">Full Worker Setup &amp; AI Agent Prompt &rarr;</a>
         <a class="btn" href="/api/blocks" target="_blank" rel="noopener">Live Block Queue &#8599;</a>
+        <a class="btn" href="/di-omics">Worked Benchmark: di-omics K562 (20 Genes) &rarr;</a>
       </div>
+    </section>
+
+    <!-- SECONDARY TEACHING EXAMPLE: VIT-SEEDS-001 (5 Seeds x 8 Conditions, CPU Verified) -->
+    <section class="card" id="vit-seeds-teaching" style="margin-bottom:24px;border-color:rgba(148,163,184,0.28);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div>
+          <span class="badge" style="border-color:rgba(148,163,184,0.45);color:#cbd5e1;">SECONDARY TEACHING EXAMPLE &middot; VIT-SEEDS-001 &middot; EXISTING PUBLIC DATA (0 GPU)</span>
+          <h2 style="margin:6px 0 0;font-size:1.05rem;">Why Seed Variance Matters: 5-Seed Directional Consistency vs. Run Completion</h2>
+        </div>
+        <span class="mono muted" style="font-size:0.74rem;">Credit: The Vitiligo Initiative @ 8eba54ef (40 runs &middot; 8 arms &times; 5 seeds)</span>
+      </div>
+      <p class="muted" style="font-size:0.83rem;margin:0 0 10px;">
+        At seed 42 alone, all 7 arms scored lower on IFN/JAK than <code class="mono">IFNG+IL15</code> &mdash; yet every single comparison reversed at least once across seeds 101, 202, 303, and 404 (e.g. <code class="mono">IFNG+IL15+IL22</code> was lower in only <strong>1/5</strong> seeds). Click any arm to reveal all 5 seed-matched paired differences; directional consistency is displayed separately from 5/5 run completion.
+      </p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Arm (vs. IFNG+IL15)</th>
+              <th>Run Completion</th>
+              <th>Directional Consistency (Lower / Higher)</th>
+              <th>Seed 42 &Delta;</th>
+              <th>Click to Inspect 5 Seeds</th>
+            </tr>
+          </thead>
+          <tbody id="vit-seeds-tbody">
+            <tr><td colspan="5" class="muted mono" style="text-align:center;">Loading VIT-SEEDS-001 teaching table...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="vit-seeds-detail" class="mono" style="display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(2,6,23,0.85);border:1px solid rgba(56,189,248,0.3);font-size:0.78rem;"></div>
     </section>
 
     <script>
@@ -530,7 +574,7 @@ export function renderCoopMapContent(): string {
               html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.35);">' +
                 '<div><span class="badge" style="border-color:rgba(251,191,36,0.5);color:var(--amber);">Tier 1 · Fast</span> <strong>' + esc(s.drug_name) + ' (' + esc(s.dose_um) + ' uM)</strong> ' +
                   '<span class="mono muted" style="font-size:0.74rem;">block=' + esc(s.block_id) + ' · repeats=' + esc(s.repeat_count || 1) + (s.baseline_id ? (' · ' + esc(s.baseline_id)) : '') + '</span></div>' +
-                '<a class="btn btn-sm" href="/atlas?task=' + encodeURIComponent("screen-" + s.exp_key) + '">View Screen &rarr;</a>' +
+                '<a class="btn btn-sm" href="/screen/' + encodeURIComponent(s.exp_key) + '">View Fast Receipt &rarr;</a>' +
               '</div>';
             });
             wetList.forEach(function (w) {
@@ -575,8 +619,14 @@ export function renderCoopMapContent(): string {
             const fastDown = ((fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_down)) ? fastRec.compact_genes.top_down : []).map(normPair);
 
             const fullGenes = fullDetail && Array.isArray(fullDetail.decoded_genes) ? fullDetail.decoded_genes : [];
-            const fullUp = fullGenes.filter(function (g) { return g.direction === "up" || Number(g.predicted_lfc ?? g.lfc) > 0; }).slice(0, 20);
-            const fullDown = fullGenes.filter(function (g) { return g.direction === "down" || Number(g.predicted_lfc ?? g.lfc) < 0; }).slice(0, 20);
+            const fullUp = fullGenes
+              .filter(function (g) { return String(g.direction || "").toLowerCase() === "up"; })
+              .sort(function (a, b) { return Number(a.rank ?? 99999) - Number(b.rank ?? 99999); })
+              .slice(0, 20);
+            const fullDown = fullGenes
+              .filter(function (g) { return String(g.direction || "").toLowerCase() === "down"; })
+              .sort(function (a, b) { return Number(a.rank ?? 99999) - Number(b.rank ?? 99999); })
+              .slice(0, 20);
 
             const fastUp20 = fastUp.slice(0, 20).map(function (p) { return p.gene.toUpperCase(); }).filter(Boolean);
             const fastDown20 = fastDown.slice(0, 20).map(function (p) { return p.gene.toUpperCase(); }).filter(Boolean);
@@ -593,13 +643,17 @@ export function renderCoopMapContent(): string {
             const fastBaseSha = fastRec && fastRec.baseline_sha256 ? fastRec.baseline_sha256 : null;
             const fastModelSha = fastRec && fastRec.model_sha ? fastRec.model_sha : null;
             const fullBaseId = fullDetail ? (fullDetail.baseline_id || (fullDetail.dataset === "tahoe" && String(cell).toUpperCase() === "A549" ? "tahoe-default-a549-v1" : null)) : null;
+            const fullBaseSha = fullDetail && fullDetail.baseline_sha256 ? fullDetail.baseline_sha256 : null;
             const fullModelId = fullDetail ? (fullDetail.model_id || "google/cellgemma-e4b") : null;
-            const baselineMatch = Boolean(fastBaseId && fullBaseId && fastBaseId === fullBaseId);
-            const matchBadge = baselineMatch
-              ? '<span class="badge badge-consensus">✓ Baseline Verified Match (' + esc(fastBaseId) + ')</span>'
-              : (fastRec && fullDetail
-                ? '<span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">⚠ Baseline Digest Partial / Unverified</span>'
-                : '<span class="badge">Single-Tier Saved Receipt</span>');
+            const digestMatch = Boolean(fastBaseSha && fullBaseSha && fastBaseSha === fullBaseSha);
+            const idOnlyMatch = Boolean(!digestMatch && fastBaseId && fullBaseId && fastBaseId === fullBaseId);
+            const matchBadge = digestMatch
+              ? '<span class="badge badge-consensus">✓ Baseline Digest Verified (' + esc(fastBaseId || "") + ')</span>'
+              : (idOnlyMatch
+                ? '<span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">Baseline ID Match Only (' + esc(fastBaseId) + ' · full digest unrecorded)</span>'
+                : (fastRec && fullDetail
+                  ? '<span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">⚠ Baseline Unverified</span>'
+                  : '<span class="badge">Single-Tier Saved Receipt</span>'));
 
             const fastUnits = "2-step logit difference: log P(+|g) - log P(-|g) (rank-ordered fast screen)";
             const fullUnits = (fullDetail && (fullDetail.expression_units || fullDetail.lfc_units)) ? (fullDetail.expression_units || fullDetail.lfc_units) : "log1p_normalized_delta (official ExpressionDecoder)";
@@ -805,6 +859,23 @@ export function renderCoopMapContent(): string {
             atlasTasks = res[0].tasks || res[0].results || [];
             screenEntries = res[1].entries || res[1].screens || [];
             blockSummary = res[2].summary || {};
+            const pb = res[2].pdac_breadth_001;
+            if (pb && el("pdac-breadth-headline")) {
+              const sc = Number(pb.screened_unique || 0);
+              const tot = Number(pb.eligible_total || 1344);
+              const pct = tot > 0 ? ((100 * sc) / tot).toFixed(1) : "0.0";
+              el("pdac-breadth-headline").textContent = sc + " / " + tot.toLocaleString() + " unique conditions screened (" + pct + "%) · 0.5 uM Tahoe v2";
+              el("pdac-breadth-fill").style.width = pct + "%";
+              const bl = pb.by_line || {};
+              const p1 = bl["ACH-000164"] || { screened: 0, eligible: 448 };
+              const m2 = bl["ACH-000601"] || { screened: 0, eligible: 448 };
+              const a1 = bl["ACH-000222"] || { screened: 0, eligible: 448 };
+              el("pdac-breadth-lines").textContent =
+                "PANC-1 (#3): " + p1.screened + "/" + p1.eligible +
+                " · MIA PaCa-2 (#4): " + m2.screened + "/" + m2.eligible +
+                " · AsPC-1 (#5): " + a1.screened + "/" + a1.eligible +
+                " · Queued chunks: " + (pb.queued_chunks || 0);
+            }
             lastUpdatedIso = new Date().toISOString().slice(11, 19) + " UTC";
             renderCampaign();
           });
@@ -894,6 +965,39 @@ export function renderCoopMapContent(): string {
           }
           renderCampaign();
           renderExternalTable();
+          fetch("/assets/data/vit_seeds_001_v1.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (vd) {
+            if (!vd || !Array.isArray(vd.seed_matched_ifn) || !el("vit-seeds-tbody")) return;
+            const rangesByArm = {};
+            (vd.metric_ranges || []).forEach(function (m) {
+              if (!rangesByArm[m.arm]) rangesByArm[m.arm] = {};
+              rangesByArm[m.arm][m.metric] = m;
+            });
+            el("vit-seeds-tbody").innerHTML = vd.seed_matched_ifn.map(function (row, idx) {
+              return '<tr style="cursor:pointer;" data-vit-idx="' + idx + '">' +
+                '<td><strong>' + esc(row.arm) + '</strong></td>' +
+                '<td class="mono" style="color:var(--emerald);">5/5 seeds</td>' +
+                '<td class="mono" style="color:var(--amber);">Lower ' + esc(row.lower) + '/5 · Higher ' + esc(row.higher) + '/5</td>' +
+                '<td class="mono">' + esc(row["42"]) + '</td>' +
+                '<td><button type="button" class="btn btn-sm">Reveal 5 Seeds</button></td>' +
+              '</tr>';
+            }).join("");
+            document.querySelectorAll("#vit-seeds-tbody tr[data-vit-idx]").forEach(function (tr) {
+              tr.addEventListener("click", function () {
+                const row = vd.seed_matched_ifn[Number(tr.getAttribute("data-vit-idx"))];
+                const armR = rangesByArm[row.arm] || {};
+                const ifnM = armR.ifn_jak_lfc;
+                const trmM = armR.delta_trm_score;
+                const det = el("vit-seeds-detail");
+                det.style.display = "block";
+                det.innerHTML =
+                  '<strong>' + esc(row.arm) + ' vs ' + esc(row.reference) + ' — All 5 Seed-Matched Paired Differences (IFN/JAK):</strong><br/>' +
+                  'seed 42: <strong>' + esc(row["42"]) + '</strong> · seed 101: <strong>' + esc(row["101"]) + '</strong> · seed 202: <strong>' + esc(row["202"]) + '</strong> · seed 303: <strong>' + esc(row["303"]) + '</strong> · seed 404: <strong>' + esc(row["404"]) + '</strong><br/>' +
+                  'Directional consistency: Lower <strong>' + esc(row.lower) + '/5</strong>, Equal ' + esc(row.equal) + '/5, Higher <strong>' + esc(row.higher) + '/5</strong> (run completion: 5/5)<br/>' +
+                  (ifnM ? ('Published IFN/JAK mean=' + Number(ifnM.mean).toFixed(4) + ' (SD=' + Number(ifnM.sample_sd).toFixed(4) + ', raw min=' + esc(ifnM.minimum) + ' > 0)') : '') +
+                  (trmM ? (' · delta_trm_score mean=' + Number(trmM.mean).toFixed(4) + ' (SD=' + Number(trmM.sample_sd).toFixed(4) + ')') : '');
+              });
+            });
+          });
           const replayParam = new URLSearchParams(window.location.search).get("replay");
           if (replayParam) {
             const parts = replayParam.split("|");

@@ -23,6 +23,7 @@ import {
   LOGIT_SCREEN_SCHEMA,
   LeasedBlockWithDrugs,
   ScreenEntryRow,
+  buildScreenExpKey,
   calculateBlockSubmitPoints,
   populateBlockDrugs,
   resolveBlockLeasePlan,
@@ -67,6 +68,7 @@ import {
   renderContributePage,
   renderCoopMapPage,
   renderCoveragePage,
+  renderDiOmicsPage,
   renderDrugPage,
   renderFeedbackPage,
   renderFindingsPage,
@@ -338,8 +340,21 @@ async function ensureSchemaUpgrades(db: D1Database): Promise<void> {
       for (const alterSql of [
         "ALTER TABLE screen_entries ADD COLUMN baseline_id TEXT",
         "ALTER TABLE screen_entries ADD COLUMN baseline_sha256 TEXT",
+        "ALTER TABLE screen_entries ADD COLUMN baseline_file_sha256 TEXT",
         "ALTER TABLE screen_entries ADD COLUMN model_sha TEXT",
+        "ALTER TABLE screen_entries ADD COLUMN campaign_id TEXT",
         "ALTER TABLE screen_entries ADD COLUMN repeat_count INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE blocks ADD COLUMN campaign_id TEXT",
+        "ALTER TABLE blocks ADD COLUMN bounty_id INTEGER",
+        "ALTER TABLE blocks ADD COLUMN dataset TEXT",
+        "ALTER TABLE blocks ADD COLUMN baseline_id TEXT",
+        "ALTER TABLE blocks ADD COLUMN baseline_asset TEXT",
+        "ALTER TABLE blocks ADD COLUMN baseline_sha256 TEXT",
+        "ALTER TABLE blocks ADD COLUMN baseline_file_sha256 TEXT",
+        "ALTER TABLE blocks ADD COLUMN dose_um REAL",
+        "ALTER TABLE blocks ADD COLUMN model_revision TEXT",
+        "ALTER TABLE blocks ADD COLUMN manifest_sha256 TEXT",
+        "ALTER TABLE blocks ADD COLUMN drugs_json TEXT",
       ]) {
         try {
           await db.prepare(alterSql).run();
@@ -1933,6 +1948,139 @@ async function handleCustomTask(
     };
   }
 
+  // 2b. Optional Speedrun (Fast Logit Screen) dispatch for single-drug requests on /run
+  const execTier = String(body.execution_tier ?? body.tier ?? "").trim().toLowerCase();
+  if ((execTier === "logit_screen_v1" || execTier === "speedrun" || execTier === "fast") && perturbationType === "drug") {
+    const nowIso = new Date().toISOString();
+    const drugName = String(perturbationObj.drug ?? body.drug ?? "").trim();
+    const drugSmiles = String(perturbationObj.smiles ?? "").trim();
+    const drugCid = typeof perturbationObj.pubchem_cid === "number" ? perturbationObj.pubchem_cid : null;
+    const doseStr = String(perturbationObj.concentration ?? body.dose ?? "0.5 uM");
+    const doseMatch = doseStr.match(/([0-9]+(?:\.[0-9]+)?)/);
+    const doseUm = doseMatch ? Number(doseMatch[1]) : 0.5;
+
+    const depmapByCell: Record<string, { depmap: string; baseline_id: string; baseline_asset: string; baseline_sha256: string; baseline_file_sha256: string }> = {
+      "PANC-1": {
+        depmap: "ACH-000164",
+        baseline_id: "tahoe-plate5-dmso-ach-000164-v2",
+        baseline_asset: "/assets/data/tahoe_baseline_ach-000164_v2.json",
+        baseline_sha256: "32b4764ef6a82548eebebe2088280df9adf17463585951f9a5bb80de3391af9e",
+        baseline_file_sha256: "75df4918d2645bdf753feda2c227fa0c4b7747c676cdf40131fd93a379a13980",
+      },
+      "MIA PACA-2": {
+        depmap: "ACH-000601",
+        baseline_id: "tahoe-plate5-dmso-ach-000601-v2",
+        baseline_asset: "/assets/data/tahoe_baseline_ach-000601_v2.json",
+        baseline_sha256: "a041bbf6e4f096673946da49500f59bd033a54ea191f73ae14f0694843dc6621",
+        baseline_file_sha256: "29e296902e49878533e893966049775492e5733f29027aafbe2078c4bbfd0cb1",
+      },
+      "ASPC-1": {
+        depmap: "ACH-000222",
+        baseline_id: "tahoe-plate5-dmso-ach-000222-v2",
+        baseline_asset: "/assets/data/tahoe_baseline_ach-000222_v2.json",
+        baseline_sha256: "925a5eddbba391b26f8a438f53b9673fb38af6d200022801977baf2a336c2594",
+        baseline_file_sha256: "9cf5d79ec0bbbd0d9e666234583e0e8f77ff02a8c09d6ca12761ffe76763523a",
+      },
+      "A549": {
+        depmap: "ACH-000681",
+        baseline_id: "tahoe-default-a549-v1",
+        baseline_asset: "/assets/data/tahoe_baseline_0.json",
+        baseline_sha256: "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
+        baseline_file_sha256: "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
+      },
+    };
+    const lineInfo = depmapByCell[cellContext.trim().toUpperCase()] || depmapByCell["A549"];
+    const expKey = buildScreenExpKey("logit_screen_v1", lineInfo.depmap, drugCid, doseUm, drugName);
+
+    // Check if an exact Speedrun receipt already exists
+    const existingScreen = await db
+      .prepare("SELECT exp_key, block_id, created_at FROM screen_entries WHERE exp_key = ?")
+      .bind(expKey)
+      .first<{ exp_key: string; block_id: string | null; created_at: string }>();
+    if (existingScreen) {
+      return {
+        status: 200,
+        payload: {
+          ok: true,
+          mode: "logit_screen_v1",
+          execution_tier: "logit_screen_v1",
+          already_published: true,
+          status: "done",
+          exp_key: existingScreen.exp_key,
+          block_id: existingScreen.block_id,
+          receipt_url: `/screen/${encodeURIComponent(existingScreen.exp_key)}`,
+          api_receipt_url: `/api/screens/${encodeURIComponent(existingScreen.exp_key)}`,
+          task_id: existingScreen.block_id || existingScreen.exp_key,
+          atlas_url: `/screen/${encodeURIComponent(existingScreen.exp_key)}`,
+        },
+      };
+    }
+
+    const reqSlug = `${cellContext}-${drugName}-${doseUm}um`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+    const blockId = `run-speedrun-${reqSlug}-${Date.now().toString(36).slice(-4)}`;
+    const drugsPayload = [
+      {
+        drug_name: drugName,
+        smiles: drugSmiles,
+        pubchem_cid: drugCid,
+        dose_um: doseUm,
+        dataset: "tahoe",
+        cell_context: cellContext,
+        cell_depmap_id: lineInfo.depmap,
+        baseline_id: lineInfo.baseline_id,
+        baseline_asset: lineInfo.baseline_asset,
+        baseline_sha256: lineInfo.baseline_sha256,
+        baseline_file_sha256: lineInfo.baseline_file_sha256,
+        model_revision: "6212145e0131",
+        campaign_id: "user-run-speedrun",
+      },
+    ];
+    await db
+      .prepare(
+        `INSERT INTO blocks
+          (block_id, mode, cell_depmap_id, cell_name, drug_start_idx, drug_count, status, entry_count, packed_bytes,
+           source_credit, source_license, created_at, updated_at, campaign_id, dataset,
+           baseline_id, baseline_asset, baseline_sha256, baseline_file_sha256, dose_um, model_revision, drugs_json)
+         VALUES (?, 'logit_screen_v1', ?, ?, 0, 1, 'queued', 0, 0, NULL, 'CC0-1.0', ?, ?, 'user-run-speedrun', 'tahoe', ?, ?, ?, ?, ?, '6212145e0131', ?)`
+      )
+      .bind(
+        blockId,
+        lineInfo.depmap,
+        cellContext,
+        nowIso,
+        nowIso,
+        lineInfo.baseline_id,
+        lineInfo.baseline_asset,
+        lineInfo.baseline_sha256,
+        lineInfo.baseline_file_sha256,
+        doseUm,
+        JSON.stringify(drugsPayload)
+      )
+      .run();
+
+    return {
+      status: 201,
+      payload: {
+        ok: true,
+        mode: "logit_screen_v1",
+        execution_tier: "logit_screen_v1",
+        status: "queued",
+        request_id: blockId,
+        block_id: blockId,
+        task_id: blockId,
+        exp_key: expKey,
+        status_url: `/api/blocks/${encodeURIComponent(blockId)}`,
+        receipt_url: `/screen/${encodeURIComponent(expKey)}`,
+        api_receipt_url: `/api/screens/${encodeURIComponent(expKey)}`,
+        atlas_url: `/screen/${encodeURIComponent(expKey)}`,
+        dataset: "tahoe",
+        cell_context: cellContext,
+        baseline_id: lineInfo.baseline_id,
+        label: `${drugName} (${doseUm} uM) Speedrun`,
+      },
+    };
+  }
+
   // 3. Insert new queued custom task (+5 pts upon immediate publish)
   const nowIso = new Date().toISOString();
   await db
@@ -2070,9 +2218,298 @@ async function reclaimExpiredBlockLeases(db: D1Database, nowIso: string): Promis
   return Number(res.meta.changes ?? 0);
 }
 
-async function handleGetBlocks(db: D1Database): Promise<Response> {
+interface PdacBreadthManifest {
+  campaign: string;
+  mode: string;
+  model_id: string;
+  model_revision: string;
+  target_batch_seconds: number;
+  cell_lines: Array<{
+    dataset: string;
+    cell_context: string;
+    cell_depmap_id: string;
+    baseline_asset: string;
+    baseline_id: string;
+    baseline_sha256: string;
+    baseline_file_sha256: string;
+  }>;
+  compounds: Array<{
+    drug_name: string;
+    pubchem_cid: number;
+    smiles: string;
+    source?: string;
+    group?: string;
+  }>;
+  conditions: Array<{
+    cell_depmap_id: string;
+    pubchem_cid: number;
+    dose_um: number;
+  }>;
+}
+
+const PDAC_BREADTH_MANIFEST_SHA256 = "69a9c569d824dcc16b9d72eff68c0fc4c033ec1d387b5ed6599097c824070f06";
+const PDAC_BOUNTY_BY_DEPMAP: Record<string, number> = {
+  "ACH-000164": 3,
+  "ACH-000601": 4,
+  "ACH-000222": 5,
+};
+const PDAC_CHUNK_SIZE = 112;
+let cachedPdacManifest: PdacBreadthManifest | null = null;
+
+async function loadPdacBreadthManifest(env: Env, origin: string): Promise<PdacBreadthManifest | null> {
+  if (cachedPdacManifest) return cachedPdacManifest;
+  if (!env.ASSETS) return null;
+  try {
+    const res = await env.ASSETS.fetch(new Request(new URL("/assets/data/pdac_breadth_001.json", origin).toString()));
+    if (!res.ok) return null;
+    cachedPdacManifest = (await res.json()) as PdacBreadthManifest;
+    return cachedPdacManifest;
+  } catch {
+    return null;
+  }
+}
+
+async function getCommittedScreenKeys(db: D1Database): Promise<{ cidKeys: Set<string>; nameKeys: Set<string> }> {
+  const rows = (
+    await db
+      .prepare("SELECT cell_depmap_id, pubchem_cid, drug_name, dose_um FROM screen_entries")
+      .all<{ cell_depmap_id: string; pubchem_cid: number | null; drug_name: string; dose_um: number }>()
+  ).results ?? [];
+  const cidKeys = new Set<string>();
+  const nameKeys = new Set<string>();
+  for (const r of rows) {
+    const cell = (r.cell_depmap_id || "").trim().toUpperCase();
+    const dose = Number(r.dose_um ?? 0.5).toFixed(4);
+    if (r.pubchem_cid != null && Number.isFinite(Number(r.pubchem_cid))) {
+      cidKeys.add(`${cell}|${Number(r.pubchem_cid)}|${dose}`);
+    }
+    const nm = (r.drug_name || "").trim().toLowerCase();
+    if (nm) {
+      nameKeys.add(`${cell}|${nm}|${dose}`);
+    }
+  }
+  return { cidKeys, nameKeys };
+}
+
+async function ensurePdacBreadthQueue(
+  env: Env,
+  origin: string
+): Promise<{
+  eligible_total: number;
+  screened_unique: number;
+  remaining_eligible: number;
+  queued_chunks: number;
+  by_line: Record<string, { cell_context: string; bounty_id: number; screened: number; eligible: number }>;
+}> {
+  const db = env.DB;
+  const nowIso = new Date().toISOString();
+
+  // 1. Retire any legacy queued blocks that resolve to 0 runnable drugs (e.g. offsets >= 250)
+  const legacyQueued = (
+    await db
+      .prepare("SELECT * FROM blocks WHERE status = 'queued' AND drugs_json IS NULL")
+      .all<BlockRow>()
+  ).results ?? [];
+  const emptyLegacyIds: string[] = [];
+  for (const b of legacyQueued) {
+    if (populateBlockDrugs(b).length === 0) {
+      emptyLegacyIds.push(b.block_id);
+    }
+  }
+  if (emptyLegacyIds.length > 0) {
+    await db.batch(
+      emptyLegacyIds.map((id) =>
+        db
+          .prepare("UPDATE blocks SET status = 'done', completed_at = ?, updated_at = ? WHERE block_id = ? AND status = 'queued'")
+          .bind(nowIso, nowIso, id)
+      )
+    );
+  }
+
+  const manifest = await loadPdacBreadthManifest(env, origin);
+  if (!manifest) {
+    return { eligible_total: 1344, screened_unique: 0, remaining_eligible: 1344, queued_chunks: 0, by_line: {} };
+  }
+
+  const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
+  const compByCid = new Map<number, (typeof manifest.compounds)[number]>();
+  for (const c of manifest.compounds) {
+    compByCid.set(Number(c.pubchem_cid), c);
+  }
+
+  // Compute real committed coverage per line
+  const byLine: Record<string, { cell_context: string; bounty_id: number; screened: number; eligible: number }> = {};
+  const uncoveredByLine = new Map<string, Array<{ cell_depmap_id: string; pubchem_cid: number; dose_um: number; drug_name: string; smiles: string }>>();
+  let totalScreened = 0;
+  let totalEligible = 0;
+
+  for (const ln of manifest.cell_lines) {
+    const dep = ln.cell_depmap_id.toUpperCase();
+    byLine[dep] = {
+      cell_context: ln.cell_context,
+      bounty_id: PDAC_BOUNTY_BY_DEPMAP[dep] ?? 0,
+      screened: 0,
+      eligible: 0,
+    };
+    uncoveredByLine.set(dep, []);
+  }
+
+  for (const cond of manifest.conditions) {
+    const dep = cond.cell_depmap_id.toUpperCase();
+    const cid = Number(cond.pubchem_cid);
+    const doseNum = Number(cond.dose_um ?? 0.5);
+    const doseKey = doseNum.toFixed(4);
+    const comp = compByCid.get(cid);
+    if (!comp || !byLine[dep]) continue;
+    totalEligible++;
+    byLine[dep].eligible++;
+    const isCovered =
+      cidKeys.has(`${dep}|${cid}|${doseKey}`) ||
+      nameKeys.has(`${dep}|${comp.drug_name.trim().toLowerCase()}|${doseKey}`);
+    if (isCovered) {
+      totalScreened++;
+      byLine[dep].screened++;
+    } else {
+      uncoveredByLine.get(dep)!.push({
+        cell_depmap_id: dep,
+        pubchem_cid: cid,
+        dose_um: doseNum,
+        drug_name: comp.drug_name,
+        smiles: comp.smiles,
+      });
+    }
+  }
+
+  // Check active queued/leased PDAC-BREADTH-001 blocks and collect already-scheduled CIDs
+  const activePdacBlocks = (
+    await db
+      .prepare("SELECT * FROM blocks WHERE campaign_id = 'PDAC-BREADTH-001' AND status IN ('queued', 'leased')")
+      .all<BlockRow>()
+  ).results ?? [];
+  const scheduledKeys = new Set<string>();
+  let queuedCount = 0;
+  for (const b of activePdacBlocks) {
+    if (b.status === "queued") queuedCount++;
+    if (b.drugs_json) {
+      try {
+        const arr = JSON.parse(b.drugs_json) as Array<{ pubchem_cid?: number; dose_um?: number }>;
+        const dep = (b.cell_depmap_id || "").toUpperCase();
+        for (const item of arr) {
+          if (item.pubchem_cid != null) {
+            scheduledKeys.add(`${dep}|${Number(item.pubchem_cid)}|${Number(item.dose_um ?? 0.5).toFixed(4)}`);
+          }
+        }
+      } catch {
+        // ignore malformed json
+      }
+    }
+  }
+
+  // Refill when under 6 genuinely runnable chunks, aiming for 12 rotating #3 PANC-1 -> #4 MIA PaCa-2 -> #5 AsPC-1
+  if (queuedCount < 6) {
+    const targetToCreate = 12 - queuedCount;
+    const lineOrder = ["ACH-000164", "ACH-000601", "ACH-000222"];
+    const lineMetaByDep = new Map(manifest.cell_lines.map((l) => [l.cell_depmap_id.toUpperCase(), l]));
+    const unscheduledByLine = new Map<string, Array<{ cell_depmap_id: string; pubchem_cid: number; dose_um: number; drug_name: string; smiles: string }>>();
+    for (const dep of lineOrder) {
+      const rem = (uncoveredByLine.get(dep) || []).filter(
+        (c) => !scheduledKeys.has(`${dep}|${c.pubchem_cid}|${c.dose_um.toFixed(4)}`)
+      );
+      unscheduledByLine.set(dep, rem);
+    }
+
+    const existingCountRow = await db
+      .prepare("SELECT COUNT(*) AS cnt FROM blocks WHERE campaign_id = 'PDAC-BREADTH-001'")
+      .first<{ cnt: number }>();
+    let seq = Number(existingCountRow?.cnt ?? 0);
+
+    const insertStmts: D1PreparedStatement[] = [];
+    let created = 0;
+    let round = 0;
+    while (created < targetToCreate) {
+      let progressedThisRound = false;
+      round++;
+      for (const dep of lineOrder) {
+        if (created >= targetToCreate) break;
+        const pool = unscheduledByLine.get(dep) || [];
+        if (pool.length === 0) continue;
+        const slice = pool.splice(0, PDAC_CHUNK_SIZE);
+        if (slice.length === 0) continue;
+        progressedThisRound = true;
+        seq++;
+        const ln = lineMetaByDep.get(dep)!;
+        const bountyId = PDAC_BOUNTY_BY_DEPMAP[dep] ?? 3;
+        const blockId = `pdac-b001-s${String(seq).padStart(3, "0")}-p${bountyId}`;
+        const drugsPayload = slice.map((item) => ({
+          drug_name: item.drug_name,
+          smiles: item.smiles,
+          pubchem_cid: item.pubchem_cid,
+          dose_um: item.dose_um,
+          dataset: ln.dataset,
+          cell_context: ln.cell_context,
+          cell_depmap_id: dep,
+          baseline_id: ln.baseline_id,
+          baseline_asset: ln.baseline_asset,
+          baseline_sha256: ln.baseline_sha256,
+          baseline_file_sha256: ln.baseline_file_sha256,
+          model_revision: manifest.model_revision,
+          campaign_id: manifest.campaign,
+          bounty_id: bountyId,
+        }));
+        insertStmts.push(
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO blocks
+                (block_id, mode, cell_depmap_id, cell_name, drug_start_idx, drug_count, status, entry_count, packed_bytes,
+                 source_credit, source_license, created_at, updated_at, campaign_id, bounty_id, dataset,
+                 baseline_id, baseline_asset, baseline_sha256, baseline_file_sha256, dose_um, model_revision, manifest_sha256, drugs_json)
+               VALUES (?, 'logit_screen_v1', ?, ?, ?, ?, 'queued', 0, 0, NULL, 'CC0-1.0', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.5, ?, ?, ?)`
+            )
+            .bind(
+              blockId,
+              dep,
+              ln.cell_context,
+              (round - 1) * PDAC_CHUNK_SIZE,
+              slice.length,
+              nowIso,
+              nowIso,
+              manifest.campaign,
+              bountyId,
+              ln.dataset,
+              ln.baseline_id,
+              ln.baseline_asset,
+              ln.baseline_sha256,
+              ln.baseline_file_sha256,
+              manifest.model_revision,
+              PDAC_BREADTH_MANIFEST_SHA256,
+              JSON.stringify(drugsPayload)
+            )
+        );
+        created++;
+      }
+      if (!progressedThisRound) break;
+    }
+
+    if (insertStmts.length > 0) {
+      await db.batch(insertStmts);
+      queuedCount += insertStmts.length;
+    }
+  }
+
+  return {
+    eligible_total: totalEligible,
+    screened_unique: totalScreened,
+    remaining_eligible: Math.max(0, totalEligible - totalScreened),
+    queued_chunks: queuedCount,
+    by_line: byLine,
+  };
+}
+
+async function handleGetBlocks(env: Env, origin: string): Promise<Response> {
+  const db = env.DB;
   const nowIso = new Date().toISOString();
   await reclaimExpiredBlockLeases(db, nowIso);
+  const pdacStats = await ensurePdacBreadthQueue(env, origin);
 
   const [agg, screenCnt, rowsRes] = await Promise.all([
     db
@@ -2086,7 +2523,7 @@ async function handleGetBlocks(db: D1Database): Promise<Response> {
       )
       .first<{ queued: number; leased: number; done: number; total_blocks: number }>(),
     db.prepare("SELECT COUNT(*) AS cnt FROM screen_entries").first<{ cnt: number }>(),
-    db.prepare("SELECT * FROM blocks ORDER BY block_id ASC LIMIT 500").all<BlockRow>(),
+    db.prepare("SELECT block_id, mode, cell_depmap_id, cell_name, drug_start_idx, drug_count, status, lease_id, leased_by, lease_expires_at, entry_count, packed_bytes, source_credit, source_license, completed_at, created_at, updated_at, campaign_id, bounty_id, dataset, baseline_id, baseline_asset, baseline_sha256, baseline_file_sha256, dose_um, model_revision, manifest_sha256 FROM blocks ORDER BY block_id ASC LIMIT 500").all<BlockRow>(),
   ]);
 
   return jsonResponse(
@@ -2098,10 +2535,42 @@ async function handleGetBlocks(db: D1Database): Promise<Response> {
         total_blocks: Number(agg?.total_blocks ?? 0),
         total_screen_entries: Number(screenCnt?.cnt ?? 0),
       },
+      pdac_breadth_001: pdacStats,
       blocks: rowsRes.results ?? [],
     },
     200,
-    { "Cache-Control": "public, max-age=10" }
+    { "Cache-Control": "public, max-age=5" }
+  );
+}
+
+async function handleGetBlockById(db: D1Database, blockId: string): Promise<Response> {
+  const block = await db
+    .prepare("SELECT block_id, mode, cell_depmap_id, cell_name, drug_start_idx, drug_count, status, lease_id, leased_by, lease_expires_at, entry_count, packed_bytes, source_credit, source_license, completed_at, created_at, updated_at, campaign_id, bounty_id, dataset, baseline_id, baseline_asset, baseline_sha256, baseline_file_sha256, dose_um, model_revision, manifest_sha256 FROM blocks WHERE block_id = ?")
+    .bind(blockId)
+    .first<BlockRow>();
+  if (!block) {
+    return jsonResponse({ ok: false, error: "Block not found" }, 404);
+  }
+  const entries = (
+    await db
+      .prepare("SELECT exp_key, cell_name, drug_name, pubchem_cid, dose_um, baseline_id, baseline_sha256, baseline_file_sha256, model_sha, repeat_count, worker_handle, created_at FROM screen_entries WHERE block_id = ? ORDER BY created_at DESC LIMIT 250")
+      .bind(blockId)
+      .all<Record<string, unknown>>()
+  ).results ?? [];
+
+  return jsonResponse(
+    {
+      ok: true,
+      block,
+      receipt_count: entries.length,
+      receipts: entries.map((e) => ({
+        ...e,
+        receipt_url: `/screen/${encodeURIComponent(String(e.exp_key))}`,
+        api_url: `/api/screens/${encodeURIComponent(String(e.exp_key))}`,
+      })),
+    },
+    200,
+    { "Cache-Control": "no-store" }
   );
 }
 
@@ -2124,34 +2593,52 @@ async function handleLeaseBlocks(
   const expiresAt = new Date(now.getTime() + plan.ttlMs).toISOString();
   const leaseId = randomId("blklease");
 
-  // 1. Atomically reclaim expired block leases
+  // 1. Atomically reclaim expired block leases & ensure durable PDAC-BREADTH-001 queue is populated
   await reclaimExpiredBlockLeases(db, nowIso);
+  await ensurePdacBreadthQueue(env, origin);
 
-  // 2. Select ONLY disjoint queued blocks (optionally filtered by cell_depmap_ids)
+  const campaignFilter = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim().slice(0, 64) : null;
+  const fetchLimit = Math.min(64, plan.count * 3 + 6);
+
+  // 2. Select ONLY disjoint queued blocks: prioritize /run Speedrun requests first, then PDAC-BREADTH-001 round-robin
+  const orderSql = `ORDER BY
+    CASE
+      WHEN block_id LIKE 'run-speedrun-%' THEN 0
+      WHEN campaign_id = 'PDAC-BREADTH-001' THEN 1
+      ELSE 2
+    END ASC,
+    block_id ASC`;
+
   let candidates: BlockRow[] = [];
   if (cellDepmapIds && cellDepmapIds.length > 0) {
     const upperCells = Array.from(new Set(cellDepmapIds.map((c) => c.toUpperCase())));
     const placeholders = upperCells.map(() => "?").join(", ");
+    const campClause = campaignFilter ? "AND (campaign_id = ? OR block_id LIKE 'run-speedrun-%')" : "";
+    const binds = campaignFilter ? [...upperCells, campaignFilter, fetchLimit] : [...upperCells, fetchLimit];
     const res = await db
       .prepare(
         `SELECT * FROM blocks
          WHERE status = 'queued'
            AND UPPER(cell_depmap_id) IN (${placeholders})
-         ORDER BY block_id ASC
+           ${campClause}
+         ${orderSql}
          LIMIT ?`
       )
-      .bind(...upperCells, plan.count)
+      .bind(...binds)
       .all<BlockRow>();
     candidates = res.results ?? [];
   } else {
+    const campClause = campaignFilter ? "AND (campaign_id = ? OR block_id LIKE 'run-speedrun-%')" : "";
+    const binds = campaignFilter ? [campaignFilter, fetchLimit] : [fetchLimit];
     const res = await db
       .prepare(
         `SELECT * FROM blocks
          WHERE status = 'queued'
-         ORDER BY block_id ASC
+           ${campClause}
+         ${orderSql}
          LIMIT ?`
       )
-      .bind(plan.count)
+      .bind(...binds)
       .all<BlockRow>();
     candidates = res.results ?? [];
   }
@@ -2172,8 +2659,73 @@ async function handleLeaseBlocks(
     };
   }
 
-  // 3. Atomically claim each block guarded by `status = 'queued'` so concurrent leases never collide
-  const claimStmts = candidates.map((b) =>
+  // 3. Filter out empty candidate slices BEFORE claiming (never reserve a worker for 0 uncovered drugs!)
+  const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
+  const hasLegacyA549 = candidates.some((b) => !b.drugs_json && (b.cell_name || "").trim().toUpperCase() === "A549");
+  const wetlabCatalog = hasLegacyA549 ? await loadWetlabCatalog(env, origin) : null;
+
+  const runnablePairs: Array<{ block: BlockRow; drugs: Record<string, unknown>[] }> = [];
+  const emptyBlockIds: string[] = [];
+
+  for (const b of candidates) {
+    if (runnablePairs.length >= plan.count) break;
+    let drugs: Record<string, unknown>[] = [];
+    if (b.drugs_json) {
+      try {
+        const parsed = JSON.parse(b.drugs_json) as Array<Record<string, unknown>>;
+        const dep = (b.cell_depmap_id || "").trim().toUpperCase();
+        drugs = parsed.filter((d) => {
+          const cid = d.pubchem_cid != null ? Number(d.pubchem_cid) : null;
+          const nm = String(d.drug_name || d.drug || "").trim().toLowerCase();
+          const doseKey = Number(d.dose_um ?? b.dose_um ?? 0.5).toFixed(4);
+          if (cid != null && cidKeys.has(`${dep}|${cid}|${doseKey}`)) return false;
+          if (nm && nameKeys.has(`${dep}|${nm}|${doseKey}`)) return false;
+          return true;
+        });
+      } catch {
+        drugs = [];
+      }
+    } else {
+      drugs = populateBlockDrugs(b, {
+        tahoeMeasuredDrugs: wetlabCatalog?.tahoeDrugs ?? null,
+      }) as unknown as Record<string, unknown>[];
+    }
+
+    if (drugs.length === 0) {
+      emptyBlockIds.push(b.block_id);
+      continue;
+    }
+    runnablePairs.push({ block: b, drugs });
+  }
+
+  if (emptyBlockIds.length > 0) {
+    await db.batch(
+      emptyBlockIds.map((id) =>
+        db
+          .prepare("UPDATE blocks SET status = 'done', completed_at = ?, updated_at = ? WHERE block_id = ? AND status = 'queued'")
+          .bind(nowIso, nowIso, id)
+      )
+    );
+  }
+
+  if (runnablePairs.length === 0) {
+    return {
+      status: 200,
+      payload: {
+        ok: true,
+        lease_id: leaseId,
+        worker_handle: handle,
+        duration: plan.duration,
+        ttl_minutes: plan.ttlMinutes,
+        lease_expires_at: expiresAt,
+        count: 0,
+        blocks: [],
+      },
+    };
+  }
+
+  // 4. Atomically claim each runnable block guarded by `status = 'queued'`
+  const claimStmts = runnablePairs.map(({ block }) =>
     db
       .prepare(
         `UPDATE blocks
@@ -2185,35 +2737,30 @@ async function handleLeaseBlocks(
          WHERE block_id = ?
            AND status = 'queued'`
       )
-      .bind(leaseId, handle, expiresAt, nowIso, b.block_id)
+      .bind(leaseId, handle, expiresAt, nowIso, block.block_id)
   );
   const claimResults = await db.batch(claimStmts);
 
-  const hasA549 = candidates.some((b) => (b.cell_name || "").trim().toUpperCase() === "A549");
-  const wetlabCatalog = hasA549 ? await loadWetlabCatalog(env, origin) : null;
-
-  const claimedBlocks: LeasedBlockWithDrugs[] = [];
-  for (let i = 0; i < candidates.length; i++) {
+  const claimedBlocks: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < runnablePairs.length; i++) {
     if (Number(claimResults[i]?.meta?.changes ?? 0) > 0) {
-      const leased: BlockRow = {
-        ...candidates[i],
+      const { block, drugs } = runnablePairs[i];
+      const { drugs_json: _omit, ...blockClean } = block;
+      claimedBlocks.push({
+        ...blockClean,
         status: "leased",
         lease_id: leaseId,
         leased_by: handle,
         lease_expires_at: expiresAt,
         updated_at: nowIso,
-      };
-      claimedBlocks.push({
-        ...leased,
-        drugs: populateBlockDrugs(leased, {
-          tahoeMeasuredDrugs: wetlabCatalog?.tahoeDrugs ?? null,
-        }),
+        drug_count: drugs.length,
+        drugs,
       });
     }
   }
 
   const catalogFingerprint = claimedBlocks
-    .map((b) => `${b.block_id}:${b.drugs.map((d) => `${d.drug_name}=${d.smiles}`).join(",")}`)
+    .map((b) => `${b.block_id}:${((b.drugs as Array<Record<string, unknown>>) || []).map((d) => `${d.drug_name}=${d.smiles}`).join(",")}`)
     .join("|");
   const catalogSha256 = (await sha256Hex(catalogFingerprint)).slice(0, 16);
 
@@ -2261,7 +2808,10 @@ async function handleSubmitBlocks(
   // replays increment `repeat_count` ONLY (visible replication credit, never inflating unique coverage).
   const reqBaselineId = typeof body.baseline_id === "string" && body.baseline_id.trim() ? body.baseline_id.trim().slice(0, 80) : null;
   const reqBaselineSha = typeof body.baseline_sha256 === "string" && body.baseline_sha256.trim() ? body.baseline_sha256.trim().slice(0, 80) : null;
+  const reqBaselineFileSha = typeof body.baseline_file_sha256 === "string" && body.baseline_file_sha256.trim() ? body.baseline_file_sha256.trim().slice(0, 80) : null;
   const reqModelSha = typeof body.model_sha === "string" && body.model_sha.trim() ? body.model_sha.trim().slice(0, 64) : null;
+  const reqCampaignId = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim().slice(0, 64) : null;
+  const isPartialCheckpoint = body.partial === true;
 
   let inserted = 0;
   let skippedDuplicates = validated.intra_batch_duplicates;
@@ -2276,8 +2826,8 @@ async function handleSubmitBlocks(
           `INSERT OR IGNORE INTO screen_entries
            (exp_key, block_id, mode, cell_depmap_id, cell_name, drug_name, pubchem_cid, dose_um,
             pathway_12_json, compact_genes_json, worker_handle, source_credit, source_license,
-            baseline_id, baseline_sha256, model_sha, repeat_count, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+            baseline_id, baseline_sha256, baseline_file_sha256, model_sha, campaign_id, repeat_count, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
         )
         .bind(
           e.exp_key,
@@ -2295,7 +2845,9 @@ async function handleSubmitBlocks(
           validated.source_license,
           reqBaselineId,
           reqBaselineSha,
+          reqBaselineFileSha,
           reqModelSha,
+          reqCampaignId,
           nowIso
         )
     );
@@ -2318,16 +2870,18 @@ async function handleSubmitBlocks(
                SET repeat_count = COALESCE(repeat_count, 1) + 1,
                    baseline_id = COALESCE(baseline_id, ?),
                    baseline_sha256 = COALESCE(baseline_sha256, ?),
-                   model_sha = COALESCE(model_sha, ?)
+                   baseline_file_sha256 = COALESCE(baseline_file_sha256, ?),
+                   model_sha = COALESCE(model_sha, ?),
+                   campaign_id = COALESCE(campaign_id, ?)
                WHERE exp_key = ?`
             )
-            .bind(reqBaselineId, reqBaselineSha, reqModelSha, k)
+            .bind(reqBaselineId, reqBaselineSha, reqBaselineFileSha, reqModelSha, reqCampaignId, k)
         )
       );
     }
   }
 
-  // Mark block done if block_id was provided and exists
+  // Mark block done if block_id was provided and exists (unless partial checkpoint)
   let blockStatus: string | null = null;
   let blockTransitionedToDone = false;
 
@@ -2338,7 +2892,19 @@ async function handleSubmitBlocks(
       .first<{ block_id: string; status: string }>();
 
     if (existingBlock) {
-      if (existingBlock.status !== "done") {
+      if (isPartialCheckpoint && existingBlock.status !== "done") {
+        await db
+          .prepare(
+            `UPDATE blocks
+             SET entry_count = entry_count + ?,
+                 packed_bytes = packed_bytes + ?,
+                 updated_at = ?
+             WHERE block_id = ?`
+          )
+          .bind(inserted, packedBytes, nowIso, validated.block_id)
+          .run();
+        blockStatus = existingBlock.status;
+      } else if (existingBlock.status !== "done") {
         await db
           .prepare(
             `UPDATE blocks
@@ -2366,6 +2932,7 @@ async function handleSubmitBlocks(
           )
           .run();
         blockTransitionedToDone = true;
+        blockStatus = "done";
       } else if (inserted > 0) {
         await db
           .prepare(
@@ -2377,8 +2944,10 @@ async function handleSubmitBlocks(
           )
           .bind(inserted, packedBytes, nowIso, validated.block_id)
           .run();
+        blockStatus = "done";
+      } else {
+        blockStatus = "done";
       }
-      blockStatus = "done";
     } else {
       blockStatus = "external_import";
     }
@@ -2426,12 +2995,14 @@ async function handleSubmitBlocks(
       worker_handle: validated.worker_handle,
       block_id: validated.block_id,
       block_status: blockStatus,
+      partial: isPartialCheckpoint,
       attempted,
       accepted_new: inserted,
       duplicate_replays: skippedDuplicates,
       inserted,
       skipped_duplicates: skippedDuplicates,
       reward_points: rewardPoints,
+      receipt_urls: validated.entries.slice(0, 50).map((e) => `/screen/${encodeURIComponent(e.exp_key)}`),
     },
   };
 }
@@ -2501,8 +3072,12 @@ async function handleGetScreens(db: D1Database, url: URL): Promise<Response> {
       source_license: r.source_license,
       baseline_id: r.baseline_id ?? null,
       baseline_sha256: r.baseline_sha256 ?? null,
+      baseline_file_sha256: r.baseline_file_sha256 ?? null,
       model_sha: r.model_sha ?? null,
+      campaign_id: r.campaign_id ?? null,
       repeat_count: Number(r.repeat_count ?? 1),
+      receipt_url: `/screen/${encodeURIComponent(r.exp_key)}`,
+      api_receipt_url: `/api/screens/${encodeURIComponent(r.exp_key)}`,
       created_at: r.created_at,
     };
   });
@@ -2510,12 +3085,137 @@ async function handleGetScreens(db: D1Database, url: URL): Promise<Response> {
   return jsonResponse(
     {
       count: entries.length,
-      epistemic_notice: "In Silico Research Prediction Only — Not Medical Advice",
+      epistemic_notice: "In Silico Fast Logit Screen Prediction Only — Not Full 8,192-Token Verification, Not Wet-Lab Ground Truth, Not Medical Advice",
       entries,
     },
     200,
     { "Cache-Control": "public, max-age=15" }
   );
+}
+
+async function handleGetScreenByKey(db: D1Database, expKey: string): Promise<Response> {
+  const r = await db
+    .prepare("SELECT * FROM screen_entries WHERE exp_key = ?")
+    .bind(expKey)
+    .first<ScreenEntryRow>();
+  if (!r) {
+    return jsonResponse({ ok: false, error: "Fast screen receipt not found" }, 404);
+  }
+  let pathway12: number[] = [];
+  let compactGenes: Record<string, unknown> = { top_up: [], top_down: [] };
+  try { pathway12 = JSON.parse(r.pathway_12_json); } catch { pathway12 = []; }
+  try { compactGenes = JSON.parse(r.compact_genes_json); } catch { compactGenes = { top_up: [], top_down: [] }; }
+  return jsonResponse(
+    {
+      ok: true,
+      in_silico_prediction: true,
+      evidence_tier: "tier1_fast_logit_screen",
+      epistemic_notice: "In Silico Fast Logit Screen Prediction Only (2-step log P(+|g) - log P(-|g)) — Not Full 8,192-Token Verification, Not Wet-Lab Ground Truth, Not Medical Advice",
+      units: "2-step logit difference: log P(+|g) - log P(-|g)",
+      exp_key: r.exp_key,
+      block_id: r.block_id,
+      campaign_id: r.campaign_id ?? null,
+      mode: r.mode,
+      cell_depmap_id: r.cell_depmap_id,
+      cell_name: r.cell_name,
+      drug_name: r.drug_name,
+      pubchem_cid: r.pubchem_cid,
+      dose_um: r.dose_um,
+      pathway_12: pathway12,
+      compact_genes: compactGenes,
+      worker_handle: r.worker_handle,
+      source_credit: r.source_credit,
+      source_license: r.source_license,
+      baseline_id: r.baseline_id ?? null,
+      baseline_sha256: r.baseline_sha256 ?? null,
+      baseline_file_sha256: r.baseline_file_sha256 ?? null,
+      model_sha: r.model_sha ?? null,
+      repeat_count: Number(r.repeat_count ?? 1),
+      receipt_url: `/screen/${encodeURIComponent(r.exp_key)}`,
+      created_at: r.created_at,
+    },
+    200,
+    { "Cache-Control": "public, max-age=30" }
+  );
+}
+
+async function handleRenderScreenReceiptPage(db: D1Database, expKey: string): Promise<Response> {
+  const r = await db
+    .prepare("SELECT * FROM screen_entries WHERE exp_key = ?")
+    .bind(expKey)
+    .first<ScreenEntryRow>();
+  if (!r) {
+    return htmlResponse("<!doctype html><html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:40px;'><h1>Fast Screen Receipt Not Found</h1><p><a href='/map' style='color:#38bdf8;'>Return to /map</a></p></body></html>", 404);
+  }
+  const escHtml = (s: unknown) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  let compactGenes: { top_up?: Array<{ gene?: string; score?: number } | [string, number]>; top_down?: Array<{ gene?: string; score?: number } | [string, number]> } = {};
+  try { compactGenes = JSON.parse(r.compact_genes_json); } catch { compactGenes = {}; }
+  const normList = (arr: Array<{ gene?: string; score?: number } | [string, number]> | undefined) =>
+    (arr || []).slice(0, 25).map((item, i) => {
+      const g = Array.isArray(item) ? item[0] : item.gene;
+      const sc = Array.isArray(item) ? item[1] : item.score;
+      return `<tr><td style="font-family:monospace;color:#94a3b8;">${i + 1}</td><td><strong>${escHtml(g)}</strong></td><td style="font-family:monospace;">${escHtml(sc)}</td></tr>`;
+    }).join("");
+  const runFullUrl = `/run?q=${encodeURIComponent(r.drug_name)}&dataset=tahoe&cell=${encodeURIComponent(r.cell_name)}`;
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fast Screen Receipt: ${escHtml(r.drug_name)} in ${escHtml(r.cell_name)} (${escHtml(r.dose_um)} uM) — VirtualCellAtHome</title>
+  <style>
+    body{margin:0;background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;line-height:1.5;}
+    .wrap{max-width:980px;margin:0 auto;padding:28px 18px;}
+    .card{background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-radius:12px;padding:18px;margin-bottom:16px;}
+    .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.74rem;font-weight:700;border:1px solid rgba(251,191,36,0.55);color:#fbbf24;}
+    .btn{display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:0.86rem;border:1px solid rgba(56,189,248,0.45);color:#38bdf8;margin-right:8px;}
+    .btn-primary{background:#0ea5e9;color:#020617;border-color:#0ea5e9;}
+    table{width:100%;border-collapse:collapse;font-size:0.86rem;}
+    th,td{padding:6px 8px;border-bottom:1px solid rgba(148,163,184,0.14);text-align:left;}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.82rem;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div style="margin-bottom:14px;">
+      <a class="btn" href="/map">&larr; Back to /map</a>
+      <a class="btn btn-primary" href="${runFullUrl}">Promote to Full 8,192-Token Decoder &rarr;</a>
+      <a class="btn" href="/api/screens/${encodeURIComponent(r.exp_key)}">JSON Receipt &#8599;</a>
+    </div>
+    <div class="card" style="border-color:rgba(251,191,36,0.45);">
+      <span class="badge">TIER 1 &middot; IN SILICO FAST LOGIT SCREEN PREDICTION (NOT FULL DECODER, NOT WET-LAB TRUTH)</span>
+      <h1 style="margin:10px 0 6px;font-size:1.5rem;">${escHtml(r.drug_name)} in ${escHtml(r.cell_name)} (${escHtml(r.dose_um)} &mu;M)</h1>
+      <div class="mono" style="color:#94a3b8;">
+        exp_key: ${escHtml(r.exp_key)}<br/>
+        cell_depmap_id: ${escHtml(r.cell_depmap_id)} &middot; pubchem_cid: ${escHtml(r.pubchem_cid ?? "—")} &middot; block_id: ${escHtml(r.block_id ?? "—")} &middot; campaign: ${escHtml(r.campaign_id ?? "—")}<br/>
+        baseline_id: ${escHtml(r.baseline_id ?? "unrecorded")} &middot; baseline_sha256: ${escHtml(r.baseline_sha256 ?? "unrecorded")}<br/>
+        baseline_file_sha256: ${escHtml(r.baseline_file_sha256 ?? "unrecorded")} &middot; model_sha: ${escHtml(r.model_sha ?? "unrecorded")}<br/>
+        worker: @${escHtml(r.worker_handle)} &middot; repeat_count: ${escHtml(r.repeat_count ?? 1)} &middot; created_at: ${escHtml(r.created_at)}
+      </div>
+      <p style="margin:10px 0 0;font-size:0.84rem;color:#cbd5e1;">
+        <strong>Units:</strong> 2-step logit difference (<span class="mono">log P(+|g) - log P(-|g)</span>) scored across single-token human genes. Fast Speedrun predictions are exploratory leads only &mdash; not wet-lab measurements and not medical advice.
+      </p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:1.05rem;color:#34d399;">Top Upregulated Genes (Speedrun)</h2>
+        <table><thead><tr><th>#</th><th>Gene</th><th>Logit &Delta;</th></tr></thead><tbody>${normList(compactGenes.top_up)}</tbody></table>
+      </div>
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:1.05rem;color:#fb7185;">Top Downregulated Genes (Speedrun)</h2>
+        <table><thead><tr><th>#</th><th>Gene</th><th>Logit &Delta;</th></tr></thead><tbody>${normList(compactGenes.top_down)}</tbody></table>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+  return htmlResponse(html, 200, "public, max-age=30");
 }
 
 interface ExternalCollectionPayload {
@@ -3136,7 +3836,10 @@ export default {
       }
       // ---------- REST API ----------
       else if (method === "GET" && path === "/api/blocks") {
-        response = await handleGetBlocks(env.DB);
+        response = await handleGetBlocks(env, url.origin);
+      } else if (method === "GET" && path.startsWith("/api/blocks/")) {
+        const blkId = decodeURIComponent(path.slice("/api/blocks/".length));
+        response = await handleGetBlockById(env.DB, blkId);
       } else if (method === "POST" && path === "/api/blocks/lease") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const res = await handleLeaseBlocks(env, url.origin, body);
@@ -3153,8 +3856,26 @@ export default {
         response = jsonResponse(res.payload, res.status);
       } else if (method === "GET" && path === "/api/screens") {
         response = await handleGetScreens(env.DB, url);
+      } else if (method === "GET" && path.startsWith("/api/screens/")) {
+        const expKey = decodeURIComponent(path.slice("/api/screens/".length));
+        response = await handleGetScreenByKey(env.DB, expKey);
+      } else if (method === "GET" && path.startsWith("/screen/")) {
+        const expKey = decodeURIComponent(path.slice("/screen/".length));
+        response = await handleRenderScreenReceiptPage(env.DB, expKey);
       } else if (method === "GET" && path === "/api/external/memeticist") {
         response = await handleGetExternalMemeticist(env, url);
+      } else if (method === "GET" && path === "/api/di-omics") {
+        if (!env.ASSETS) {
+          response = jsonResponse({ ok: false, error: "Static assets unavailable" }, 503);
+        } else {
+          const assetRes = await env.ASSETS.fetch(new Request(new URL("/assets/data/di_omics_k562_v1.json", url.origin).toString()));
+          response = new Response(assetRes.body, {
+            status: assetRes.status,
+            headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" },
+          });
+        }
+      } else if (method === "GET" && path === "/di-omics") {
+        response = htmlResponse(renderDiOmicsPage(openboundsUrl), 200, "public, max-age=60");
       } else if (method === "POST" && path === "/api/lease") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const res = await handleLease(env.DB, body);

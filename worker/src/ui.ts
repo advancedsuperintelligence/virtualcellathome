@@ -10,6 +10,7 @@ import { renderGuideContent } from "./guide";
 import { renderFindingsContent } from "./findings";
 import { renderPdacPanelContent } from "./pdac";
 import { renderCoopMapContent } from "./map";
+import { renderDiOmicsBenchmarkContent } from "./di_omics";
 
 export interface CampaignRow {
   id: string;
@@ -3872,8 +3873,15 @@ export function renderRunPage(openboundsUrl: string, apiUrl = PUBLIC_API_URL): s
         <!-- STEP 3 -->
         <div style="border-top:1px solid var(--border);padding-top:18px;">
           <h2 style="font-size:1.05rem;margin:0 0 10px;display:flex;align-items:center;">
-            <span class="step-pill">3</span>Instant Wet-Lab &amp; Atlas Check + Create Task
+            <span class="step-pill">3</span>Choose Execution Mode &amp; Create Task
           </h2>
+          <div style="margin-bottom:12px;max-width:520px;">
+            <label for="run-exec-tier">Execution Mode (Single-Drug supports Speedrun or Full)</label>
+            <select id="run-exec-tier">
+              <option value="logit_screen_v1">Speedrun Fast Logit Screen (Tier 1 &middot; ~1.2s on RTX 4090 &middot; live receipt)</option>
+              <option value="full">Full 8,192-Token ExpressionDecoder (Tier 2 &middot; ~30s &middot; full transcriptome)</option>
+            </select>
+          </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
             <button type="submit" class="btn btn-primary" id="btn-create-custom">Check Wet-Lab / Atlas &amp; Create Task</button>
             <span id="run-status" class="mono muted" style="font-size:0.84rem;"></span>
@@ -4233,10 +4241,12 @@ export function renderRunPage(openboundsUrl: string, apiUrl = PUBLIC_API_URL): s
 
           const [dataset, cellContext] = el("run-context").value.split("|");
           const handle = (el("run-handle").value || "").trim();
+          const execTier = el("run-exec-tier") ? el("run-exec-tier").value : "full";
           const payload = {
             dataset,
             cell_context: cellContext,
             mode: currentMode,
+            execution_tier: currentMode === "single_drug" ? execTier : "full",
             drug: el("sd-drug").value.trim(),
             dose: el("sd-dose").value.trim(),
             smiles: currentMode === "drug_combo" ? el("dc-smiles").value.trim() : el("sd-smiles").value.trim(),
@@ -4295,6 +4305,46 @@ export function renderRunPage(openboundsUrl: string, apiUrl = PUBLIC_API_URL): s
                   '<p style="margin:0 0 12px;color:#cbd5e1;font-size:0.90rem;">This exact perturbation is already live in the In Silico Atlas. Open it directly in the Atlas Explorer:</p>' +
                   '<a class="btn btn-primary" href="' + esc(data.atlas_url) + '">Open in Atlas Explorer &rarr;</a>' +
                 '</div>';
+              return;
+            }
+
+            if (data.execution_tier === "logit_screen_v1" && !data.already_published) {
+              st.style.color = "var(--emerald)";
+              st.textContent = "Speedrun request queued (" + data.block_id + ") — tracking real state live...";
+              box.style.display = "block";
+              box.innerHTML =
+                '<div class="card" style="border-color:rgba(52,211,153,0.55);background:rgba(16,185,129,0.08);">' +
+                  '<span class="badge badge-consensus" id="speedrun-req-state" style="margin-bottom:8px;">STATUS: QUEUED</span>' +
+                  '<h3 style="margin:0 0 6px;">' + esc(data.label || data.block_id) + '</h3>' +
+                  '<div class="mono muted" style="font-size:0.80rem;margin-bottom:10px;">Request ID: <strong>' + esc(data.block_id) + '</strong> &middot; Baseline: <strong>' + esc(data.baseline_id || "") + '</strong> &middot; Key: <code>' + esc(data.exp_key || "") + '</code></div>' +
+                  '<div id="speedrun-req-links" style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                    '<a class="btn btn-sm" href="' + esc(data.status_url) + '" target="_blank" rel="noopener">Live Request JSON &#8599;</a>' +
+                    '<a class="btn btn-sm" href="/map">Watch on Live /map &rarr;</a>' +
+                  '</div>' +
+                '</div>';
+              const pollUrl = data.status_url;
+              const pollTimer = setInterval(async () => {
+                try {
+                  const pr = await fetch(pollUrl);
+                  if (!pr.ok) return;
+                  const pd = await pr.json();
+                  const b = pd.block || {};
+                  const badgeEl = el("speedrun-req-state");
+                  if (badgeEl) badgeEl.textContent = "STATUS: " + String(b.status || "queued").toUpperCase();
+                  if (b.status === "done" || (pd.receipts && pd.receipts.length > 0)) {
+                    clearInterval(pollTimer);
+                    const recUrl = (pd.receipts && pd.receipts[0] && pd.receipts[0].receipt_url) || data.receipt_url;
+                    const linksEl = el("speedrun-req-links");
+                    if (linksEl) {
+                      linksEl.innerHTML =
+                        '<a class="btn btn-sm btn-primary" href="' + esc(recUrl) + '">Open Published Fast Receipt &rarr;</a>' +
+                        '<a class="btn btn-sm" href="' + esc(data.api_receipt_url) + '" target="_blank" rel="noopener">Receipt JSON &#8599;</a>' +
+                        '<a class="btn btn-sm" href="/map">View on /map &rarr;</a>';
+                    }
+                    st.textContent = "Speedrun completed! Public receipt ready.";
+                  }
+                } catch (_) {}
+              }, 4000);
               return;
             }
 
@@ -5498,4 +5548,8 @@ export function renderPdacPanelPage(openboundsUrl: string): string {
 
 export function renderCoopMapPage(openboundsUrl: string): string {
   return renderPage({ title: "Live 3-Tier Co-op Search-Space Map", activeNav: "map", openboundsUrl, bodyHtml: renderCoopMapContent() });
+}
+
+export function renderDiOmicsPage(openboundsUrl: string): string {
+  return renderPage({ title: "di-omics K562 20-Knockdown Benchmark", activeNav: "findings", openboundsUrl, bodyHtml: renderDiOmicsBenchmarkContent() });
 }

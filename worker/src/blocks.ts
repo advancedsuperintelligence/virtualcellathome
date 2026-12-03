@@ -40,6 +40,17 @@ export interface BlockRow {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  campaign_id?: string | null;
+  bounty_id?: number | null;
+  dataset?: string | null;
+  baseline_id?: string | null;
+  baseline_asset?: string | null;
+  baseline_sha256?: string | null;
+  baseline_file_sha256?: string | null;
+  dose_um?: number | null;
+  model_revision?: string | null;
+  manifest_sha256?: string | null;
+  drugs_json?: string | null;
 }
 
 export interface ScreenEntryRow {
@@ -58,7 +69,9 @@ export interface ScreenEntryRow {
   source_license: string;
   baseline_id?: string | null;
   baseline_sha256?: string | null;
+  baseline_file_sha256?: string | null;
   model_sha?: string | null;
+  campaign_id?: string | null;
   repeat_count?: number;
   created_at: string;
 }
