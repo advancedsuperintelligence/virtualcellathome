@@ -43,6 +43,7 @@ LOCK_PATH = CLIENT_DIR / ".vcah_worker.lock"
 PAUSE_PATH = CLIENT_DIR / ".vcah_worker.pause"
 HEARTBEAT_PATH = CLIENT_DIR / ".vcah_worker_heartbeat.json"
 OUTBOX_DIR = CLIENT_DIR / ".vcah_outbox"
+PILOT_JOB_PATH = CLIENT_DIR / ".vcah_pilot_job.json"
 
 
 def utc_now() -> str:
@@ -332,6 +333,248 @@ def check_and_run_short_job(
         return {"status": "failed", "task_id": tid, "error": str(exc)}
 
 
+def run_pilot_manifest_if_present(
+    api_base: str,
+    handle: str,
+    gpu_model: str,
+    model_sha: str,
+    model: Any,
+    tokenizer: Any,
+    assets: vw.DatasetAssetCache,
+    gene_tok_cache: dict[str, tuple[list[str], list[int]]],
+    pilot_path: Path = PILOT_JOB_PATH,
+) -> dict[str, Any] | None:
+    """Execute a controlled short Speedrun pilot manifest at a breadth block boundary.
+
+    Never submits into the ordinary CID+dose deduplication path; writes immutable versioned
+    per-arm JSON artifacts keyed by arm_id + prompt_sha256, skipping already-completed arms.
+    """
+    if not pilot_path.exists():
+        return None
+    try:
+        raw_bytes = pilot_path.read_bytes()
+        manifest_sha = hashlib.sha256(raw_bytes).hexdigest()
+        manifest = json.loads(raw_bytes.decode("utf-8"))
+        campaign = str(manifest.get("campaign") or "PILOT").strip()
+        slug = "".join(c.lower() if c.isalnum() else "-" for c in campaign).strip("-")
+        out_dir = Path(manifest.get("output_dir") or (REPO_ROOT / "worker" / "public" / "assets" / "data" / "pilots" / slug))
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        ds = str(manifest.get("dataset") or "tahoe").lower()
+        cell_ctx = str(manifest.get("cell_context") or "A549")
+        cell_depmap = str(manifest.get("cell_depmap_id") or "ACH-000681")
+        dose_prompt = str(manifest.get("dose_prompt") or f"{manifest.get('dose_um', 0.5)} uM")
+        baseline_id = str(manifest.get("baseline_id") or "tahoe-default-a549-v1")
+        baseline_asset = str(manifest.get("baseline_asset") or "/assets/data/tahoe_baseline_0.json")
+        baseline_file_sha = str(manifest.get("baseline_file_sha256") or "")
+        arms = manifest.get("arms") or []
+
+        print(f"[pilot] Starting {campaign} ({len(arms)} arms, batch_size=1, manifest_sha={manifest_sha[:12]})", flush=True)
+
+        # Pre-compile all arm prompts and verify per-drug prompts differ ONLY in SMILES
+        compiled: list[dict[str, Any]] = []
+        by_drug: dict[str, list[dict[str, Any]]] = {}
+        for arm in arms:
+            arm_id = str(arm["arm_id"])
+            drug_name = str(arm["drug_name"])
+            smiles = str(arm["smiles"])
+            smiles_sha = hashlib.sha256(smiles.encode("utf-8")).hexdigest()
+            expected_smiles_sha = str(arm.get("smiles_sha256") or "")
+            if expected_smiles_sha and smiles_sha != expected_smiles_sha:
+                raise ValueError(f"SMILES SHA mismatch for {arm_id}: got {smiles_sha}, expected {expected_smiles_sha}")
+            task_obj: dict[str, Any] = {
+                "id": arm_id,
+                "dataset": ds,
+                "cell_context": cell_ctx,
+                "cell_depmap_id": cell_depmap,
+                "baseline_id": baseline_id,
+                "baseline_asset": baseline_asset,
+                "baseline_file_sha256": baseline_file_sha,
+                "drug": drug_name,
+                "smiles": smiles,
+                "dose": dose_prompt,
+                "pubchem_cid": arm.get("pubchem_cid"),
+                "perturbation": {
+                    "drug": drug_name,
+                    "smiles": smiles,
+                    "dose": dose_prompt,
+                    "pubchem_cid": arm.get("pubchem_cid"),
+                    "baseline_id": baseline_id,
+                    "baseline_asset": baseline_asset,
+                },
+            }
+            full_turn, genes, _ = assets.build_task_turn(task_obj, api_base_url=api_base)
+            if ds not in gene_tok_cache:
+                gene_tok_cache[ds] = resolve_gene_tokens(tokenizer, genes)
+            tok_ids = tokenizer.encode(full_turn, add_special_tokens=False)
+            prompt_sha = hashlib.sha256(full_turn.encode("utf-8")).hexdigest()
+            tok_sha = hashlib.sha256(json.dumps(tok_ids, separators=(",", ":")).encode("utf-8")).hexdigest()
+            rec = {
+                "arm": arm,
+                "arm_id": arm_id,
+                "drug_name": drug_name,
+                "smiles": smiles,
+                "smiles_sha256": smiles_sha,
+                "full_turn": full_turn,
+                "tok_ids": tok_ids,
+                "prompt_sha256": prompt_sha,
+                "token_ids_sha256": tok_sha,
+            }
+            compiled.append(rec)
+            by_drug.setdefault(drug_name, []).append(rec)
+
+        # Verify within each drug that compiled prompt text differs ONLY in the SMILES substring
+        prompt_diff_checks: dict[str, bool] = {}
+        for dname, group in by_drug.items():
+            if len(group) >= 2:
+                base = group[0]
+                all_exact = True
+                for other in group[1:]:
+                    if base["smiles"] not in base["full_turn"] or other["smiles"] not in other["full_turn"]:
+                        all_exact = False
+                        break
+                    replaced = base["full_turn"].replace(base["smiles"], other["smiles"], 1)
+                    if replaced != other["full_turn"]:
+                        all_exact = False
+                        break
+                if not all_exact:
+                    raise RuntimeError(f"Prompt SMILES-only diff assertion FAILED for {dname}")
+                prompt_diff_checks[dname] = True
+
+        valid_genes, valid_gene_ids = gene_tok_cache[ds]
+        index_arms: list[dict[str, Any]] = []
+        for rec in compiled:
+            arm = rec["arm"]
+            arm_id = rec["arm_id"]
+            prompt_sha = rec["prompt_sha256"]
+            fname = f"{arm_id}__{prompt_sha[:12]}.json"
+            fpath = out_dir / fname
+            rel_url = f"/assets/data/pilots/{slug}/{fname}"
+            if fpath.exists():
+                print(f"[pilot] Reusing existing arm output {fname}", flush=True)
+                existing = json.loads(fpath.read_text(encoding="utf-8"))
+                index_arms.append({
+                    "arm_id": arm_id,
+                    "pubchem_cid": arm.get("pubchem_cid"),
+                    "drug_name": rec["drug_name"],
+                    "variant": arm.get("variant"),
+                    "stereochemistry_provenance": existing.get("stereochemistry_provenance"),
+                    "prompt_sha256": prompt_sha,
+                    "token_ids_sha256": rec["token_ids_sha256"],
+                    "artifact_url": rel_url,
+                    "n_genes_scored": existing.get("n_genes_scored"),
+                })
+                continue
+
+            t0 = time.time()
+            # Strictly batch_size = 1 per arm
+            scores_list, _ = vw.score_logit_screen_single_or_batch(
+                model=model,
+                tokenizer=tokenizer,
+                prompt_token_lists=[rec["tok_ids"]],
+                gene_names=valid_genes,
+                gene_token_ids=valid_gene_ids,
+            )
+            elapsed_sec = round(time.time() - t0, 3)
+            g_scores = scores_list[0]
+            sorted_desc = sorted(g_scores.items(), key=lambda kv: (-kv[1], kv[0]))
+            sorted_asc = sorted(g_scores.items(), key=lambda kv: (kv[1], kv[0]))
+            variant = str(arm.get("variant") or "")
+            stereo_prov = (
+                "stereochemistry unspecified (historical manifest)"
+                if variant == "historical"
+                else "PubChem isomeric SMILES"
+                if variant == "pubchem_stereo"
+                else variant
+            )
+            arm_payload = {
+                "schema": "vcah-chemistry-pilot-arm-v1",
+                "campaign": campaign,
+                "manifest_sha256": manifest_sha,
+                "result_key": f"{arm_id}|{prompt_sha[:16]}",
+                "arm_id": arm_id,
+                "pubchem_cid": arm.get("pubchem_cid"),
+                "drug_name": rec["drug_name"],
+                "variant": variant,
+                "stereochemistry_provenance": stereo_prov,
+                "smiles": rec["smiles"],
+                "smiles_sha256": rec["smiles_sha256"],
+                "reference_inchikey": arm.get("reference_inchikey"),
+                "historical_receipt": arm.get("historical_receipt"),
+                "mode": manifest.get("mode") or "logit_screen_v1",
+                "dataset": ds,
+                "cell_context": cell_ctx,
+                "cell_index": manifest.get("cell_index", 0),
+                "cell_depmap_id": cell_depmap,
+                "dose_um": manifest.get("dose_um", 0.5),
+                "dose_prompt": dose_prompt,
+                "baseline_id": baseline_id,
+                "baseline_asset": baseline_asset,
+                "baseline_file_sha256": baseline_file_sha,
+                "model_id": MODEL_ID,
+                "model_sha": model_sha,
+                "tokenizer_name_or_path": getattr(tokenizer, "name_or_path", MODEL_ID),
+                "runtime_precision": "pytorch-bf16",
+                "batch_size": 1,
+                "sampling": False,
+                "gpu_model": gpu_model,
+                "worker_handle": handle,
+                "executed_at": utc_now(),
+                "elapsed_sec": elapsed_sec,
+                "prompt_sha256": prompt_sha,
+                "token_ids_sha256": rec["token_ids_sha256"],
+                "prompt_token_count": len(rec["tok_ids"]),
+                "prompt_smiles_only_diff_verified": bool(prompt_diff_checks.get(rec["drug_name"], False)),
+                "score_units": "2-step signed logit (direct logit_screen_v1)",
+                "n_genes_scored": len(g_scores),
+                "top_up_50": [{"gene": g, "score": round(float(s), 6)} for g, s in sorted_desc[:50]],
+                "top_down_50": [{"gene": g, "score": round(float(s), 6)} for g, s in sorted_asc[:50]],
+                "gene_scores": {g: round(float(s), 6) for g, s in g_scores.items()},
+            }
+            fpath.write_text(json.dumps(arm_payload, separators=(",", ":")), encoding="utf-8")
+            print(
+                f"[pilot] Completed {arm_id} in {elapsed_sec:.2f}s | genes={len(g_scores)} "
+                f"| prompt_sha={prompt_sha[:12]} | top_up={sorted_desc[0][0]}({sorted_desc[0][1]:.3f})",
+                flush=True,
+            )
+            index_arms.append({
+                "arm_id": arm_id,
+                "pubchem_cid": arm.get("pubchem_cid"),
+                "drug_name": rec["drug_name"],
+                "variant": variant,
+                "stereochemistry_provenance": stereo_prov,
+                "prompt_sha256": prompt_sha,
+                "token_ids_sha256": rec["token_ids_sha256"],
+                "artifact_url": rel_url,
+                "n_genes_scored": len(g_scores),
+            })
+
+        index_payload = {
+            "schema": "vcah-chemistry-pilot-index-v1",
+            "campaign": campaign,
+            "bounty_id": 11,
+            "manifest_sha256": manifest_sha,
+            "model_id": MODEL_ID,
+            "model_sha": model_sha,
+            "baseline_id": baseline_id,
+            "baseline_asset": baseline_asset,
+            "baseline_file_sha256": baseline_file_sha,
+            "runtime_precision": "pytorch-bf16",
+            "batch_size": 1,
+            "prompt_smiles_only_diff_verified": prompt_diff_checks,
+            "completed_at": utc_now(),
+            "arms": index_arms,
+        }
+        (out_dir / "index.json").write_text(json.dumps(index_payload, indent=2), encoding="utf-8")
+        done_path = pilot_path.with_suffix(".done.json")
+        pilot_path.replace(done_path)
+        print(f"[pilot] DONE {campaign} -> {out_dir / 'index.json'}", flush=True)
+        return index_payload
+    except Exception as exc:
+        print(f"[pilot] Failed {pilot_path.name}: {exc}", flush=True)
+        return {"status": "failed", "error": str(exc)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Persistent local RTX 4090 service for PDAC-BREADTH-001")
     parser.add_argument("--api-url", default=API_BASE)
@@ -417,6 +660,9 @@ def main() -> None:
             )
             if first_short.get("status") == "completed" and first_short.get("task_id") == pending_short_task_id:
                 pending_short_task_id = None
+            run_pilot_manifest_if_present(
+                args.api_url, args.handle, gpu_model, model_sha, model, tokenizer, assets, gene_tok_cache
+            )
 
         while True:
             if args.max_chunks > 0 and chunks_done >= args.max_chunks:
@@ -636,6 +882,9 @@ def main() -> None:
             )
             if short_res.get("status") == "completed" and short_res.get("task_id") == pending_short_task_id:
                 pending_short_task_id = None
+            run_pilot_manifest_if_present(
+                args.api_url, args.handle, gpu_model, model_sha, model, tokenizer, assets, gene_tok_cache
+            )
 
     finally:
         LOCK_PATH.unlink(missing_ok=True)
