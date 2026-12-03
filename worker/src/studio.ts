@@ -175,11 +175,36 @@ export function renderStudioContent(): string {
           "HLA-A","HLA-B","B2M","STAT1","IRF1","IFIT1","ISG15","CXCL10","MYC"
         ];
 
-        let primaryState = { cell: "PANC-1", drug: "Caffeine", dose: 0.5, fast: null, full: null, wetlab: null };
+        let primaryState = { cell: "PANC-1", drug: "Caffeine", dose: 0.5, fast: null, full: null, wetlab: null, relatedOtherDose: [], fetchError: null };
         let compareState = null;
         let selectedPwIdx = 0;
         let activeEvidenceTab = "fast";
         let wetlabCache = null;
+
+        function parseDoseUm(str) {
+          if (str === null || str === undefined) return null;
+          if (typeof str === "number" && Number.isFinite(str)) return str;
+          const m = String(str).match(/([0-9]+(?:\.[0-9]+)?)\s*(?:u|µ|μ)?m\b/i);
+          return m ? Number(m[1]) : null;
+        }
+
+        function sameDose(a, b) {
+          if (a === null || a === undefined || b === null || b === undefined) return false;
+          const na = Number(a), nb = Number(b);
+          return Number.isFinite(na) && Number.isFinite(nb) && Math.abs(na - nb) < 1e-4;
+        }
+
+        function extractExactSingleDrug(label) {
+          const s = String(label || "").trim();
+          if (!s || /\+/.test(s)) return "";
+          return s
+            .replace(/\s*\([^)]*\)\s*/g, " ")
+            .replace(/\b[0-9]+(?:\.[0-9]+)?\s*(?:u|µ|μ)?m\b/gi, "")
+            .replace(/\b(?:speedrun|v1|v2|tahoe|plate5|dmso|control)\b/gi, "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toLowerCase();
+        }
 
         function normGeneList(arr) {
           return (arr || []).map(function (item) {
@@ -199,35 +224,80 @@ export function renderStudioContent(): string {
         }
 
         async function fetchConditionReceipts(cell, drug, dose) {
-          const [scRes, atlRes] = await Promise.all([
-            fetch("/api/screens?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + "&limit=50").then(function (r) { return r.ok ? r.json() : { entries: [] }; }),
-            fetch("/api/atlas?limit=500").then(function (r) { return r.ok ? r.json() : { tasks: [] }; }),
-          ]);
-          if (!wetlabCache) {
-            wetlabCache = await fetch("/assets/data/wetlab_profiles.json").then(function (r) { return r.ok ? r.json() : { profiles: [] }; }).catch(function () { return { profiles: [] }; });
+          const targetDose = Number(dose);
+          const targetDrug = String(drug || "").trim().toLowerCase();
+          const targetCell = String(cell || "").trim().toUpperCase();
+          const relatedOtherDose = [];
+
+          let scJson, atlJson;
+          try {
+            const [scResp, atlResp] = await Promise.all([
+              fetch("/api/screens?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + "&limit=100"),
+              fetch("/api/atlas?limit=500"),
+            ]);
+            if (!scResp.ok || !atlResp.ok) {
+              return { cell, drug, dose: targetDose, fast: null, full: null, wetlab: null, relatedOtherDose: [], fetchError: "Receipt API returned HTTP " + (!scResp.ok ? scResp.status : atlResp.status) + " — cannot verify gap; please retry." };
+            }
+            scJson = await scResp.json();
+            atlJson = await atlResp.json();
+          } catch (err) {
+            return { cell, drug, dose: targetDose, fast: null, full: null, wetlab: null, relatedOtherDose: [], fetchError: "Network error loading receipts (" + String(err) + ") — cannot verify gap; please retry." };
           }
 
-          const entries = (scRes.entries || []).filter(function (e) {
-            return String(e.cell_name || "").toUpperCase() === cell.toUpperCase() &&
-                   String(e.drug_name || "").toLowerCase() === drug.toLowerCase();
+          if (!wetlabCache) {
+            try {
+              const wr = await fetch("/assets/data/wetlab_profiles.json");
+              wetlabCache = wr.ok ? await wr.json() : { profiles: [] };
+            } catch (_) {
+              wetlabCache = { profiles: [] };
+            }
+          }
+
+          // 1. Exact Fast Speedrun match (exact cell + exact canonical drug name + exact dose; NO fallback to entries[0]!)
+          const sameLineDrugFast = (scJson.entries || []).filter(function (e) {
+            return String(e.cell_name || "").trim().toUpperCase() === targetCell &&
+                   String(e.drug_name || "").trim().toLowerCase() === targetDrug;
           });
-          const fastMatch = entries.find(function (e) { return Math.abs(Number(e.dose_um) - Number(dose)) < 0.001; }) || entries[0] || null;
+          const fastMatch = sameLineDrugFast.find(function (e) { return sameDose(e.dose_um, targetDose); }) || null;
+          sameLineDrugFast.forEach(function (e) {
+            if (!sameDose(e.dose_um, targetDose)) {
+              relatedOtherDose.push({ tier: "Tier 1 Fast", label: e.drug_name + " (" + e.dose_um + " uM)", dose_um: e.dose_um, url: "/screen/" + encodeURIComponent(e.exp_key), studioUrl: "/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(e.drug_name) + "&dose=" + encodeURIComponent(e.dose_um) });
+            }
+          });
 
-          const tasks = atlRes.tasks || atlRes.results || [];
-          const fullMeta = tasks.find(function (t) {
-            const c = String(t.cell_context || "").toUpperCase();
-            const lbl = String(t.label || "").toLowerCase();
-            return c === cell.toUpperCase() && lbl.includes(drug.toLowerCase()) && !lbl.includes("+");
-          }) || null;
-          const fullDetail = fullMeta ? await fetch("/api/atlas/" + encodeURIComponent(fullMeta.id)).then(function (r) { return r.ok ? r.json() : null; }) : null;
+          // 2. Exact Full Decoder match (exact cell + exact single-drug name, no combos/substrings + exact parsed dose)
+          const tasks = atlJson.tasks || atlJson.results || [];
+          const sameLineDrugFull = tasks.filter(function (t) {
+            return String(t.cell_context || "").trim().toUpperCase() === targetCell &&
+                   extractExactSingleDrug(t.label) === targetDrug;
+          });
+          const fullMeta = sameLineDrugFull.find(function (t) { return sameDose(parseDoseUm(t.label), targetDose); }) || null;
+          sameLineDrugFull.forEach(function (t) {
+            const d = parseDoseUm(t.label);
+            if (!sameDose(d, targetDose)) {
+              relatedOtherDose.push({ tier: "Tier 2 Full", label: t.label, dose_um: d, url: "/atlas?task=" + encodeURIComponent(t.id), studioUrl: d != null ? ("/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + "&dose=" + encodeURIComponent(d)) : null });
+            }
+          });
+          let fullDetail = null;
+          if (fullMeta) {
+            const fr = await fetch("/api/atlas/" + encodeURIComponent(fullMeta.id));
+            if (fr.ok) fullDetail = await fr.json();
+          }
 
-          const wetMatch = (wetlabCache.profiles || []).find(function (p) {
-            const c = String(p.cell_context || "").toUpperCase();
-            const k = String(p.perturbation_key || p.label || "").toLowerCase();
-            return c === cell.toUpperCase() && k.includes(drug.toLowerCase());
-          }) || null;
+          // 3. Exact Wet-Lab match (exact cell + exact single-drug name + exact dose)
+          const sameLineDrugWet = (wetlabCache.profiles || []).filter(function (p) {
+            return String(p.cell_context || "").trim().toUpperCase() === targetCell &&
+                   extractExactSingleDrug(p.label || p.perturbation_key) === targetDrug;
+          });
+          const wetMatch = sameLineDrugWet.find(function (p) { return sameDose(parseDoseUm(p.dose || p.label || p.perturbation_key), targetDose); }) || null;
+          sameLineDrugWet.forEach(function (p) {
+            const d = parseDoseUm(p.dose || p.label || p.perturbation_key);
+            if (!sameDose(d, targetDose)) {
+              relatedOtherDose.push({ tier: "Tier 3 Wet-Lab", label: p.label || p.perturbation_key, dose_um: d, url: "/atlas?task=" + encodeURIComponent(p.id), studioUrl: null });
+            }
+          });
 
-          return { cell, drug, dose: Number(dose), fast: fastMatch, full: fullDetail, wetlab: wetMatch };
+          return { cell, drug, dose: targetDose, fast: fastMatch, full: fullDetail, wetlab: wetMatch, relatedOtherDose, fetchError: null };
         }
 
         function renderSchematic() {
@@ -268,19 +338,38 @@ export function renderStudioContent(): string {
           const pw = PATHWAYS[selectedPwIdx] || PATHWAYS[0];
           const fast = primaryState.fast;
           const gapBox = el("st-gap-banner");
-          if (!fast && !primaryState.full && !primaryState.wetlab) {
+          if (primaryState.fetchError) {
+            gapBox.style.display = "block";
+            gapBox.innerHTML =
+              '<div class="card" style="border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.08);padding:12px;">' +
+                '<span class="badge" style="border-color:rgba(244,63,94,0.55);color:var(--rose);margin-bottom:6px;">LOAD ERROR (NOT A VERIFIED GAP)</span>' +
+                '<div style="font-size:0.84rem;margin-bottom:8px;">' + esc(primaryState.fetchError) + '</div>' +
+                '<button type="button" class="btn btn-sm btn-primary" id="btn-st-retry-load">Retry Loading Receipts</button>' +
+              '</div>';
+            const rbtn = el("btn-st-retry-load");
+            if (rbtn) rbtn.addEventListener("click", loadStudio);
+          } else if (!fast && !primaryState.full && !primaryState.wetlab) {
             const contribUrl = "/contribute?cell=" + encodeURIComponent(primaryState.cell) + "&drug=" + encodeURIComponent(primaryState.drug) + "&dose=" + encodeURIComponent(primaryState.dose);
+            const relHtml = (primaryState.relatedOtherDose && primaryState.relatedOtherDose.length)
+              ? '<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.2);font-size:0.78rem;">' +
+                  '<strong style="color:#cbd5e1;">Related Other-Dose Receipts (Not Counted as Exact Match):</strong><ul style="margin:4px 0 0;padding-left:18px;">' +
+                  primaryState.relatedOtherDose.map(function (r) {
+                    return '<li><span class="mono">' + esc(r.tier) + '</span>: ' + esc(r.label) + ' — <a href="' + esc(r.url) + '" style="color:var(--cyan);">Open Receipt</a>' + (r.studioUrl ? (' &middot; <a href="' + esc(r.studioUrl) + '" style="color:var(--emerald);">Switch Studio to ' + esc(r.dose_um) + ' &mu;M &rarr;</a>') : '') + '</li>';
+                  }).join("") +
+                  '</ul></div>'
+              : '';
             gapBox.style.display = "block";
             gapBox.innerHTML =
               '<div class="card" style="border-color:rgba(251,191,36,0.55);background:rgba(251,191,36,0.08);padding:12px;">' +
-                '<span class="badge badge-baseline" style="margin-bottom:6px;">GAP DETECTED</span>' +
+                '<span class="badge badge-baseline" style="margin-bottom:6px;">EXACT-CONDITION GAP</span>' +
                 '<h3 style="margin:0 0 6px;font-size:1.0rem;">No result in our atlas yet</h3>' +
-                '<p class="muted" style="font-size:0.82rem;margin:0 0 10px;">No saved Fast, Full, or Wet-Lab receipt exists yet for <strong>' + esc(primaryState.drug) + '</strong> in <strong>' + esc(primaryState.cell) + '</strong> at <strong>' + esc(primaryState.dose) + ' &mu;M</strong>. Selecting or sharing saved data uses 0 GPU time; click below only if you want to submit work:</p>' +
+                '<p class="muted" style="font-size:0.82rem;margin:0 0 10px;">No exact saved Fast, Full, or Wet-Lab receipt exists yet for <strong>' + esc(primaryState.drug) + '</strong> in <strong>' + esc(primaryState.cell) + '</strong> at <strong>' + esc(primaryState.dose) + ' &mu;M</strong>. Selecting or sharing saved data uses 0 GPU time; click below only if you want to submit work:</p>' +
                 '<div style="display:flex;gap:8px;flex-wrap:wrap;" id="st-gap-actions">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-st-request-speedrun">Request Speedrun on Website Queue</button>' +
                   '<a class="btn btn-sm" href="' + contribUrl + '">Run this on my GPU &rarr;</a>' +
                 '</div>' +
                 '<div id="st-req-live-status" class="mono muted" style="font-size:0.76rem;margin-top:8px;"></div>' +
+                relHtml +
               '</div>';
             const reqBtn = el("btn-st-request-speedrun");
             if (reqBtn) {
@@ -330,16 +419,21 @@ export function renderStudioContent(): string {
           box.style.display = "block";
           const a = primaryState;
           const b = compareState;
+          if (a.fetchError || b.fetchError) {
+            box.innerHTML = '<div class="mono" style="color:var(--rose);">Comparison unavailable due to load error: ' + esc(a.fetchError || b.fetchError) + '</div>';
+            return;
+          }
           const pwA = (a.fast && Array.isArray(a.fast.pathway_12)) ? a.fast.pathway_12 : [];
           const pwB = (b.fast && Array.isArray(b.fast.pathway_12)) ? b.fast.pathway_12 : [];
+          const bothExact = Boolean(a.fast && b.fast);
           const rows = PATHWAYS.map(function (pw) {
             const va = pwA[pw.idx];
             const vb = pwB[pw.idx];
-            const diff = (va != null && vb != null) ? (Number(va) - Number(vb)).toFixed(1) : "—";
+            const diff = (bothExact && va != null && vb != null) ? (Number(va) - Number(vb)).toFixed(1) : "—";
             return '<tr>' +
               '<td><strong>' + esc(pw.name) + '</strong></td>' +
-              '<td class="mono">' + (va != null ? ((Number(va) > 0 ? "+" : "") + Number(va).toFixed(1)) : "No receipt") + '</td>' +
-              '<td class="mono">' + (vb != null ? ((Number(vb) > 0 ? "+" : "") + Number(vb).toFixed(1)) : "No receipt") + '</td>' +
+              '<td class="mono">' + (a.fast && va != null ? ((Number(va) > 0 ? "+" : "") + Number(va).toFixed(1)) : "No exact receipt") + '</td>' +
+              '<td class="mono">' + (b.fast && vb != null ? ((Number(vb) > 0 ? "+" : "") + Number(vb).toFixed(1)) : "No exact receipt") + '</td>' +
               '<td class="mono" style="color:var(--cyan);">' + diff + '</td>' +
             '</tr>';
           }).join("");
