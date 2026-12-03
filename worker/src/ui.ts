@@ -396,6 +396,7 @@ const BASE_CSS = `
    Chrome recedes, evidence glows. All legacy class names preserved.
    ========================================================================== */
 :root {
+  color-scheme: dark;
   /* Canvas & surfaces */
   --bg: #05070d;
   --bg-elev: #0a0e18;
@@ -444,6 +445,8 @@ const BASE_CSS = `
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html, body { overflow-x: clip; }
+.container > *, .card { min-width: 0; max-width: 100%; }
 html, body {
   margin: 0; padding: 0;
   background-color: var(--bg);
@@ -721,9 +724,8 @@ select::-ms-expand { display: none; }
 input:hover, select:hover, textarea:hover { border-color: rgba(148, 163, 184, 0.36); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(76, 196, 255, 0.6); box-shadow: var(--ring); }
 input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent-color: var(--emerald); }
-select { appearance: none !important; -webkit-appearance: none !important; -moz-appearance: none !important; padding-right: 32px !important; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+select { color-scheme: dark; padding-right: 28px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; cursor: pointer; }
+select option { background: #0b101b; color: var(--text); }
 label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 6px; font-weight: 550; }
 .bar-row { display: grid; grid-template-columns: 92px 1fr 72px; align-items: center; gap: 10px; margin: 5px 0; font-family: var(--font-mono); font-size: 0.78rem; }
 .bar-track { height: 8px; background: rgba(148, 163, 184, 0.10); border-radius: 999px; overflow: hidden; }
