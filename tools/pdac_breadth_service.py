@@ -70,42 +70,126 @@ def write_heartbeat(state: dict[str, Any]) -> None:
     tmp.replace(HEARTBEAT_PATH)
 
 
+def _expected_submit_task_ids(payload: dict[str, Any]) -> list[str]:
+    """Extract expected task_id values from a /api/submit request payload."""
+    items = payload.get("submissions")
+    if not isinstance(items, list):
+        items = payload.get("results")
+    if isinstance(items, list):
+        tids = [str(it.get("task_id") or it.get("id") or "").strip() for it in items if isinstance(it, dict)]
+        return [t for t in tids if t]
+    single = str(payload.get("task_id") or payload.get("id") or "").strip()
+    return [single] if single else []
+
+
+def is_submit_response_accepted(endpoint: str, payload: dict[str, Any], resp: Any) -> tuple[bool, str]:
+    """Validate server acknowledgement for both /api/blocks/submit and /api/submit."""
+    if not isinstance(resp, dict):
+        return False, f"Non-dict response: {type(resp).__name__}"
+
+    if endpoint == "/api/submit":
+        results = resp.get("results")
+        if not isinstance(results, list):
+            return False, f"Missing results[] in /api/submit response: {resp}"
+        expected_tids = _expected_submit_task_ids(payload)
+        if not expected_tids:
+            return False, "Cannot verify /api/submit acknowledgement: no task_id in request payload"
+        by_tid: dict[str, dict[str, Any]] = {}
+        for item in results:
+            if isinstance(item, dict) and item.get("task_id"):
+                by_tid[str(item["task_id"])] = item
+        errors: list[str] = []
+        ok_count = 0
+        for tid in expected_tids:
+            res_item = by_tid.get(tid)
+            if not res_item:
+                errors.append(f"{tid}: missing from server results[]")
+            elif res_item.get("ok") is True:
+                ok_count += 1
+            else:
+                errors.append(f"{tid}: {res_item.get('error') or res_item.get('reason') or 'rejected'}")
+        accepted_num = int(resp.get("accepted") or 0)
+        if errors or ok_count < len(expected_tids) or accepted_num < len(expected_tids):
+            detail = "; ".join(errors) if errors else f"accepted={accepted_num} < expected={len(expected_tids)}"
+            return False, detail
+        return True, "ok"
+
+    # Default (/api/blocks/submit and other endpoints returning top-level ok)
+    if resp.get("ok") is True:
+        return True, "ok"
+    return False, str(resp.get("error") or resp.get("reason") or f"ok={resp.get('ok')!r}")
+
+
+def _record_outbox_error(fpath: Path, item: dict[str, Any], err_msg: str) -> None:
+    """Update durable outbox metadata with attempt count and last error without losing payload."""
+    item["attempts"] = int(item.get("attempts") or 0) + 1
+    item["last_attempt_at"] = utc_now()
+    item["last_error"] = err_msg[:500]
+    tmp = fpath.with_suffix(".tmp")
+    tmp.write_text(json.dumps(item), encoding="utf-8")
+    tmp.replace(fpath)
+
+
 def flush_outbox(api_base: str) -> tuple[int, int]:
     """Retry any pending local outbox payloads BEFORE rescoring or leasing new work."""
     OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
     flushed = 0
     failed = 0
     for fpath in sorted(OUTBOX_DIR.glob("*.json")):
+        item: dict[str, Any] | None = None
         try:
             item = json.loads(fpath.read_text(encoding="utf-8"))
             endpoint = item["endpoint"]
             body = item["payload"]
             resp = http_json(f"{api_base}{endpoint}", body)
-            if resp.get("ok"):
+            ok, detail = is_submit_response_accepted(endpoint, body, resp)
+            if ok:
                 fpath.unlink(missing_ok=True)
                 flushed += 1
-                print(f"[outbox] Flushed {fpath.name} -> accepted_new={resp.get('accepted_new')} dup={resp.get('duplicate_replays')}", flush=True)
+                if endpoint == "/api/submit":
+                    print(f"[outbox] Flushed {fpath.name} -> accepted={resp.get('accepted')} results={resp.get('results')}", flush=True)
+                else:
+                    print(f"[outbox] Flushed {fpath.name} -> accepted_new={resp.get('accepted_new')} dup={resp.get('duplicate_replays')}", flush=True)
             else:
                 failed += 1
+                _record_outbox_error(fpath, item, detail)
+                print(f"[outbox] Retained {fpath.name} (not acknowledged): {detail}", flush=True)
         except Exception as exc:
             failed += 1
+            if isinstance(item, dict):
+                try:
+                    _record_outbox_error(fpath, item, str(exc))
+                except Exception:
+                    pass
             print(f"[outbox] Deferred {fpath.name}: {exc}", flush=True)
     return flushed, failed
 
 
 def enqueue_and_submit(api_base: str, endpoint: str, payload: dict[str, Any], tag: str) -> dict[str, Any] | None:
-    """Persist payload to local durable outbox BEFORE uploading; delete only on HTTP 200 ok."""
+    """Persist payload to local durable outbox BEFORE uploading; delete only on verified server acknowledgement."""
     OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:12]
-    fname = f"{int(time.time()*1000)}_{tag}_{digest}.json"
+    safe_tag = "".join(c if (c.isalnum() or c in "-_") else "_" for c in tag)[:64]
+    fname = f"{int(time.time()*1000)}_{safe_tag}_{digest}.json"
     fpath = OUTBOX_DIR / fname
-    fpath.write_text(json.dumps({"endpoint": endpoint, "payload": payload}), encoding="utf-8")
+    record: dict[str, Any] = {
+        "endpoint": endpoint,
+        "payload": payload,
+        "created_at": utc_now(),
+        "attempts": 0,
+        "last_error": None,
+    }
+    fpath.write_text(json.dumps(record), encoding="utf-8")
     try:
         resp = http_json(f"{api_base}{endpoint}", payload)
-        if resp.get("ok"):
+        ok, detail = is_submit_response_accepted(endpoint, payload, resp)
+        if ok:
             fpath.unlink(missing_ok=True)
             return resp
+        _record_outbox_error(fpath, record, detail)
+        print(f"[outbox] Submission not acknowledged (retained in {fpath.name}): {detail}", flush=True)
     except Exception as exc:
+        _record_outbox_error(fpath, record, str(exc))
         print(f"[outbox] Upload failed (preserved in {fpath.name}): {exc}", flush=True)
     return None
 
@@ -138,53 +222,114 @@ def check_and_run_short_job(
     model: Any,
     tokenizer: Any,
     assets: vw.DatasetAssetCache,
-) -> bool:
-    """At chunk boundaries, run at most 1 pending short full-decoder request if queued."""
+    target_task_id: str | None = None,
+    supported_contexts: list[str] | None = None,
+) -> dict[str, Any]:
+    """At chunk boundaries, run at most 1 pending short full-decoder request if queued.
+
+    Returns a dict with status in {'none', 'completed', 'deferred_upload', 'failed'} so the
+    caller can distinguish a deferred upload (persisted in outbox) from a finished task.
+    """
+    lease: dict[str, Any] = {}
+    tasks: list[dict[str, Any]] = []
+    base_lease_req: dict[str, Any] = {
+        "worker_handle": handle,
+        "n": 1,
+        "gpu_model": gpu_model,
+        "model_id": MODEL_ID,
+        "model_sha": model_sha,
+        "client_version": vw.CLIENT_VERSION,
+        "capabilities": ["per_line_baselines_v1"],
+    }
     try:
-        lease = http_json(f"{api_base}/api/lease", {"worker_handle": handle, "gpu_model": gpu_model, "batch_size": 1})
+        if target_task_id:
+            lease = http_json(f"{api_base}/api/lease", {**base_lease_req, "task_id": target_task_id})
+            tasks = lease.get("tasks") or []
+        if not tasks:
+            req = dict(base_lease_req)
+            if supported_contexts:
+                req["supported_contexts"] = supported_contexts
+            lease = http_json(f"{api_base}/api/lease", req)
+            tasks = lease.get("tasks") or []
     except Exception as exc:
         print(f"[short-job] Lease check skipped: {exc}", flush=True)
-        return False
-    tasks = lease.get("tasks") or []
+        return {"status": "failed", "task_id": target_task_id, "error": str(exc)}
+
     if not tasks:
-        return False
+        return {"status": "none", "task_id": None}
+
     task = tasks[0]
-    tid = task.get("id")
+    tid = str(task.get("task_id") or task.get("id") or "unknown")
     print(f"[short-job] Executing 1 pending full-decoder task: {tid} ({task.get('cell_context')})", flush=True)
     t0 = time.time()
     try:
         full_turn, genes, gene_to_idx = assets.build_task_turn(task, api_base_url=api_base)
         tok_ids = tokenizer.encode(full_turn, add_special_tokens=False)
-        gen_text, _ = vw.generate_single_or_batch(
+        temp = float(task.get("temperature", 0.7))
+        max_new = int(task.get("max_new_tokens", 8192))
+        gen_lists, _gen_stats = vw.generate_standard_batch(
             model=model,
             tokenizer=tokenizer,
             prompt_token_lists=[tok_ids],
-            max_new_tokens=8192,
-            temperature=0.7,
+            temperature=temp,
+            max_new_tokens=max_new,
         )
-        raw_out = gen_text[0] if isinstance(gen_text, list) else str(gen_text)
-        packed = vw.pack_stage1_from_generation(raw_out, genes, gene_to_idx)
-        submit_body = {
+        gids = gen_lists[0] if gen_lists else []
+        text = tokenizer.decode(gids, skip_special_tokens=True).strip()
+        up, down, invalid = vw.parse_genes(text, gene_to_idx)
+        stage1_b64, packed_bytes = vw.pack_stage1_b64(up, down, gene_to_idx)
+        attempt_id = vw.make_attempt_id(handle, tid, stage1_b64)
+        elapsed_sec = round(time.time() - t0, 2)
+
+        t_pert = task.get("perturbation") if isinstance(task.get("perturbation"), dict) else {}
+        sub_entry: dict[str, Any] = {
+            "task_id": tid,
+            "attempt_id": attempt_id,
+            "n_up": len(up),
+            "n_down": len(down),
+            "n_invalid": invalid,
+            "packed_bytes": packed_bytes,
+            "stage1_b64": stage1_b64,
+            "top_up": up[:10],
+            "top_down": down[:10],
+            "n_tokens": len(gids),
+            "elapsed_sec": elapsed_sec,
+        }
+        b_id = task.get("baseline_id") or t_pert.get("baseline_id")
+        b_sha = task.get("baseline_sha256") or t_pert.get("baseline_sha256")
+        if b_id:
+            sub_entry["baseline_id"] = b_id
+        if b_sha:
+            sub_entry["baseline_sha256"] = b_sha
+
+        submit_body: dict[str, Any] = {
+            "lease_id": lease.get("lease_id"),
             "worker_handle": handle,
             "gpu_model": gpu_model,
-            "runtime_precision": "pytorch-bf16",
             "model_id": MODEL_ID,
             "model_sha": model_sha,
-            "items": [{
-                "task_id": tid,
-                "lease_id": lease.get("lease_id"),
-                "stage1_int16_gz_b64": packed["stage1_int16_gz_b64"],
-                "top_up_preview": packed["top_up_preview"],
-                "top_down_preview": packed["top_down_preview"],
-                "elapsed_sec": round(time.time() - t0, 2),
-            }],
+            "runtime_precision": "pytorch-bf16",
+            "client_version": vw.CLIENT_VERSION,
+            "submissions": [sub_entry],
         }
         resp = enqueue_and_submit(api_base, "/api/submit", submit_body, f"full_{tid}")
-        print(f"[short-job] Finished {tid} in {time.time()-t0:.1f}s -> {resp}", flush=True)
-        return True
+        if resp is None:
+            print(
+                f"[short-job] Deferred upload for {tid} after {elapsed_sec:.1f}s "
+                f"(up={len(up)} down={len(down)} packed={packed_bytes}B; retained in outbox for retry)",
+                flush=True,
+            )
+            return {"status": "deferred_upload", "task_id": tid, "n_up": len(up), "n_down": len(down)}
+
+        print(
+            f"[short-job] Completed {tid} in {elapsed_sec:.1f}s | up={len(up)} down={len(down)} "
+            f"packed={packed_bytes}B | accepted={resp.get('accepted')} results={resp.get('results')}",
+            flush=True,
+        )
+        return {"status": "completed", "task_id": tid, "response": resp, "n_up": len(up), "n_down": len(down)}
     except Exception as exc:
         print(f"[short-job] Failed {tid}: {exc}", flush=True)
-        return False
+        return {"status": "failed", "task_id": tid, "error": str(exc)}
 
 
 def main() -> None:
@@ -195,6 +340,8 @@ def main() -> None:
     parser.add_argument("--sub-batch", type=int, default=28, help="Checkpoint sub-batch size inside each chunk")
     parser.add_argument("--max-chunks", type=int, default=0, help="0 = run continuously until exhausted/paused")
     parser.add_argument("--idle-sleep", type=int, default=30)
+    parser.add_argument("--short-task-id", default=None, help="Optional prioritized short full-decoder task_id to execute at the next eligible boundary")
+    parser.add_argument("--run-short-first", action="store_true", help="Run 1 eligible short full-decoder task immediately on startup boundary before leasing breadth blocks")
     args = parser.parse_args()
 
     # Singleton lockfile check
@@ -233,6 +380,10 @@ def main() -> None:
         print(f"[service] Loaded {MODEL_ID}@{model_sha} on {gpu_model} in {load_sec}s", flush=True)
 
         assets = vw.DatasetAssetCache()
+        short_supported_contexts = sorted(
+            set(assets.get_supported_contexts()) | {"PANC-1", "MIA PaCa-2", "AsPC-1"}
+        )
+        pending_short_task_id: str | None = args.short_task_id
         gene_tok_cache: dict[str, tuple[list[str], list[int]]] = {}
 
         chunks_done = 0
@@ -251,6 +402,21 @@ def main() -> None:
             "total_accepted_new": 0,
             "active_block_id": None,
         })
+
+        if args.run_short_first:
+            first_short = check_and_run_short_job(
+                args.api_url,
+                args.handle,
+                gpu_model,
+                model_sha,
+                model,
+                tokenizer,
+                assets,
+                target_task_id=pending_short_task_id,
+                supported_contexts=short_supported_contexts,
+            )
+            if first_short.get("status") == "completed" and first_short.get("task_id") == pending_short_task_id:
+                pending_short_task_id = None
 
         while True:
             if args.max_chunks > 0 and chunks_done >= args.max_chunks:
@@ -271,7 +437,7 @@ def main() -> None:
 
             flush_outbox(args.api_url)
 
-            # Lease 1 runnable Speedrun block (auto-advances across /run Speedrun -> PDAC-BREADTH-001 -> A549-BREADTH-002)
+            # Lease 1 runnable Speedrun block (auto-advances across /run Speedrun -> PDAC-BREADTH-001 -> A549-BREADTH-002 -> ...)
             lease_resp = http_json(
                 f"{args.api_url}/api/blocks/lease",
                 {
@@ -291,10 +457,30 @@ def main() -> None:
                     "last_receipt_url": last_receipt_url,
                 })
                 # Check short research job lane while idle
-                ran_short = check_and_run_short_job(args.api_url, args.handle, gpu_model, model_sha, model, tokenizer, assets)
-                if not ran_short:
+                short_res = check_and_run_short_job(
+                    args.api_url,
+                    args.handle,
+                    gpu_model,
+                    model_sha,
+                    model,
+                    tokenizer,
+                    assets,
+                    target_task_id=pending_short_task_id,
+                    supported_contexts=short_supported_contexts,
+                )
+                if short_res.get("status") == "completed":
+                    if short_res.get("task_id") == pending_short_task_id:
+                        pending_short_task_id = None
+                    continue
+                if short_res.get("status") == "deferred_upload":
+                    print(
+                        f"[service] Short job {short_res.get('task_id')} deferred in outbox; "
+                        f"sleeping {args.idle_sleep}s before retry...",
+                        flush=True,
+                    )
+                else:
                     print(f"[service] No runnable Speedrun blocks; sleeping {args.idle_sleep}s...", flush=True)
-                    time.sleep(args.idle_sleep)
+                time.sleep(args.idle_sleep)
                 continue
 
             blk = blocks[0]
@@ -437,7 +623,19 @@ def main() -> None:
             )
 
             # Chunk boundary: execute 1 eligible pending short research job if present, then return to breadth
-            check_and_run_short_job(args.api_url, args.handle, gpu_model, model_sha, model, tokenizer, assets)
+            short_res = check_and_run_short_job(
+                args.api_url,
+                args.handle,
+                gpu_model,
+                model_sha,
+                model,
+                tokenizer,
+                assets,
+                target_task_id=pending_short_task_id,
+                supported_contexts=short_supported_contexts,
+            )
+            if short_res.get("status") == "completed" and short_res.get("task_id") == pending_short_task_id:
+                pending_short_task_id = None
 
     finally:
         LOCK_PATH.unlink(missing_ok=True)
