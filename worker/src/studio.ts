@@ -118,7 +118,7 @@ const lineDescriptions: Record<string,string> = {
   "TOV-21G": "Ovarian cancer with clear-looking cells"
 };
 
-export function renderStudioContent(home = false): string {
+export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): string {
   return `
     <style>
       .studio-shell{display:grid;grid-template-columns:minmax(300px,1.1fr) minmax(320px,1fr);gap:16px;align-items:start;}
@@ -156,6 +156,7 @@ export function renderStudioContent(home = false): string {
       <p>VirtualCellAtHome is an open research project. We pool volunteers’ computing power to predict how human cells respond to drugs and genetic changes. The goal is to help researchers decide which experiments to run next.</p>
       <p>A drug might make a gene more active in a lung cancer cell but have little effect on that same gene in a pancreatic cancer cell. The response can also depend on how much drug is present. Our map lets you compare predictions by drug, cell type, and dose. Volunteers run CellGemma, a model of gene activity, to screen many combinations quickly. We revisit selected results with the full model and compare predictions with lab measurements where available.</p>
       <p>Every published run adds to a <a href="/map">shared map</a>. You can inspect its inputs and results, find a gap, or <a href="/contribute">contribute computing time</a> to explore it.</p>
+      ${homeHeroExtrasHtml}
     </header>` : `<header class="lesson-intro"><h1>Cell Studio</h1><p>Choose a cell, compound and dose to explore a saved prediction.</p></header>`}
     <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
     <section class="card" id="studio-canvas-stage" style="margin-bottom:18px;padding:14px;border-color:rgba(56,189,248,0.48);">

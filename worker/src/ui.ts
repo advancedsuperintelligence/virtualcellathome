@@ -1154,8 +1154,53 @@ export function renderHomePage(
     })
     .join("");
 
+  const homeHeroExtrasHtml = `
+      <div style="margin-top:16px;display:grid;gap:12px;">
+        <div class="stat-strip" aria-label="What we have accomplished so far" style="margin:0;">
+          <div>
+            <div class="stat-label">Fast drug screens live</div>
+            <div class="stat-val" id="home-hero-screens">&mdash;</div>
+            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">5 cancer lines &middot; 3 doses</div>
+          </div>
+          <div>
+            <div class="stat-label">Campaign panels completed</div>
+            <div class="stat-val" id="home-hero-panels">&mdash;</div>
+            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">448-compound cohorts</div>
+          </div>
+          <div>
+            <div class="stat-label">${tip("Full 8K decoder runs", TIPS.IN_SILICO_RUN, true)}</div>
+            <div class="stat-val">${Number(telemetry.published_tasks || 0).toLocaleString("en-US")}</div>
+            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">Official ExpressionDecoder</div>
+          </div>
+          <div>
+            <div class="stat-label">Wet-lab guardrails</div>
+            <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
+            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">CC0-1.0 &middot; 0 wasted lab runs</div>
+          </div>
+        </div>
+        <div class="card" style="padding:14px 16px;border-color:rgba(52,211,153,0.42);background:linear-gradient(135deg,rgba(16,185,129,0.09),rgba(14,165,233,0.07));">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div style="flex:1;min-width:240px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <span class="badge badge-consensus">How to contribute</span>
+                <strong style="font-size:0.96rem;">Donate idle GPU time in 10 seconds &mdash; or request a drug run</strong>
+              </div>
+              <p class="muted" style="margin:0;font-size:0.84rem;max-width:74ch;">
+                <strong>1.</strong> Copy the agent prompt &rarr; <strong>2.</strong> Paste into Claude, Codex, Antigravity, or OpenClaw on any 16+ GB bf16 GPU &rarr; <strong>3.</strong> Your handle &amp; receipts publish live under CC0-1.0.
+              </p>
+            </div>
+            <div class="btn-row" style="margin:0;">
+              <button class="btn btn-primary btn-sm" id="home-hero-copy-prompt" type="button">Copy 10-Sec Agent Prompt</button>
+              <a class="btn btn-sm" href="/contribute">GPU Setup &rarr;</a>
+              <a class="btn btn-sm" href="/run">Request a Run</a>
+              <a class="btn btn-sm" href="/map">Live Map</a>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
   const bodyHtml = `
-    ${renderStudioContent(true)}
+    ${renderStudioContent(true, homeHeroExtrasHtml)}
     <section aria-label="Community contributions">
       <div class="btn-row">
         <a class="btn btn-primary" href="/map">Explore the live map &rarr;</a>
@@ -1313,6 +1358,32 @@ export function renderHomePage(
 
     ${renderWetLabMatrixSection()}
 
+    <!-- 8. LATEST USER & VOLUNTEER ACTIVITY (LIVE FEED AT BOTTOM OF HOME) -->
+    <div class="section-title" id="latest-activity">
+      <span><span class="section-kicker">Live network pulse</span>Latest user &amp; volunteer activity</span>
+      <a href="/contribute">Join the leaderboard &rarr;</a>
+    </div>
+    <section class="card" style="overflow-x:auto;padding:8px 12px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Contributor</th>
+            <th>Mode</th>
+            <th>Condition Screened</th>
+            <th>Cell / Dose</th>
+            <th>Published (UTC)</th>
+          </tr>
+        </thead>
+        <tbody id="home-latest-activity">
+          <tr><td colspan="5" class="muted mono" style="font-size:0.80rem;">Loading latest live receipts&hellip;</td></tr>
+        </tbody>
+      </table>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 6px 4px;border-top:1px solid var(--border);margin-top:8px;font-size:0.82rem;">
+        <span class="muted">Every completed GPU block or requested run appears here immediately under the contributor&rsquo;s public handle.</span>
+        <a class="btn btn-sm btn-primary" href="/contribute">Run on your GPU &rarr;</a>
+      </div>
+    </section>
+
     <script>
       (function () {
         const AGENT_PROMPT = ${JSON.stringify(buildDefaultAgentPrompt()).replace(/</g, "\\u003c")};
@@ -1331,20 +1402,29 @@ export function renderHomePage(
             }
           });
         }
+        wireCopy("home-hero-copy-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-card-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-copy-site-link", SITE_URL, "Copy VirtualCellAtHome URL:");
 
         const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
         fetch("/api/blocks").then((r) => (r.ok ? r.json() : null)).then((d) => {
-          if (d && d.summary && document.getElementById("home-stat-screens")) {
-            document.getElementById("home-stat-screens").textContent = Number(d.summary.total_screen_entries || 0).toLocaleString("en-US");
+          if (d && d.summary) {
+            const totalStr = Number(d.summary.total_screen_entries || 0).toLocaleString("en-US");
+            if (document.getElementById("home-stat-screens")) document.getElementById("home-stat-screens").textContent = totalStr;
+            if (document.getElementById("home-hero-screens")) document.getElementById("home-hero-screens").textContent = totalStr;
           }
         }).catch(() => {});
         fetch("/api/bounties").then((r) => (r.ok ? r.json() : null)).then((d) => {
+          const allTracked = ((d && d.bounties) || []).filter((b) => b.eligible_total);
+          const heroPanels = document.getElementById("home-hero-panels");
+          if (heroPanels && allTracked.length) {
+            const doneCnt = allTracked.filter((b) => b.status === "completed").length;
+            heroPanels.textContent = doneCnt + " / " + allTracked.length;
+          }
           const box = document.getElementById("home-campaigns");
           if (!box) return;
-          const rows = ((d && d.bounties) || []).filter((b) => b.eligible_total).sort((a, b) => {
+          const rows = allTracked.sort((a, b) => {
             const rank = (x) => (x.status === "active" ? 0 : x.status === "completed" ? 2 : 1);
             return rank(a) - rank(b) || Number(b.id) - Number(a.id);
           }).slice(0, 6);
@@ -1364,6 +1444,35 @@ export function renderHomePage(
         }).catch(() => {
           const box = document.getElementById("home-campaigns");
           if (box) box.innerHTML = '<div class="muted" style="padding:16px 0;">Campaign feed unavailable &mdash; <a href="/map">open the map</a>.</div>';
+        });
+        fetch("/api/screens?limit=15").then((r) => (r.ok ? r.json() : null)).then((d) => {
+          const tbody = document.getElementById("home-latest-activity");
+          if (!tbody) return;
+          const items = (d && (d.entries || d.screens)) || [];
+          if (!items.length) {
+            tbody.innerHTML = '<tr><td colspan="5" class="muted">No recent volunteer screens recorded yet &mdash; <a href="/contribute">be the first to contribute</a>.</td></tr>';
+            return;
+          }
+          tbody.innerHTML = items.map((e) => {
+            const handle = String(e.worker_handle || "volunteer");
+            const drug = String(e.drug_name || e.pubchem_cid || "Compound");
+            const cell = String(e.cell_name || e.cell_depmap_id || "Cell");
+            const dose = e.dose_um != null ? (String(e.dose_um) + " \u00b5M") : "";
+            const key = String(e.exp_key || "");
+            const recUrl = key ? ("/screen/" + encodeURIComponent(key)) : "/map";
+            const studioUrl = "/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + (e.dose_um != null ? ("&dose=" + encodeURIComponent(e.dose_um)) : "");
+            const ts = e.created_at ? String(e.created_at).replace("T", " ").slice(0, 16) + " UTC" : "—";
+            return '<tr>' +
+              '<td><a class="mono" href="/a/' + encodeURIComponent(handle) + '">@' + esc(handle) + '</a></td>' +
+              '<td><span class="badge badge-baseline">Speedrun</span></td>' +
+              '<td><a href="' + recUrl + '"><strong>' + esc(drug) + '</strong></a> &middot; <a href="' + studioUrl + '" style="font-size:0.78rem;">Studio</a></td>' +
+              '<td class="mono">' + esc(cell) + (dose ? (' &middot; ' + esc(dose)) : '') + '</td>' +
+              '<td class="mono muted" style="font-size:0.78rem;">' + esc(ts) + '</td>' +
+            '</tr>';
+          }).join("");
+        }).catch(() => {
+          const tbody = document.getElementById("home-latest-activity");
+          if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="muted">Live activity feed unavailable &mdash; <a href="/atlas">open the Atlas</a>.</td></tr>';
         });
       })();
     </script>
