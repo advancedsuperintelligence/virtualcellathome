@@ -1015,6 +1015,17 @@ def score_logit_screen_single_or_batch(
                 "position_ids": position_ids,
                 "use_cache": False,
             }
+            config = getattr(model, "config", None)
+            if getattr(config, "model_type", None) == "gemma4_text":
+                # A prebuilt 4-D mask bypasses Transformers' per-layer mask construction.
+                # Both final tokens occupy the same logical position after the prompt.
+                positions = torch.arange(dual_ids.shape[1], device=dual_ids.device)
+                positions[-1] = positions[-2]
+                outside_window = positions[None, :] <= positions[:, None] - config.sliding_window
+                dual_kwargs["attention_mask"] = {
+                    "full_attention": attn_4d,
+                    "sliding_attention": attn_4d.masked_fill(outside_window, torch.finfo(model_dtype).min),
+                }
             if return_hidden_archive:
                 dual_kwargs["output_hidden_states"] = True
             out_dual = model(**dual_kwargs)

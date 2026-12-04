@@ -376,7 +376,7 @@ export function renderStudioContent(home = false): string {
           "MIA PaCa-2": [{ id: "tahoe-plate5-dmso-ach-000601-v2", label: "Pooled MIA PaCa-2 Vehicle v2 (40 cells · plate-5 DMSO_TF)", short: "MIA PaCa-2 pooled v2 (40c)" }],
           "AsPC-1": [{ id: "tahoe-plate5-dmso-ach-000222-v2", label: "Pooled AsPC-1 Vehicle v2 (40 cells · plate-5 DMSO_TF)", short: "AsPC-1 pooled v2 (40c)" }],
           "A549": [{ id: "tahoe-default-a549-v1", label: "Untreated A549 Cell #0 (Tahoe idx 0 · 95_006_105-lib_1873)", short: "Untreated A549 Cell #0" }],
-          "A-427": [{ id: "tahoe-plate5-dmso-ach-000757-v2", label: "Pooled A-427 Vehicle v2 (40 cells · plate-5 DMSO_TF · baseline prepared / awaiting worker verification)", short: "A-427 pooled v2 (40c)", awaitingWorkerVerification: true }],
+          "A-427": [{ id: "tahoe-plate5-dmso-ach-000757-v2", label: "Pooled A-427 Vehicle v2 (40 cells · plate-5 DMSO_TF)", short: "A-427 pooled v2 (40c)" }],
         };
 
         const descriptions = ${JSON.stringify(lineDescriptions)};
@@ -390,9 +390,6 @@ export function renderStudioContent(home = false): string {
           const line = lineLabel(meta || {name}) + ". ";
           const profiles = RUNNABLE_CONTROLS[name];
           if (!profiles) return line + "Its catalog record is available. To predict a response, the worker needs a verified gene-expression profile from this line before treatment.";
-          if (profiles[0].awaitingWorkerVerification && !(primaryState && primaryState.cell === name && (primaryState.fast || hasFullDecoded()))) {
-            return line + "Its verified starting profile (" + profiles[0].short + ", tahoe-plate5-dmso-ach-000757-v2) is prepared and registered; awaiting first live worker verification receipt (0.5 uM Bisoprolol hemifumarate) before general run requests open.";
-          }
           return line + "The reference for new runs is " + profiles[0].short + ". CellGemma uses starting gene activity and the chosen compound and dose to predict which genes may change.";
         }
         let currentTopic = "cell";
@@ -1125,12 +1122,6 @@ export function renderStudioContent(home = false): string {
             const msg=document.createElement("p");msg.textContent=cellStory(primaryState.cell);
             const link=document.createElement("a");link.textContent="Request support for this cell line";link.href="/feedback?category=dataset&context="+encodeURIComponent(primaryState.cell);
             gapBox.append(msg,link);
-          } else if (RUNNABLE_CONTROLS[primaryState.cell] && RUNNABLE_CONTROLS[primaryState.cell][0].awaitingWorkerVerification && !fast && !primaryState.full && !primaryState.fetchError) {
-            gapBox.style.display="block";gapBox.replaceChildren();
-            const badge=document.createElement("span");badge.className="badge";badge.style.marginBottom="6px";badge.textContent="BASELINE PREPARED · AWAITING WORKER VERIFICATION";
-            const msg=document.createElement("p");msg.textContent=cellStory(primaryState.cell);
-            const link=document.createElement("a");link.textContent="Track A427-BREADTH-005 (#12) in the request queue";link.href="/bounties";
-            gapBox.append(badge,msg,link);
           } else if (primaryState.fetchError) {
             gapBox.style.display = "block";
             gapBox.innerHTML =
@@ -1316,6 +1307,7 @@ export function renderStudioContent(home = false): string {
               body: JSON.stringify({
                 dataset: "tahoe",
                 cell_context: primaryState.cell,
+                baseline_id: el("st-control").value,
                 mode: "single_drug",
                 execution_tier: "logit_screen_v1",
                 drug: primaryState.drug,
