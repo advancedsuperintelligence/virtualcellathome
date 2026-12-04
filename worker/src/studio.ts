@@ -144,7 +144,12 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       .cg-entity-bar .cg-pill-val{color:#047857;font-weight:700;}
       #scene{width:100%;display:block;touch-action:pan-y;outline:none;}
       #scene:focus-visible{outline:3px solid #0284c7;}
-      .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #cbd5e1;background:#ffffff;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.4rem;}
+      .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #cbd5e1;border-left:3px solid transparent;background:#ffffff;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.4rem;transition:border-left-color 0.25s,background-color 0.25s;}
+      @keyframes cgInsFlashLight{0%{background:#e0f2fe;border-left-color:#0284c7;}100%{background:#ffffff;border-left-color:#0284c7;}}
+      @keyframes cgInsFlashDark{0%{background:rgba(56,189,248,0.22);border-left-color:#38bdf8;}100%{background:rgba(11,24,39,0.94);border-left-color:#38bdf8;}}
+      .cg-inspector-box.cg-ins-flash{animation:cgInsFlashLight 0.55s ease-out forwards;}
+      html[data-theme="dark"] .cg-inspector-box.cg-ins-flash{animation:cgInsFlashDark 0.55s ease-out forwards;}
+      @media(prefers-reduced-motion:reduce){.cg-inspector-box.cg-ins-flash{animation:none;border-left-color:#0284c7;}}
       .cg-inspector-box .cg-ins-main{flex:1 1 360px;min-width:0;font-size:0.84rem;line-height:1.45;color:#1e293b;}
       .cg-inspector-box #lesson-title{color:#0369a1;font-weight:700;margin-right:8px;}
       .cg-inspector-box #lesson-text{display:inline;margin:0;color:#334155;}
@@ -416,8 +421,13 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         }
         let currentTopic = "cell";
         let cgCellTargets=[];
+        let cgPulseTopic="", cgPulseAt=0;
         function showTopic(key, gene) {
+          const prevTitle = el("lesson-title") ? el("lesson-title").textContent : "";
+          const prevText = el("lesson-text") ? el("lesson-text").textContent : "";
+          const changedTopic = currentTopic !== key || Boolean(gene);
           currentTopic=key;
+          if (changedTopic) { cgPulseTopic = key; cgPulseAt = performance.now(); }
           const name = el("st-cell").value, drug = el("st-drug").value.trim();
           const stories = {
             cell: [name === "PANC-1" ? "Meet PANC-1" : "Starting cell",name === "PANC-1" && getActiveCanvasTier()==="full" && primaryState.cell===name && primaryState.full?.baseline_id==="tahoe-plate5-dmso-ach-000164-v2" ? "PANC-1 is a pancreatic cancer cell line grown in laboratories. This run starts with 100 vehicle-control cells combined in five groups of 20. The drawing represents their starting gene activity. Select a gene to inspect its predicted change." : cellStory(name),"Choose a cell line","#cell-chooser"],
@@ -434,6 +444,12 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           if(el("lesson-title").textContent!==row[0]) el("lesson-title").textContent=row[0];
           if(el("lesson-text").textContent!==row[1]) el("lesson-text").textContent=row[1];
           const link=el("lesson-link");link.textContent=row[2];link.href=row[3];
+          const insBox = document.querySelector(".cg-inspector-box");
+          if (insBox && (prevTitle !== row[0] || prevText !== row[1])) {
+            insBox.classList.remove("cg-ins-flash");
+            void insBox.offsetWidth;
+            insBox.classList.add("cg-ins-flash");
+          }
           if(el("cg-dose-pill")) el("cg-dose-pill").textContent = (el("st-dose").value || "0.5") + " \u00b5M";
           if(el("cg-ev-pill")) { const at = getActiveCanvasTier(); el("cg-ev-pill").textContent = at === "full" ? "Full" : at === "fast" ? "Speedrun" : "None"; }
           document.querySelectorAll("[data-topic]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.topic===currentTopic)));
@@ -788,9 +804,9 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             return;
           }
           const width = Math.max(300, cgScene.clientWidth || 960), mobile = width < 700;
-          const W = mobile ? 400 : 1120, H = mobile ? 520 : 308;
+          const W = mobile ? 400 : 1120, H = mobile ? 540 : 318;
           const rawH = Math.round((width / W) * H);
-          const h = mobile ? rawH : Math.min(rawH, 324);
+          const h = mobile ? rawH : Math.min(rawH, 332);
           const scale = Math.min(width / W, h / H);
           const offsetX = Math.max(0, (width - W * scale) / 2);
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -809,42 +825,127 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           const outX = mobile ? 205 : 877, outY = mobile ? 392 : y;
           cgCellTargets = [{x:x,y:y,r:r,key:"cell"},{x:outX,y:outY,r:r,key:"genes"}];
           const phase = (cgReduced && cgReduced.matches) ? 0 : time * 0.0008;
+          const pulseElapsed = (cgReduced && cgReduced.matches) ? 9999 : (performance.now() - cgPulseAt);
+          const pulseWave = pulseElapsed >= 0 && pulseElapsed < 440 ? Math.sin((pulseElapsed / 440) * Math.PI) : 0;
+          const topicPulse = (t) => (cgPulseTopic === t ? pulseWave : 0);
+
+          function drawHighlightRing(cx, cy, rad, color, active, p) {
+            if (!active) return;
+            cgCtx.save();
+            cgCtx.beginPath();
+            cgCtx.arc(cx, cy, rad + 6 + p * 8, 0, Math.PI * 2);
+            cgCtx.strokeStyle = color;
+            cgCtx.lineWidth = 2.4 + p * 2.4;
+            cgCtx.globalAlpha = 0.55 + p * 0.45;
+            cgCtx.stroke();
+            cgCtx.restore();
+          }
+
+          const cellScale = 1 + 0.08 * topicPulse("cell");
+          cgCtx.save();
+          if (cellScale !== 1) { cgCtx.translate(x, y); cgCtx.scale(cellScale, cellScale); cgCtx.translate(-x, -y); }
           drawLivingCell(cgCtx, x, y, r, "untreated", phase, 1, pal);
           for (const p of BASELINE_PEARLS) {
             drawAtomSphere(cgCtx, x + Math.cos(p.a) * p.d * r, y + Math.sin(p.a) * p.d * r, 3.2, "#cbd5e1", "#64748b", "#1e293b");
           }
+          drawHighlightRing(x, y, r, isDark ? "#fbbf24" : "#d97706", currentTopic === "cell", topicPulse("cell"));
+          cgCtx.restore();
+
           const mx = mobile ? 75 : 93, my = mobile ? 80 : 114, mr = mobile ? 46 : 52;
           cgCellTargets.push({x:mx,y:my,r:mr,key:"drug"});
           cgMolBox = { x: mx, y: my, r: mr, scale: scale, offsetX: offsetX };
+          const molScale = 1 + 0.14 * topicPulse("drug");
+          cgCtx.save();
+          if (molScale !== 1) { cgCtx.translate(mx, my); cgCtx.scale(molScale, molScale); cgCtx.translate(-mx, -my); }
           cgCtx.beginPath();
           cgCtx.arc(mx, my, mr, 0, Math.PI * 2);
           cgCtx.fillStyle = isDark ? "#0c1c33" : "#eef6ff";
           cgCtx.fill();
-          cgCtx.strokeStyle = isDark ? "#498ee1" : "#3b82f6";
+          cgCtx.strokeStyle = currentTopic === "drug" ? (isDark ? "#38bdf8" : "#0284c7") : (isDark ? "#498ee1" : "#3b82f6");
+          cgCtx.lineWidth = currentTopic === "drug" ? 2.8 : 1.2;
           cgCtx.stroke();
+          cgCtx.lineWidth = 1;
           if (activeMolRecord && activeMolRecord.structure) {
             const is3d = String(activeMolRecord.geometry || "").toLowerCase().indexOf("3d") >= 0;
             draw3DMoleculeInside(cgCtx, mx, my, mr, activeMolRecord.structure, is3d ? cgYaw : 0, is3d ? cgPitch : 0, is3d);
+          } else {
+            cgCtx.fillStyle = isDark ? "#94a3b8" : "#475569";
+            cgCtx.font = "600 11px system-ui, sans-serif";
+            cgCtx.textAlign = "center";
+            cgCtx.fillText("No cached", mx, my - 4);
+            cgCtx.fillText("structure", mx, my + 12);
+          }
+          drawHighlightRing(mx, my, mr, isDark ? "#38bdf8" : "#0284c7", currentTopic === "drug", topicPulse("drug"));
+          cgCtx.restore();
+          if (activeMolRecord && activeMolRecord.structure) {
+            const is3d = String(activeMolRecord.geometry || "").toLowerCase().indexOf("3d") >= 0;
             cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), isDark ? "#93c5fd" : "#0369a1");
             cgCtx.fillStyle = isDark ? "#94a3b8" : "#475569";
             cgCtx.font = "10.5px monospace";
             cgCtx.textAlign = "center";
             cgCtx.fillText(is3d ? "3D conformer" : "2D diagram (flat)", mx, my + mr + 34);
           } else {
-            cgCtx.fillStyle = "#94a3b8";
-            cgCtx.font = "600 11px system-ui, sans-serif";
-            cgCtx.textAlign = "center";
-            cgCtx.fillText("No cached", mx, my - 4);
-            cgCtx.fillText("structure", mx, my + 12);
-            cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), "#94a3b8");
+            cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), isDark ? "#94a3b8" : "#475569");
           }
+
           const midX = mobile ? 203 : 557, midY = mobile ? 242 : y;
           cgCellTargets.push({x:midX,y:midY,r:mobile?56:72,key:"model"});
           const eng = getEngineBoxMetrics(W, H, midX, midY);
+          const modelScale = 1 + 0.06 * topicPulse("model");
+          cgCtx.save();
+          if (modelScale !== 1) { cgCtx.translate(midX, midY); cgCtx.scale(modelScale, modelScale); cgCtx.translate(-midX, -midY); }
           drawCellGemmaEngine(cgCtx, eng, midX, midY, mobile ? midX - 112 : x + r + 8, mobile ? midX + 115 : outX - r - 36, r, time, pal);
+          if (currentTopic === "model") {
+            const pad = 6 + topicPulse("model") * 5;
+            cgCtx.strokeStyle = isDark ? "#38bdf8" : "#0284c7";
+            cgCtx.lineWidth = 2.5 + topicPulse("model") * 2;
+            cgCtx.strokeRect(eng.x - pad, eng.y - pad, eng.w + pad * 2, eng.h + pad * 2);
+            cgCtx.lineWidth = 1;
+          }
+          cgCtx.restore();
+
+          // Highlight Dose (input arrow) or Evidence (output arrows) directly on the canvas
+          if (!mobile && currentTopic === "dose") {
+            const p = topicPulse("dose");
+            const dx = (x + r + 8 + eng.x) / 2;
+            cgCtx.save();
+            cgCtx.fillStyle = isDark ? "rgba(56,189,248,0.22)" : "rgba(2,132,199,0.14)";
+            cgCtx.strokeStyle = isDark ? "#38bdf8" : "#0284c7";
+            cgCtx.lineWidth = 2 + p * 1.5;
+            cgCtx.beginPath();
+            cgCtx.roundRect(dx - 44 - p * 4, y - 34 - p * 2, 88 + p * 8, 24 + p * 4, 12);
+            cgCtx.fill(); cgCtx.stroke();
+            cgCtx.fillStyle = isDark ? "#e0f2fe" : "#0c4a6e";
+            cgCtx.font = "700 11.5px monospace";
+            cgCtx.textAlign = "center";
+            cgCtx.fillText((el("st-dose").value || "0.5") + " µM", dx, y - 18);
+            cgCtx.restore();
+          }
+          if (!mobile && currentTopic === "evidence") {
+            const p = topicPulse("evidence");
+            const ex = (eng.x + eng.w + outX - r - 36) / 2;
+            const at = getActiveCanvasTier();
+            const lbl = at === "full" ? "Tier 2 · Full" : at === "fast" ? "Tier 1 · Fast" : "No receipt";
+            cgCtx.save();
+            cgCtx.fillStyle = isDark ? "rgba(52,211,153,0.22)" : "rgba(5,150,105,0.14)";
+            cgCtx.strokeStyle = isDark ? "#34d399" : "#059669";
+            cgCtx.lineWidth = 2 + p * 1.5;
+            cgCtx.beginPath();
+            cgCtx.roundRect(ex - 52 - p * 4, y - 46 - p * 2, 104 + p * 8, 24 + p * 4, 12);
+            cgCtx.fill(); cgCtx.stroke();
+            cgCtx.fillStyle = isDark ? "#d1fae5" : "#065f46";
+            cgCtx.font = "700 11px monospace";
+            cgCtx.textAlign = "center";
+            cgCtx.fillText(lbl, ex, y - 30);
+            cgCtx.restore();
+          }
+
           const tier = getActiveCanvasTier();
           const after = window.appState.stageMode === "after" && Boolean(tier);
           cgBars = [];
+          const geneScale = 1 + 0.06 * topicPulse("genes");
+          cgCtx.save();
+          if (geneScale !== 1) { cgCtx.translate(outX, outY); cgCtx.scale(geneScale, geneScale); cgCtx.translate(-outX, -outY); }
           if (after) {
             const reveal = (cgReduced && cgReduced.matches) ? 1 : Math.min(1, (time - cgStarted) / 450);
             drawLivingCell(cgCtx, outX, outY, r, "predicted", phase + 1.5, 1, pal);
@@ -877,9 +978,11 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           } else {
             drawBlueprintPlaceholderCell(cgCtx, outX, outY, r, pal);
           }
+          drawHighlightRing(outX, outY, r + 4, isDark ? "#34d399" : "#059669", currentTopic === "genes", topicPulse("genes"));
+          cgCtx.restore();
           const ctrlInfo = RUNNABLE_CONTROLS[primaryState.cell] && RUNNABLE_CONTROLS[primaryState.cell][0];
-          cgCaption(x, y + r + 24, ctrlInfo ? ctrlInfo.short : (primaryState.cell + " (reference)"), isDark ? "#f8c869" : "#b45309");
-          cgCaption(outX, outY + r + 40, after ? ("Predicted (" + (tier === "fast" ? "Speedrun logits" : "Full log1p Δ") + ")") : (tier ? "Awaiting replay" : "No exact receipt"), isDark ? "#71dfcc" : "#047857");
+          cgCaption(x, y + r + 26, ctrlInfo ? ctrlInfo.short : (primaryState.cell + " (reference)"), isDark ? "#f8c869" : "#b45309");
+          cgCaption(outX, outY + r + 68, after ? ("Predicted (" + (tier === "fast" ? "Speedrun logits" : "Full log1p Δ") + ")") : (tier ? "Awaiting replay" : "No exact receipt"), isDark ? "#71dfcc" : "#047857");
           requestAnimationFrame(cgRender);
         }
         if (cgScene) {
