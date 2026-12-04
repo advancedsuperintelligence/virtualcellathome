@@ -1233,27 +1233,48 @@ export function renderHomePage(
     .join("");
 
   const homeHeroExtrasHtml = `
+      <style>
+        .hero-stat-wrap{border:1px solid var(--border);border-radius:12px;background:var(--surface-1);overflow:hidden;}
+        .hero-stat-wrap .stat-strip{margin:0;border:none;border-radius:0;background:transparent;}
+        .hero-stat-tile{cursor:pointer;border-radius:8px;padding:4px 8px;margin:-4px -8px;transition:background-color 0.25s ease,box-shadow 0.25s ease;outline:none;}
+        .hero-stat-tile:hover,.hero-stat-tile:focus-visible,.hero-stat-tile.stat-active{background:rgba(2,132,199,0.08);box-shadow:inset 0 0 0 1px rgba(2,132,199,0.28);}
+        html[data-theme="dark"] .hero-stat-tile:hover,html[data-theme="dark"] .hero-stat-tile:focus-visible,html[data-theme="dark"] .hero-stat-tile.stat-active{background:rgba(56,189,248,0.12);box-shadow:inset 0 0 0 1px rgba(56,189,248,0.34);}
+        .hero-stat-explain{padding:5px 14px;border-top:1px solid var(--border);border-left:3px solid transparent;font-size:0.78rem;line-height:1.4;color:var(--muted);background:var(--surface-2);min-height:1.95rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap;transition:border-left-color 0.35s ease,background-color 0.35s ease;}
+        .hero-stat-explain strong{color:var(--text);}
+        @keyframes statPulseLight{0%{background:var(--surface-2);border-left-color:transparent;}22%{background:#dbeafe;border-left-color:#0284c7;}100%{background:var(--surface-2);border-left-color:#0284c7;}}
+        @keyframes statPulseDark{0%{background:var(--surface-2);border-left-color:transparent;}22%{background:rgba(56,189,248,0.18);border-left-color:#38bdf8;}100%{background:var(--surface-2);border-left-color:#38bdf8;}}
+        @keyframes statTextIn{0%{opacity:0.42;}100%{opacity:1;}}
+        .hero-stat-explain.stat-pulse{animation:statPulseLight 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
+        html[data-theme="dark"] .hero-stat-explain.stat-pulse{animation:statPulseDark 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
+        .hero-stat-explain.stat-pulse .stat-exp-body{animation:statTextIn 0.55s ease-out;}
+        @media(prefers-reduced-motion:reduce){.hero-stat-explain.stat-pulse,.hero-stat-explain.stat-pulse .stat-exp-body{animation:none;border-left-color:#0284c7;}}
+      </style>
       <div style="margin-top:8px;display:grid;gap:8px;">
-        <div class="stat-strip" aria-label="What we have accomplished so far" style="margin:0;">
-          <div>
-            <div class="stat-label">Fast drug screens live</div>
-            <div class="stat-val" id="home-hero-screens">&mdash;</div>
-            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">5 cancer lines &middot; 3 doses</div>
+        <div class="hero-stat-wrap" id="home-hero-stats">
+          <div class="stat-strip" aria-label="What we have accomplished so far">
+            <div class="hero-stat-tile" tabindex="0" data-stat-key="fast">
+              <div class="stat-label">Fast drug screens live</div>
+              <div class="stat-val" id="home-hero-screens">&mdash;</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">5 cancer lines &middot; 3 doses</div>
+            </div>
+            <div class="hero-stat-tile" tabindex="0" data-stat-key="panels">
+              <div class="stat-label">Campaign panels completed</div>
+              <div class="stat-val" id="home-hero-panels">&mdash;</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">448-compound cohorts</div>
+            </div>
+            <div class="hero-stat-tile" tabindex="0" data-stat-key="full8k">
+              <div class="stat-label">${tip("Full 8K decoder runs", TIPS.IN_SILICO_RUN, true)}</div>
+              <div class="stat-val">${Number(telemetry.published_tasks || 0).toLocaleString("en-US")}</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Official ExpressionDecoder</div>
+            </div>
+            <div class="hero-stat-tile" tabindex="0" data-stat-key="wetlab">
+              <div class="stat-label">Wet-lab guardrails</div>
+              <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">CC0-1.0 &middot; 0 wasted lab runs</div>
+            </div>
           </div>
-          <div>
-            <div class="stat-label">Campaign panels completed</div>
-            <div class="stat-val" id="home-hero-panels">&mdash;</div>
-            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">448-compound cohorts</div>
-          </div>
-          <div>
-            <div class="stat-label">${tip("Full 8K decoder runs", TIPS.IN_SILICO_RUN, true)}</div>
-            <div class="stat-val">${Number(telemetry.published_tasks || 0).toLocaleString("en-US")}</div>
-            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Official ExpressionDecoder</div>
-          </div>
-          <div>
-            <div class="stat-label">Wet-lab guardrails</div>
-            <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
-            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">CC0-1.0 &middot; 0 wasted lab runs</div>
+          <div class="hero-stat-explain" id="home-stat-explain" role="status" aria-live="polite">
+            <span class="stat-exp-body">Hover or focus any metric above to see what it measures and how the tiers work together.</span>
           </div>
         </div>
         <div class="card" style="padding:9px 14px;border-color:rgba(52,211,153,0.42);background:linear-gradient(135deg,rgba(16,185,129,0.09),rgba(14,165,233,0.07));">
@@ -1498,6 +1519,31 @@ export function renderHomePage(
         wireCopy("home-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-card-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-copy-site-link", SITE_URL, "Copy VirtualCellAtHome URL:");
+
+        const STAT_DOCS = {
+          fast: ["Fast drug screens (Tier 1 Speedrun)", "Single-pass CellGemma logit scoring across 5 cancer lines (PANC-1, MIA PaCa-2, AsPC-1, A-427, A549) at 3 doses (0.05, 0.5, 5 \u00b5M) \u2014 ~200\u00d7 faster than full generation for rapidly ranking candidate hits."],
+          panels: ["Campaign panels completed", "Structured 448-compound disease cohorts (FDA-approved & PDAC panels) where every drug is screened on the exact same cell line \u00d7 dose grid so rankings are apples-to-apples."],
+          full8k: ["Full 8K decoder runs (Tier 2)", "Full-autoregressive CellGemma runs (up to 8,192 tokens) decoded through Google\u2019s official ExpressionDecoder MLP into exact log1p gene expression deltas on pinned per-line baselines."],
+          wetlab: ["Wet-lab guardrails (Tier 3)", "Published experimental perturbation datasets (Tahoe-100M, Replogle-Nadig, sci-Plex 3, Parse 10M) indexed under CC0-1.0 as ground-truth benchmarks and exclusion guards so volunteer GPUs never recompute already-measured science."],
+        };
+        const statExp = document.getElementById("home-stat-explain");
+        let lastStatKey = "";
+        document.querySelectorAll("#home-hero-stats .hero-stat-tile[data-stat-key]").forEach((tile) => {
+          const key = tile.getAttribute("data-stat-key") || "";
+          function showStat() {
+            const info = STAT_DOCS[key];
+            if (!info || !statExp || lastStatKey === key) return;
+            lastStatKey = key;
+            document.querySelectorAll("#home-hero-stats .hero-stat-tile").forEach((t) => t.classList.toggle("stat-active", t === tile));
+            statExp.innerHTML = '<span class="stat-exp-body"><strong>' + info[0] + ':</strong> ' + info[1] + '</span>';
+            statExp.classList.remove("stat-pulse");
+            void statExp.offsetWidth;
+            statExp.classList.add("stat-pulse");
+          }
+          tile.addEventListener("mouseenter", showStat);
+          tile.addEventListener("focus", showStat);
+          tile.addEventListener("click", showStat);
+        });
 
         const hostedToggle = document.getElementById("home-hosted-toggle");
         const hostedDrawer = document.getElementById("home-hosted-drawer");

@@ -144,12 +144,15 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       .cg-entity-bar .cg-pill-val{color:#047857;font-weight:700;}
       #scene{width:100%;display:block;touch-action:pan-y;outline:none;}
       #scene:focus-visible{outline:3px solid #0284c7;}
-      .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #cbd5e1;border-left:3px solid transparent;background:#ffffff;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.4rem;transition:border-left-color 0.25s,background-color 0.25s;}
-      @keyframes cgInsFlashLight{0%{background:#e0f2fe;border-left-color:#0284c7;}100%{background:#ffffff;border-left-color:#0284c7;}}
-      @keyframes cgInsFlashDark{0%{background:rgba(56,189,248,0.22);border-left-color:#38bdf8;}100%{background:rgba(11,24,39,0.94);border-left-color:#38bdf8;}}
-      .cg-inspector-box.cg-ins-flash{animation:cgInsFlashLight 0.55s ease-out forwards;}
-      html[data-theme="dark"] .cg-inspector-box.cg-ins-flash{animation:cgInsFlashDark 0.55s ease-out forwards;}
-      @media(prefers-reduced-motion:reduce){.cg-inspector-box.cg-ins-flash{animation:none;border-left-color:#0284c7;}}
+      .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #cbd5e1;border-left:3px solid transparent;background:#ffffff;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.4rem;transition:border-left-color 0.35s ease,background-color 0.35s ease;}
+      #st-pathway-panel{border-left:3px solid transparent;padding-left:10px;border-radius:8px;transition:border-left-color 0.35s ease,background-color 0.35s ease;}
+      @keyframes cgInsFlashLight{0%{background:#ffffff;border-left-color:transparent;}22%{background:#dbeafe;border-left-color:#0284c7;}100%{background:#ffffff;border-left-color:#0284c7;}}
+      @keyframes cgInsFlashDark{0%{background:rgba(11,24,39,0.94);border-left-color:transparent;}22%{background:rgba(56,189,248,0.18);border-left-color:#38bdf8;}100%{background:rgba(11,24,39,0.94);border-left-color:#38bdf8;}}
+      @keyframes cgTextSoftIn{0%{opacity:0.42;}100%{opacity:1;}}
+      .cg-inspector-box.cg-ins-flash,#st-pathway-panel.cg-ins-flash{animation:cgInsFlashLight 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
+      html[data-theme="dark"] .cg-inspector-box.cg-ins-flash,html[data-theme="dark"] #st-pathway-panel.cg-ins-flash{animation:cgInsFlashDark 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
+      .cg-inspector-box.cg-ins-flash .cg-ins-main,#st-pathway-panel.cg-ins-flash > *{animation:cgTextSoftIn 0.55s ease-out;}
+      @media(prefers-reduced-motion:reduce){.cg-inspector-box.cg-ins-flash,#st-pathway-panel.cg-ins-flash,.cg-inspector-box.cg-ins-flash .cg-ins-main,#st-pathway-panel.cg-ins-flash > *{animation:none;border-left-color:#0284c7;}}
       .cg-inspector-box .cg-ins-main{flex:1 1 360px;min-width:0;font-size:0.84rem;line-height:1.45;color:#1e293b;}
       .cg-inspector-box #lesson-title{color:#0369a1;font-weight:700;margin-right:8px;}
       .cg-inspector-box #lesson-text{display:inline;margin:0;color:#334155;}
@@ -1241,7 +1244,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             function activate() {
               selectedPwIdx = Number(node.getAttribute("data-pw"));
               renderSchematic();
-              renderPathwayInspector();
+              renderPathwayInspector(true);
             }
             node.addEventListener("click", activate);
             node.addEventListener("keydown", function (ev) {
@@ -1250,7 +1253,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           });
         }
 
-        function renderPathwayInspector() {
+        function renderPathwayInspector(fromClick) {
           const pw = PATHWAYS[selectedPwIdx] || PATHWAYS[0];
           const fast = primaryState.fast;
           const gapBox = el("st-gap-banner");
@@ -1366,6 +1369,14 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
               }).join("") : '<span class="muted" style="font-size:0.80rem;">No markers present in compact receipt for this pathway.</span>') +
             '</div>' +
             (omitted.length ? ('<div style="font-weight:700;font-size:0.78rem;color:#94a3b8;margin-bottom:4px;">Omitted from Compact Receipt (Unavailable, NOT Zero — ' + omitted.length + '):</div><div style="display:flex;flex-wrap:wrap;gap:5px;">' + omitted.map(function (sym) { return '<span class="marker-pill marker-missing">' + esc(sym) + ' (unavailable)</span>'; }).join("") + '</div>') : '');
+          if (fromClick) {
+            const pwPanel = el("st-pathway-panel");
+            if (pwPanel) {
+              pwPanel.classList.remove("cg-ins-flash");
+              void pwPanel.offsetWidth;
+              pwPanel.classList.add("cg-ins-flash");
+            }
+          }
         }
 
         function renderComparePanel() {
