@@ -439,12 +439,15 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         let currentTopic = "cell";
         let cgCellTargets=[];
         let cgPulseTopic="", cgPulseAt=0;
+        let cgTipGene="", cgTipAt=0;
         function showTopic(key, gene) {
           const prevTitle = el("lesson-title") ? el("lesson-title").textContent : "";
           const prevText = el("lesson-text") ? el("lesson-text").textContent : "";
-          const changedTopic = currentTopic !== key || Boolean(gene);
+          const changedEntity = currentTopic !== key;
           currentTopic=key;
-          if (changedTopic) { cgPulseTopic = key; cgPulseAt = performance.now(); }
+          if (changedEntity) { cgPulseTopic = key; cgPulseAt = performance.now(); }
+          if (gene && cgTipGene !== gene.gene) { cgTipGene = gene.gene; cgTipAt = performance.now(); }
+          else if (!gene && key !== "genes") { cgTipGene = ""; }
           const name = el("st-cell").value, drug = el("st-drug").value.trim();
           const stories = {
             cell: [name === "PANC-1" ? "2. Starting cell — PANC-1" : "2. Starting cell — " + name, name === "PANC-1" && getActiveCanvasTier()==="full" && primaryState.cell===name && primaryState.full?.baseline_id==="tahoe-plate5-dmso-ach-000164-v2" ? "PANC-1 is a pancreatic cancer cell line grown in labs. This simulation starts from 100 untreated cells so CellGemma has a clean 'before' snapshot of every gene switch before the medicine arrives." : cellStory(name),"Choose a different cell line","#cell-chooser"],
@@ -988,14 +991,18 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
               cgCtx.stroke();
               cgCtx.lineWidth = 1;
               if (isAct) {
+                const tipEl = g.gene === cgTipGene ? (time - cgTipAt) : 9999;
+                const tipPulse = (cgReduced && cgReduced.matches) || tipEl < 0 || tipEl > 520 ? 0 : Math.sin((tipEl / 520) * Math.PI);
                 cgCtx.beginPath();
-                cgCtx.arc(bar.x2, bar.y2, 11.5, 0, Math.PI * 2);
-                cgCtx.strokeStyle = "#fff";
-                cgCtx.lineWidth = 1.6;
+                cgCtx.arc(bar.x2, bar.y2, 11.5 + tipPulse * 4.5, 0, Math.PI * 2);
+                cgCtx.strokeStyle = isDark ? "#ffffff" : (isPos ? "#047857" : "#be123c");
+                cgCtx.lineWidth = 2 + tipPulse * 1.4;
                 cgCtx.stroke();
                 cgCtx.lineWidth = 1;
               }
-              drawJewelOrb(cgCtx, bar.x2, bar.y2, isAct ? 8.5 : 6.8, isPos, isAct, pal, isPos ? "+" : "−");
+              const tipBoost = isAct && g.gene === cgTipGene && !(cgReduced && cgReduced.matches) && (time - cgTipAt) >= 0 && (time - cgTipAt) <= 520
+                ? Math.sin(((time - cgTipAt) / 520) * Math.PI) * 2.2 : 0;
+              drawJewelOrb(cgCtx, bar.x2, bar.y2, (isAct ? 8.8 : 6.8) + tipBoost, isPos, isAct, pal, isPos ? "+" : "−");
             });
           } else {
             drawBlueprintPlaceholderCell(cgCtx, outX, outY, r, pal);

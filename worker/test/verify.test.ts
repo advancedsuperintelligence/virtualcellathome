@@ -81,6 +81,7 @@ import {
   renderContributePage,
   renderCoopMapPage,
   renderCoveragePage,
+  renderDeskPage,
   renderDrugPage,
   renderFeedbackPage,
   renderFindingsPage,
@@ -91,6 +92,8 @@ import {
   renderProfilePage,
   renderRunPage,
 } from "../src/ui";
+
+import { formatGpuWithAgent } from "../src/desk";
 
 // Synthetic unit-test fixtures (strictly in test/, never seeded into production D1)
 const TEST_HDACI_ENTRIES: Stage1GeneEntry[] = [
@@ -1474,6 +1477,35 @@ async function runTests() {
   assert.ok(extJson.counts?.screened_offpatent_compounds >= 2000, "Must import >=2,000 screened off-patent compounds");
   assert.ok(homeHtmlCheck.includes('href="/map"') && homeHtmlCheck.includes("1,980 Drugs/Hr"), "Homepage must link to /map and show real measured RTX 4090 fast-screen throughput");
   console.log(`[PASS] 3-Tier Live Co-op Map (/map), @TheMemeticist CC BY 4.0 Import (${extJson.counts.screened_offpatent_compounds} drugs) & Mission Homepage`);
+
+  // 21. Hardware-Aware Multi-Platform Local Compute (detect_hardware.py, speedrun_portable.py, /contribute matrix, /llms.txt)
+  assert.ok(agentPrompt.includes("python client/detect_hardware.py"), "Agent prompt must instruct running detect_hardware.py FIRST");
+  assert.ok(agentPrompt.includes("client/speedrun_portable.py") && agentPrompt.includes("--canary-only"), "Agent prompt must document portable Speedrun canary");
+  assert.ok(agentPrompt.includes("/api/hosted-run"), "Agent prompt must document No-GPU /api/hosted-run fallback");
+
+  assert.ok(contribHtml.includes("Hardware Capability Matrix"), "/contribute must include Hardware Capability Matrix table");
+  for (const tierId of ["cuda_24gb_plus", "cuda_16gb_to_23gb", "apple_silicon_16gb_plus", "cpu_16gb_plus", "no_local_ml_hardware"]) {
+    assert.ok(contribHtml.includes(tierId), `/contribute Hardware Capability Matrix must list tier ${tierId}`);
+  }
+  assert.ok(contribHtml.includes("Needs Community Tester"), "/contribute must display Needs Community Tester badge for MLX & CPU beta");
+  assert.ok(contribHtml.includes("client/detect_hardware.py") && contribHtml.includes("client/speedrun_portable.py"));
+  assert.ok(contribHtml.includes('href="/feedback"'), "/contribute must invite Mac/CPU testers to report back via /feedback");
+
+  assert.ok(llmsTxt.includes("python client/detect_hardware.py"), "/llms.txt must instruct running detect_hardware.py FIRST");
+  assert.ok(llmsTxt.includes("client/speedrun_portable.py") && llmsTxt.includes("/api/hosted-run"));
+  assert.ok(llmsTxt.includes("apple_silicon_16gb_plus") && llmsTxt.includes("cpu_16gb_plus") && llmsTxt.includes("no_local_ml_hardware"));
+  console.log(`[PASS] Hardware-Aware Multi-Platform Local Compute (5-Tier Matrix, detect_hardware.py, speedrun_portable.py & Needs Community Tester)`);
+
+  // 22. LeftToSolve-Compatible Biology Problem Desk (/desk, /api/desk/*), agent_client credit & OpenBounds removal
+  const deskHtml = renderDeskPage();
+  assert.ok(deskHtml.includes("Open Biology Problem Desk") && deskHtml.includes("/api/desk/next") && deskHtml.includes("/api/desk/note"));
+  assert.ok(deskHtml.includes("Zero Duplicate Science") && deskHtml.includes("Strict 3-Tier Provenance"));
+  assert.ok(!deskHtml.includes("OpenBounds") && !homeHtml.includes("OpenBounds"), "OpenBounds nav link must be removed site-wide");
+  assert.ok(homeHtml.includes('href="/desk"'), "Homepage and top nav must link to /desk");
+  assert.equal(formatGpuWithAgent("RTX 4090", "Claude Code", "Unknown"), "RTX 4090 · Claude Code");
+  assert.equal(formatGpuWithAgent("RTX 4090 · Claude Code", "Claude Code", "Unknown"), "RTX 4090 · Claude Code");
+  assert.ok(llmsTxt.includes("/api/desk/next") && "/api/desk/next" in openapi.paths);
+  console.log(`[PASS] LeftToSolve-Compatible Problem Desk (/desk, /api/desk/*, teamNotes, agent_client credit & OpenBounds removal)`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

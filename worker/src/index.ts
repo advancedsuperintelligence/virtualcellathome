@@ -52,6 +52,14 @@ import {
 import { scorePathwayFingerprint } from "./pathways";
 import { ensureSeeded } from "./seed";
 import {
+  buildDeskSnapshot,
+  formatGpuWithAgent,
+  handleDeskNext,
+  handleDeskNote,
+  handleDeskProblemDetail,
+  handleDeskRelease,
+} from "./desk";
+import {
   BountyRow,
   CampaignRow,
   ContributorRow,
@@ -69,6 +77,7 @@ import {
   renderContributePage,
   renderCoopMapPage,
   renderCoveragePage,
+  renderDeskPage,
   renderDiOmicsPage,
   renderDrugPage,
   renderFeedbackPage,
@@ -1191,7 +1200,7 @@ async function handleSubmit(
   body: Record<string, unknown>
 ): Promise<{ status: number; payload: Record<string, unknown> }> {
   const handle = typeof body.worker_handle === "string" ? body.worker_handle.trim() : "";
-  const gpuModel = typeof body.gpu_model === "string" && body.gpu_model.trim() ? body.gpu_model.trim().slice(0, 80) : "Unknown GPU";
+  const gpuModel = formatGpuWithAgent(body.gpu_model, body.agent_client, "Unknown GPU");
   const modelSha = typeof body.model_sha === "string" && body.model_sha.trim() ? body.model_sha.trim().slice(0, 64) : "cellgemma-bf16";
   const defaultRuntimePrecision = normalizeRuntimePrecision(body.runtime_precision);
 
@@ -4352,18 +4361,28 @@ export function buildLlmsTxt(origin: string): string {
 - GET /api/info/drug/{name} — Edge-cached (30d) NIH PubChem drug description & molecular properties (0 bytes D1 storage).
 - GET /api/bounties | POST /api/bounties — List or nominate panels (checked against 10-dataset wet-lab exclusion_index).
 - POST /api/custom-task — Strictly validates canonical drug + CanonicalSMILES (FDA catalog / NIH PubChem) and HGNC gene symbols (auto-resolving aliases like P53 -> TP53), checks 10 wet-lab datasets + Published Atlas, and queues unmeasured custom experiments (+5 pts on publish vs +25 pts for Frontier Priority Queue).
+- POST /api/hosted-run — No-GPU Google Space hosted fallback for upstream A549 (<= 1,024 tokens, runtime_precision: hosted-zerogpu-1024tok). Use when local machine has < 16 GB RAM / no supported ML GPU or for quick A549 previews.
+- GET /desk | GET /api/desk | POST /api/desk/next | POST /api/desk/note | POST /api/desk/release — LeftToSolve-compatible Biology Problem Desk with live finite countdown, hardware-matched problem leasing, shared teamNotes handoffs, and optional agent_client credit alongside @handle + GPU.
 - POST /api/feedback — Submit bug report, feature request, dataset/decoder request, or biological anomaly (rate-limited).
 - POST /api/lease — Lease up to 50 queued Full Stage 1+2 tasks (Frontier Priority Queue first, then custom-* tasks). Already-published tasks are skipped so GPUs focus 100% on unmapped biology.
-- POST /api/submit — Batch upload of packed Stage-1 receipts (optional runtime_precision: pytorch-bf16 | mlx-8bit-ple-safe | llamacpp-q8-bf16ffn | other-unbenchmarked, default pytorch-bf16). Every valid single GPU run is immediately published live to /atlas and awards +25 pts (Frontier) or +5 pts (custom-*) immediately — no multi-GPU wait.
+- POST /api/submit — Batch upload of packed Stage-1 receipts (optional runtime_precision: pytorch-bf16 | mlx-8bit-ple-safe | llamacpp-q8-bf16ffn | hosted-zerogpu-1024tok | other-unbenchmarked, default pytorch-bf16). Every valid single GPU run is immediately published live to /atlas and awards +25 pts (Frontier) or +5 pts (custom-*) immediately — no multi-GPU wait.
+
+## Hardware-Aware Pre-Flight Check (Run FIRST Before Any Heavy Downloads)
+- EVERY AI coding agent MUST run \`python client/detect_hardware.py\` (or \`--json\`, zero GPU memory allocation) FIRST and tell the user in plain English which capabilities their machine unlocks BEFORE downloading multi-GB model weights:
+  - cuda_24gb_plus (NVIDIA CUDA >= 24 GB VRAM, pytorch-bf16, VERIFIED): Full capabilities — Tier 1 Speedrun (Batch=4, ~1,980 drugs/hr), Tier 2 Full 8K Decoder, custom baselines & PDAC panels via client/virtualcell_worker.py.
+  - cuda_16gb_to_23gb (NVIDIA CUDA 16-23 GB VRAM, pytorch-bf16, VERIFIED): Tier 1 Speedrun (Batch=1-2) + Tier 2 Full 8K Decoder (Batch=1-2) via client/virtualcell_worker.py.
+  - apple_silicon_16gb_plus (Apple Silicon >= 16 GB unified RAM, mlx-8bit-ple-safe, COMMUNITY BETA — NEEDS FIRST MAC TESTER): Tier 1 Speedrun via \`python client/speedrun_portable.py --backend mlx --canary-only\` (+ optional slower Tier 2 Full 8K); report Panobinostat 0.5 uM (A549) parity vs pytorch-bf16 at ${origin}/feedback.
+  - cpu_16gb_plus (CPU >= 16 GB RAM, llamacpp-q8-bf16ffn, COMMUNITY BETA — NEEDS FIRST CPU TESTER): Tier 1 Speedrun small blocks / single runs (~15-45s/drug) via \`python client/speedrun_portable.py --backend llamacpp --model-path <GGUF> --canary-only\` + No-GPU Google Space hosted runs (A549, <=1,024 tok via POST /api/hosted-run); report parity at ${origin}/feedback.
+  - no_local_ml_hardware (< 16 GB RAM & no supported GPU, hosted-zerogpu-1024tok, NO-GPU FALLBACK): Do NOT download weights; use POST /api/hosted-run (A549, <=1,024 tok), submit run requests at ${origin}/run, or run on free Kaggle/Colab GPUs.
 
 ## 2-Tier Fast Logit Screen & User-Side Packing
-- Tier A (Fast Logit Screen, 2-Step): Lease disjoint 250-drug cell-line blocks via POST /api/blocks/lease, pack Top 50 UP + Top 50 DOWN + pathway markers + 12-gauge pathway scores locally with client/pack_screen_block.py (schema: ${LOGIT_SCREEN_SCHEMA}), and upload via POST /api/blocks/submit.
+- Tier A (Fast Logit Screen, 2-Step): Lease disjoint 250-drug cell-line blocks via POST /api/blocks/lease, pack Top 50 UP + Top 50 DOWN + pathway markers + 12-gauge pathway scores locally with client/pack_screen_block.py (schema: ${LOGIT_SCREEN_SCHEMA}), and upload via POST /api/blocks/submit. Use client/virtualcell_worker.py --mode logit-screen on NVIDIA CUDA, or client/speedrun_portable.py (--backend mlx | llamacpp, Community Beta) on Apple Silicon / CPU.
 - Tier B (Full 8,192-Token Stage 1+2): Lease single tasks via POST /api/lease and upload ~8 KB packed signed-int16 gzip receipts via POST /api/submit.
 
 ## Verified Volunteer Runtimes (NVIDIA · Apple Silicon Mac · Windows llama.cpp)
-- NVIDIA CUDA (pytorch-bf16): Official client/virtualcell_worker.py (use_kernels=False, Batch=4 + lossless sign-spec, or --mode logit-screen at 3,038 sims/hr).
-- Apple Silicon Mac (mlx-8bit-ple-safe): Must use PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in bf16, e.g. pratikgx/cellgemma-e4b-MLX-8bit) + pass startup MYC single-token canary.
-- Windows/CPU/Vulkan llama.cpp (llamacpp-q8-bf16ffn): Must retype the ~20k gene tokens to USER_DEFINED (preventing MYC subword splitting) and keep ffn_down in bf16 (preventing Q8_0 NaNs after ~25 tokens).
+- NVIDIA CUDA (pytorch-bf16, VERIFIED): Official client/virtualcell_worker.py (use_kernels=False, Batch=4 + lossless sign-spec, or --mode logit-screen at 3,038 sims/hr).
+- Apple Silicon Mac (mlx-8bit-ple-safe, COMMUNITY BETA — Needs Community Tester): Portable client/speedrun_portable.py --backend mlx; must use PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in bf16, e.g. pratikgx/cellgemma-e4b-MLX-8bit) + pass startup MYC single-token canary.
+- Windows/CPU/Vulkan llama.cpp (llamacpp-q8-bf16ffn, COMMUNITY BETA — Needs Community Tester): Portable client/speedrun_portable.py --backend llamacpp; must retype the ~20k gene tokens to USER_DEFINED (preventing MYC subword splitting) and keep ffn_down in bf16 (preventing Q8_0 NaNs after ~25 tokens).
 - Attribution Rule: External dataset imports always ask the contributor's preferred handle and default to their X (Twitter) handle.
 
 ## Empirically Proven RTX 4090 Speedup & Reliability Rules (google/cellgemma-e4b)
@@ -4508,7 +4527,11 @@ export function buildOpenApiSpec(origin: string): Record<string, unknown> {
         },
       },
       "/api/lease": { post: { summary: "Claim a batch micro-lease of queued tasks (1..50 tasks or specific task_id)", responses: { "200": { description: "Leased tasks" } } } },
-      "/api/submit": { post: { summary: "Upload packed Stage-1 receipts — immediately publishes live to /atlas and awards points", responses: { "200": { description: "Submission receipts" } } } },
+      "/api/submit": { post: { summary: "Upload packed Stage-1 receipts — immediately publishes live to /atlas and awards points (optional agent_client credit)", responses: { "200": { description: "Submission receipts" } } } },
+      "/api/desk": { get: { summary: "Live Biology Problem Desk countdown, claimable tickets, and recent teamNotes", responses: { "200": { description: "Problem desk snapshot" } } } },
+      "/api/desk/next": { post: { summary: "LeftToSolve-compatible lease for next open Biology problem matching agent hardware_tier + prior teamNotes", responses: { "200": { description: "Leased problem + teamNotes" } } } },
+      "/api/desk/note": { post: { summary: "Post a teamNotes handoff/finding note on any Biology desk problem", responses: { "201": { description: "Created note" } } } },
+      "/api/desk/release": { post: { summary: "Cleanly release an active desk lease with optional reason note", responses: { "200": { description: "Release confirmation" } } } },
       "/mcp": { post: { summary: `Streamable HTTP MCP (${MCP_PROTOCOL_VERSION})`, responses: { "200": { description: "JSON-RPC 2.0 response" } } } },
     },
   };
@@ -4940,6 +4963,27 @@ export default {
         response = htmlResponse(renderDiOmicsPage(openboundsUrl), 200, "public, max-age=60");
       } else if (method === "GET" && path === "/studio") {
         response = htmlResponse(renderStudioPage(openboundsUrl), 200, "public, max-age=60");
+      } else if (method === "GET" && path === "/desk") {
+        response = htmlResponse(renderDeskPage(openboundsUrl, url.origin), 200, "public, max-age=30");
+      } else if (method === "GET" && path === "/api/desk") {
+        const snap = await buildDeskSnapshot(env.DB);
+        response = jsonResponse({ ok: true, ...snap }, 200, { "Cache-Control": "no-store" });
+      } else if (method === "GET" && path.startsWith("/api/desk/problem/")) {
+        const pid = decodeURIComponent(path.slice("/api/desk/problem/".length));
+        const res = await handleDeskProblemDetail(env.DB, pid);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/desk/next") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleDeskNext(env.DB, url.origin, body);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/desk/note") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleDeskNote(env.DB, body);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/desk/release") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleDeskRelease(env.DB, body);
+        response = jsonResponse(res.payload, res.status);
       } else if (method === "POST" && path === "/api/lease") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const res = await handleLease(env.DB, body);

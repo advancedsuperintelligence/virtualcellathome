@@ -392,10 +392,18 @@ export function validateLogitScreenPayload(
     return { ok: false, error: "Invalid worker_handle (alphanumeric, -, _, max 39 chars)" };
   }
 
-  const gpuModel =
+  const rawGpu =
     typeof body.gpu_model === "string" && body.gpu_model.trim()
-      ? body.gpu_model.trim().slice(0, 80)
+      ? body.gpu_model.trim().slice(0, 64)
       : "Fast Logit Screen";
+  const agentClient =
+    typeof body.agent_client === "string" && body.agent_client.trim()
+      ? body.agent_client.trim().slice(0, 32)
+      : "";
+  const gpuModel =
+    agentClient && !rawGpu.toLowerCase().includes(agentClient.toLowerCase())
+      ? `${rawGpu} · ${agentClient}`.slice(0, 80)
+      : rawGpu.slice(0, 80);
   const blockId =
     typeof body.block_id === "string" && body.block_id.trim()
       ? body.block_id.trim().slice(0, 80)

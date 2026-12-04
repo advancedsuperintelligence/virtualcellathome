@@ -12,6 +12,7 @@ import { renderPdacPanelContent } from "./pdac";
 import { renderCoopMapContent } from "./map";
 import { renderDiOmicsBenchmarkContent } from "./di_omics";
 import { renderStudioContent } from "./studio";
+import { renderDeskContent } from "./desk";
 
 export interface CampaignRow {
   id: string;
@@ -1039,24 +1040,29 @@ export function renderBadgeGridHtml(
 
 export function buildDefaultAgentPrompt(apiUrl = PUBLIC_API_URL): string {
   return [
-    `Connect to VirtualCellAtHome (${apiUrl}) and run a volunteer GPU batch on my local 16+ GB bf16 GPU:`,
-    `1. Ask me for my volunteer handle (or use a clean public handle, no PII).`,
-    `2. Lease a priority batch of 4 tasks via POST ${apiUrl}/api/lease (or run the official runner: python client/virtualcell_worker.py --api-url ${apiUrl} --handle <HANDLE> --batch-size 4).`,
-    `3. Run google/cellgemma-e4b locally with empirically proven RTX 4090 settings:`,
+    `Connect to VirtualCellAtHome (${apiUrl}) and help me contribute local compute or run virtual-cell experiments:`,
+    `1. FIRST, run \`python client/detect_hardware.py\` (zero GPU memory allocation, zero downloads) before downloading any multi-GB model weights, and explain to me in plain English which capabilities my hardware unlocks (and what it cannot run locally):`,
+    `   - NVIDIA CUDA >= 24 GB (cuda_24gb_plus, VERIFIED): Full capabilities — Tier 1 Speedrun (Batch=4, ~1,980 drugs/hr, pytorch-bf16), Tier 2 Full 8K Decoder (pytorch-bf16), and custom baselines & PDAC panels.`,
+    `   - NVIDIA CUDA 16-23 GB (cuda_16gb_to_23gb, VERIFIED): Tier 1 Speedrun (Batch=1-2, pytorch-bf16) + Tier 2 Full 8K Decoder (pytorch-bf16).`,
+    `   - Apple Silicon >= 16 GB unified RAM (apple_silicon_16gb_plus, COMMUNITY BETA — NEEDS FIRST MAC TESTER): Run \`python client/speedrun_portable.py --backend mlx --canary-only\` (mlx-8bit-ple-safe) first to verify Panobinostat 0.5 uM (A549) parity against pytorch-bf16 and report results at ${apiUrl}/feedback.`,
+    `   - CPU >= 16 GB RAM (cpu_16gb_plus, COMMUNITY BETA — NEEDS FIRST CPU TESTER): Run \`python client/speedrun_portable.py --backend llamacpp --model-path <GGUF> --canary-only\` (llamacpp-q8-bf16ffn, ~15-45s/drug) and report parity at ${apiUrl}/feedback, or use No-GPU Google Space hosted runs (A549, <=1,024 tok via POST ${apiUrl}/api/hosted-run).`,
+    `   - < 16 GB RAM & no supported GPU (no_local_ml_hardware): Do NOT download weights; offer No-GPU Google Space hosted runs (A549, <=1,024 tok via POST ${apiUrl}/api/hosted-run), submitting requests at ${apiUrl}/run, or running on free Kaggle/Colab GPUs.`,
+    `2. Ask me for my volunteer handle (or use a clean public handle, no PII) and confirm which workload to run.`,
+    `3. On verified 16+ GB NVIDIA CUDA GPUs, lease a priority batch of 4 tasks via POST ${apiUrl}/api/lease (or run the official runner: python client/virtualcell_worker.py --api-url ${apiUrl} --handle <HANDLE> --batch-size 4) using empirically proven RTX 4090 settings:`,
     `   - Use Batch=4 (~18.2 GB VRAM, ~4x speedup) or Batch=8 (~20.9 GB VRAM, ~7.4x speedup) — avoid Batch=1 (~15 tok/s).`,
     `   - Use client/virtualcell_worker.py with built-in 100% lossless sign-token speculative decoding (100% accept rate on alternating +/- tokens -> ~115-120 agg tok/s on RTX 4090, ~70s/task).`,
     `   - If writing a custom runner, call past.activate_past_recording() right after prefill so Gemma 4's sliding-window cache supports past.crop() cleanly.`,
     `   - Always keep bf16, sdpa, temperature=0.7, do_sample=True, max_new_tokens=8192.`,
-    `4. Pack only the compact ~8 KB signed-int16 gzip Stage-1 receipt (stage1_int16_gz_b64) and upload to POST ${apiUrl}/api/submit under my handle.`,
-    `5. Every valid single GPU submission publishes immediately live to /atlas (no 3-run wait). Report the task IDs, live /atlas links, and points earned (+25 pts per Frontier Priority Queue task, +5 pts for custom tasks).`,
+    `4. Pack only the compact ~8 KB signed-int16 gzip Stage-1 receipt (stage1_int16_gz_b64) and upload to POST ${apiUrl}/api/submit under my handle (or vcah-logit-screen-v1 Speedrun blocks via POST ${apiUrl}/api/blocks/submit).`,
+    `5. Every valid single GPU submission publishes immediately live to /atlas (zero multi-GPU wait). Report the task/block IDs, live /atlas links, and points earned (+25 pts per Frontier Priority Queue task, +15 pts per Speedrun block, +5 pts for custom tasks).`,
   ].join("\n");
 }
 
 export function renderPage(opts: {
   title: string;
   exactTitle?: boolean;
-  activeNav: "home" | "map" | "studio" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
-  openboundsUrl: string;
+  activeNav: "home" | "desk" | "map" | "studio" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
+  openboundsUrl?: string;
   bodyHtml: string;
   extraHead?: string;
 }): string {
@@ -1086,13 +1092,10 @@ export function renderPage(opts: {
     <div class="topbar-inner">
       <div class="brand-group">
         <a class="brand" href="/" aria-label="VirtualCellAtHome home"><span class="brand-dot" aria-hidden="true"></span>VirtualCellAtHome</a>
-        <div class="arena-switcher" aria-label="Cross-Arena Switcher">
-          <a class="arena-pill" href="${escHtml(opts.openboundsUrl)}" rel="noopener">OpenBounds</a>
-          <span class="arena-pill active">VirtualCell</span>
-        </div>
       </div>
       <details class="nav-toggle"><summary aria-label="Toggle navigation">Menu</summary></details>
       <nav class="nav" aria-label="Primary">
+        ${navItem("/desk", "Problem Desk", "desk")}
         ${navItem("/map", "Co-op Map", "map")}
         ${navItem("/studio", "Cell Studio", "studio")}
         ${navItem("/atlas", "Atlas", "atlas")}
@@ -1154,6 +1157,7 @@ export function renderPage(opts: {
       <div>
         <h4>Participate</h4>
         <ul>
+          <li><a href="/desk">Problem Desk</a></li>
           <li><a href="/contribute">Contribute GPU</a></li>
           <li><a href="/run">Request a run</a></li>
           <li><a href="/bounties">Bounties</a></li>
@@ -1285,6 +1289,7 @@ export function renderHomePage(
             </div>
             <div class="btn-row" style="margin:0;">
               <button class="btn btn-primary btn-sm" id="home-hero-copy-prompt" type="button">Copy 10-Sec Agent Prompt</button>
+              <a class="btn btn-sm" href="/desk">Problem Desk</a>
               <a class="btn btn-sm" href="/contribute">GPU Setup &rarr;</a>
               <a class="btn btn-sm" href="/run">Request a Run</a>
               <button class="btn btn-sm" id="home-hosted-toggle" type="button" aria-expanded="false" aria-controls="home-hosted-drawer" title="Run eligible A549 drugs on Google's public ZeroGPU Space without a local GPU">No GPU? Google Space &#9662;</button>
@@ -3764,9 +3769,72 @@ export function renderContributePage(
         <button class="btn btn-primary" id="contrib-copy-agent-prompt-2" type="button">Copy Prompt for My AI Agent</button>
       </div>
       <p class="muted" style="margin:0 0 10px;font-size:0.86rem;">
-        Paste this self-contained prompt into your coding agent — it leases a priority batch of 4 tasks, runs <code>google/cellgemma-e4b</code> at 7x+ batched throughput on your local GPU, and uploads compact ~8 KB Stage-1 receipts.
+        Paste this self-contained prompt into your coding agent — it runs <code>python client/detect_hardware.py</code> FIRST (zero downloads, zero GPU allocation) to tell you what your machine unlocks, then routes to NVIDIA CUDA (<code>pytorch-bf16</code>), Apple Silicon MLX (Community Beta), CPU <code>llama.cpp</code> (Community Beta), or No-GPU Google Space fallback.
       </p>
       <pre class="code-block" id="contrib-agent-prompt-text" style="white-space:pre-wrap;margin:0;font-size:0.79rem;">${escHtml(agentPrompt)}</pre>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;border-color:rgba(16,185,129,0.34);overflow-x:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0 0 3px;">Hardware Capability Matrix</h3>
+          <p class="muted" style="margin:0;font-size:0.84rem;">
+            Run <code>python client/detect_hardware.py</code> (or <code>--json</code>) first — zero GPU memory allocated, zero weights downloaded.
+          </p>
+        </div>
+        <span class="badge badge-wetlab">5 Hardware Tiers &middot; Auto-Detected</span>
+      </div>
+      <table style="font-size:0.84rem;">
+        <thead>
+          <tr>
+            <th>Hardware Tier</th>
+            <th>Runtime Tag</th>
+            <th>Status</th>
+            <th>What You Can Run</th>
+            <th>Entry Command / Route</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>NVIDIA CUDA &ge; 24 GB</strong><div class="mono muted" style="font-size:0.74rem;">cuda_24gb_plus</div></td>
+            <td class="mono">pytorch-bf16</td>
+            <td><span class="badge badge-consensus">Verified</span></td>
+            <td>Full capabilities: Tier 1 Speedrun (<code>Batch=4</code>, ~1,980 drugs/hr), Tier 2 Full 8K Decoder, custom baselines &amp; PDAC panels.</td>
+            <td class="mono" style="font-size:0.76rem;">client/virtualcell_worker.py</td>
+          </tr>
+          <tr>
+            <td><strong>NVIDIA CUDA 16–23 GB</strong><div class="mono muted" style="font-size:0.74rem;">cuda_16gb_to_23gb</div></td>
+            <td class="mono">pytorch-bf16</td>
+            <td><span class="badge badge-consensus">Verified</span></td>
+            <td>Tier 1 Speedrun (<code>Batch=1-2</code>) + Tier 2 Full 8K Decoder (<code>Batch=1-2</code>) + custom baselines.</td>
+            <td class="mono" style="font-size:0.76rem;">client/virtualcell_worker.py --batch-size 2</td>
+          </tr>
+          <tr>
+            <td><strong>Apple Silicon &ge; 16 GB RAM</strong><div class="mono muted" style="font-size:0.74rem;">apple_silicon_16gb_plus</div></td>
+            <td class="mono">mlx-8bit-ple-safe</td>
+            <td><span class="badge badge-baseline">Community Beta</span> <span class="badge badge-wetlab">Needs Community Tester</span></td>
+            <td>Tier 1 Speedrun (<code>--backend mlx</code>) + optional slower Tier 2 Full 8K. First Mac volunteer needed to run the Panobinostat 0.5 &mu;M canary &amp; verify parity vs <code>pytorch-bf16</code>.</td>
+            <td class="mono" style="font-size:0.76rem;">client/speedrun_portable.py --backend mlx --canary-only</td>
+          </tr>
+          <tr>
+            <td><strong>CPU &ge; 16 GB RAM</strong><div class="mono muted" style="font-size:0.74rem;">cpu_16gb_plus</div></td>
+            <td class="mono">llamacpp-q8-bf16ffn</td>
+            <td><span class="badge badge-baseline">Community Beta</span> <span class="badge badge-wetlab">Needs Community Tester</span></td>
+            <td>Tier 1 Speedrun small blocks / single runs (~15–45s/drug) + No-GPU Google Space hosted runs (<code>A549</code>, &le;1,024 tok). First CPU volunteer needed for canary parity.</td>
+            <td class="mono" style="font-size:0.76rem;">client/speedrun_portable.py --backend llamacpp --canary-only</td>
+          </tr>
+          <tr>
+            <td><strong>&lt; 16 GB RAM / No ML GPU</strong><div class="mono muted" style="font-size:0.74rem;">no_local_ml_hardware</div></td>
+            <td class="mono">hosted-zerogpu-1024tok</td>
+            <td><span class="badge badge-wetlab">No-GPU Fallback</span></td>
+            <td>No-GPU Google Space hosted runs (<code>A549</code>, &le;1,024 tok via <code>/api/hosted-run</code>), submit run requests at <a href="/run">/run</a>, or use free Kaggle/Colab GPUs.</td>
+            <td class="mono" style="font-size:0.76rem;"><a href="/run">/run</a> &middot; <a href="/studio">/studio</a> &middot; /api/hosted-run</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="callout-box callout-amber" style="margin:12px 0 0;font-size:0.84rem;">
+        <strong>Have an Apple Silicon Mac (16+ GB) or a 16+ GB CPU machine?</strong> We need external volunteer testers to run the 1-drug <code>Panobinostat 0.5 uM</code> (<code>A549</code>) canary with <code>client/speedrun_portable.py --canary-only</code> and share parity results via <a href="/feedback">/feedback</a> before graduating MLX and CPU <code>llama.cpp</code> from Community Beta to Verified.
+      </div>
     </div>
 
     <div class="grid grid-2" style="margin-bottom:20px;">
@@ -3806,21 +3874,21 @@ export function renderContributePage(
           </p>
         </div>
         <div class="tier-card" style="border-color:rgba(56,189,248,0.38);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
             <strong style="color:var(--cyan);">Apple Silicon Mac</strong>
-            <span class="badge badge-wetlab">mlx-8bit-ple-safe</span>
+            <span><span class="badge badge-wetlab">mlx-8bit-ple-safe</span> <span class="badge badge-baseline">Needs Community Tester</span></span>
           </div>
           <p class="muted" style="margin:0;font-size:0.83rem;">
-            Must use PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in <code>bf16</code>, e.g. <code>pratikgx/cellgemma-e4b-MLX-8bit</code>) + pass startup <code>MYC</code> single-token canary.
+            Must use PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in <code>bf16</code>, e.g. <code>pratikgx/cellgemma-e4b-MLX-8bit</code>) + pass startup <code>MYC</code> single-token canary. Test with <code>client/speedrun_portable.py --backend mlx --canary-only</code> and report parity via <a href="/feedback">/feedback</a>.
           </p>
         </div>
         <div class="tier-card" style="border-color:rgba(251,191,36,0.38);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
             <strong style="color:var(--amber);">Windows / CPU / Vulkan <code>llama.cpp</code></strong>
-            <span class="badge badge-baseline">llamacpp-q8-bf16ffn</span>
+            <span><span class="badge badge-baseline">llamacpp-q8-bf16ffn</span> <span class="badge badge-wetlab">Needs Community Tester</span></span>
           </div>
           <p class="muted" style="margin:0;font-size:0.83rem;">
-            Must retype the ~20k gene tokens to <code>USER_DEFINED</code> (preventing <code>MYC</code> subword splitting) and keep <code>ffn_down</code> in <code>bf16</code> (preventing <code>Q8_0</code> NaNs after ~25 tokens).
+            Must retype the ~20k gene tokens to <code>USER_DEFINED</code> (preventing <code>MYC</code> subword splitting) and keep <code>ffn_down</code> in <code>bf16</code> (preventing <code>Q8_0</code> NaNs after ~25 tokens). Test with <code>client/speedrun_portable.py --backend llamacpp --canary-only</code> and report parity via <a href="/feedback">/feedback</a>.
           </p>
         </div>
       </div>
@@ -3830,10 +3898,14 @@ export function renderContributePage(
     </div>
 
     <div class="card" style="margin-bottom:20px;">
-      <h3>1-Command CLI Runner</h3>
+      <h3>1-Command Hardware Check &amp; CLI Runner</h3>
       <pre class="code-block" style="white-space:pre-wrap;margin:10px 0;">git clone https://github.com/advancedsuperintelligence/virtualcellathome.git
 cd virtualcellathome
-python client/virtualcell_worker.py --handle your-handle --api-url ${PUBLIC_API_URL} --batch-size 4</pre>
+python client/detect_hardware.py
+# Verified NVIDIA CUDA (>=16 GB VRAM):
+python client/virtualcell_worker.py --handle your-handle --api-url ${PUBLIC_API_URL} --batch-size 4
+# Apple Silicon Mac or CPU Community Beta (run canary first):
+python client/speedrun_portable.py --backend mlx --canary-only</pre>
     </div>
 
     <div class="section-title"><span>Volunteer Achievement Badges (3D Metallic Medallions)</span></div>
@@ -5877,6 +5949,10 @@ export function renderDiOmicsPage(openboundsUrl: string): string {
   return renderPage({ title: "di-omics K562 20-Knockdown Benchmark", activeNav: "findings", openboundsUrl, bodyHtml: renderDiOmicsBenchmarkContent() });
 }
 
-export function renderStudioPage(openboundsUrl: string): string {
+export function renderStudioPage(openboundsUrl = ""): string {
   return renderPage({ title: "Native Interactive Cell Studio", activeNav: "studio", openboundsUrl, bodyHtml: renderStudioContent() });
+}
+
+export function renderDeskPage(openboundsUrl = "", apiUrl = PUBLIC_API_URL): string {
+  return renderPage({ title: "Open Biology Problem Desk", activeNav: "desk", openboundsUrl, bodyHtml: renderDeskContent(apiUrl) });
 }
