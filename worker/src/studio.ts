@@ -1,3 +1,5 @@
+import { CANONICAL_PATHWAYS } from "./pathways";
+
 /**
  * VirtualCellAtHome — Native Interactive Cell Studio (/studio)
  * Receipt-backed interactive cell schematic, pathway/marker drilldown,
@@ -9,6 +11,113 @@
  * - License: 0BSD (@advancedsuperintelligence)
  */
 
+// Plain-language descriptions keyed by the Tahoe names. Diagnoses follow Cellosaurus
+// records linked by cellosaur_id in the Studio catalog; sample site is indicated where relevant.
+const lineDescriptions: Record<string,string> = {
+  "A-172": "Fast-growing brain cancer",
+  "A-427": "Gland-forming lung cancer",
+  "A498": "Kidney cancer",
+  "A549": "Gland-forming lung cancer",
+  "AGS": "Cancer of the stomach lining",
+  "AN3 CA": "Cancer of the lining of the womb",
+  "AsPC-1": "Pancreatic cancer sampled from abdominal fluid",
+  "BT-20": "Invasive breast cancer",
+  "BT-474": "Invasive breast cancer",
+  "BT-483": "Invasive breast cancer",
+  "BxPC-3": "Pancreatic duct cancer",
+  "C-33 A": "Cervical cancer unrelated to HPV",
+  "C32": "Melanoma that makes little or no pigment",
+  "Caco-2": "Cancer of the colon lining",
+  "Calu-1": "Lung cancer with flat lining cells",
+  "CCF-STTG1": "Brain tumor involving support cells",
+  "CFPAC-1": "Pancreatic duct cancer",
+  "CHP-212": "Childhood cancer of developing nerve cells",
+  "COLO 201": "Cancer of the colon lining",
+  "COLO 205": "Cancer of the colon lining",
+  "DLD-1": "Cancer of the colon lining",
+  "DU4475": "Breast cancer",
+  "EKVX": "Gland-forming lung cancer",
+  "H4": "Brain tumor involving support cells",
+  "HCC-2998": "Cancer of the colon lining",
+  "HCC1143": "Breast cancer involving milk ducts",
+  "HCT-8": "Cancer of the colon lining",
+  "HCT116": "Colon cancer",
+  "HCT15": "Cancer of the colon lining",
+  "HEC-1-A": "Cancer of the lining of the womb",
+  "HepG2/C3A": "Childhood liver cancer",
+  "HMVII": "Cancer of pigment-making cells in the vagina",
+  "HOP-92": "Non-small-cell lung cancer",
+  "HOP62": "Gland-forming lung cancer",
+  "Hs 695T": "Melanoma that makes little or no pigment",
+  "Hs 766T": "Gland-forming pancreatic cancer",
+  "Hs 852.T": "Cancer of pigment-making cells",
+  "Hs 936.T(C1)": "Cancer of pigment-making cells",
+  "HS-578T": "Invasive breast cancer",
+  "HT-29": "Cancer of the colon lining",
+  "hTERT-HPNE": "Pancreas cells adapted to grow in the lab",
+  "J82": "Bladder cancer",
+  "KATO III": "Stomach cancer with ring-shaped cells",
+  "KLE": "Cancer of the lining of the womb",
+  "KYSE-410": "Cancer of the lining of the food pipe",
+  "LoVo": "Cancer of the colon lining",
+  "LOX-IMVI": "Melanoma that makes little or no pigment",
+  "LS 174T": "Cancer of the colon lining",
+  "LS 180": "Cancer of the colon lining",
+  "LS123": "Cancer of the colon lining",
+  "LS411N": "Cancer of the first part of the large intestine",
+  "LU65": "Lung cancer with giant cells",
+  "LU99": "Lung cancer with giant cells",
+  "MCF-7": "Invasive breast cancer",
+  "MIA PaCa-2": "Pancreatic cancer with cells that lost their usual features",
+  "MM415": "Cancer of pigment-making cells",
+  "MM485": "Melanoma that makes little or no pigment",
+  "NCI-H1155": "Large-cell lung cancer",
+  "NCI-H1299": "Large-cell lung cancer",
+  "NCI-H1373": "Gland-forming lung cancer",
+  "NCI-H1385": "Lung cancer with flat lining cells",
+  "NCI-H1573": "Gland-forming lung cancer",
+  "NCI-H1792": "Gland-forming lung cancer",
+  "NCI-H2030": "Gland-forming lung cancer",
+  "NCI-H2087": "Gland-forming lung cancer",
+  "NCI-H2122": "Gland-forming lung cancer",
+  "NCI-H23": "Gland-forming lung cancer",
+  "NCI-H2347": "Gland-forming lung cancer",
+  "NCI-H358": "Lung cancer with limited local invasion",
+  "NCI-H460": "Large-cell lung cancer",
+  "NCI-H596": "Lung cancer with two cell types",
+  "NCI-H661": "Large-cell lung cancer",
+  "NCI-N87": "Cancer of the stomach lining",
+  "Panc 02.13": "Gland-forming pancreatic cancer",
+  "Panc 03.27": "Gland-forming pancreatic cancer",
+  "Panc 08.13": "Pancreatic duct cancer",
+  "Panc 10.05": "Pancreatic duct cancer",
+  "PANC-1": "Pancreatic duct cancer",
+  "RKO": "Colon cancer",
+  "RPMI-7951": "Cancer of pigment-making cells",
+  "SHP-77": "Small-cell lung cancer",
+  "SK-CO-1": "Cancer of the colon lining",
+  "SK-HEP-1": "Liver-region tumor",
+  "SK-MEL-2": "Cancer of pigment-making cells",
+  "SK-MEL-30": "Melanoma of the skin",
+  "SNU-1": "Cancer of the stomach lining",
+  "SNU-423": "Adult liver cancer",
+  "SNU-5": "Cancer of the stomach lining",
+  "SW 1088": "Brain tumor involving support cells",
+  "SW 1271": "Small-cell lung cancer",
+  "SW 1573": "Lung cancer with limited local invasion",
+  "SW 900": "Lung cancer with flat lining cells",
+  "SW1116": "Cancer of the colon lining",
+  "SW1417": "Cancer of the colon lining",
+  "SW1463": "Cancer of the rectal lining",
+  "SW48": "Cancer of the colon lining",
+  "SW480": "Cancer of the colon lining",
+  "SW620": "Cancer of the colon lining",
+  "SW837": "Cancer of the rectal lining",
+  "SW948": "Cancer of the colon lining",
+  "T84": "Cancer of the colon lining",
+  "TOV-21G": "Ovarian cancer with clear-looking cells"
+};
+
 export function renderStudioContent(home = false): string {
   return `
     <style>
@@ -16,7 +125,7 @@ export function renderStudioContent(home = false): string {
       @media(max-width:920px){.studio-shell{grid-template-columns:1fr;}}
       .studio-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;}
       .studio-controls > div{display:flex;flex-direction:column;gap:4px;}
-      .studio-controls label{font-size:0.74rem;color:#94a3b8;font-family:var(--mono);}
+      .studio-controls>div:has(#st-cell),.studio-controls>div:has(#st-compare-cell){width:min(100%,28rem);min-width:0}.studio-controls select{max-width:100%}.cell-help{margin:0;font-size:.86rem;line-height:1.4}.studio-controls label{font-size:0.74rem;color:#94a3b8;font-family:var(--mono);}
       .studio-svg-wrap{background:radial-gradient(circle at 50% 45%, rgba(14,165,233,0.12), rgba(2,6,23,0.92));border:1px solid rgba(56,189,248,0.28);border-radius:14px;padding:12px;position:relative;}
       .pw-node{cursor:pointer;transition:transform 0.14s ease, filter 0.14s ease;outline:none;}
       .pw-node:hover,.pw-node:focus{filter:brightness(1.25) drop-shadow(0 0 8px rgba(56,189,248,0.75));}
@@ -35,25 +144,32 @@ export function renderStudioContent(home = false): string {
       #cg-genes button{font:12.5px var(--mono);padding:5px 9px;border-radius:7px;background:#14283a;border:1px solid #42627a;color:#e5edf4;cursor:pointer;}
       #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;font-weight:700;}
       .lesson-intro{padding:clamp(10px,2.2vw,28px) 0 8px}.lesson-intro h1{margin:0;font-size:clamp(1.9rem,4.4vw,3.9rem);letter-spacing:-.045em;line-height:1.05}.lesson-intro p{color:var(--muted);margin:.55em 0}
-      .cg-stage-figure{position:relative}#lesson-float{position:absolute;z-index:2;pointer-events:none;max-width:min(33ch,90%);padding:9px 12px;background:#0a1928f5;color:#ecf6fc;border:1px solid #7397ad;border-radius:8px;font-size:.85rem;line-height:1.4}.lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 9px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}.lesson-panel{display:grid;grid-template-columns:minmax(170px,1fr) 2fr;gap:1rem;padding:1rem 0;margin-bottom:1rem;border-bottom:1px solid var(--border)}
+      .cg-stage-figure{position:relative}.lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 9px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}.lesson-panel{display:grid;grid-template-columns:minmax(170px,1fr) 2fr;gap:1rem;padding:1rem 0;margin-bottom:1rem;border-bottom:1px solid var(--border)}
       .lesson-panel nav,.lesson-links{display:flex;align-content:flex-start;gap:6px;flex-wrap:wrap}.lesson-panel button,.lesson-links button{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:7px;padding:.4em .7em;cursor:pointer}
       .lesson-panel button[aria-pressed="true"]{border-color:#54b9db}.lesson-panel p,#lesson-cell-description{margin:.25em 0 .45em;line-height:1.5}.lesson-links{align-items:center;gap:1em;margin:12px 0}
-      #lesson-cell-description{max-width:46ch;font-size:.9rem}.studio-controls{align-items:flex-start}
+      .lesson-panel>div{user-select:text;cursor:text;padding:.8rem;border:1px solid var(--border);border-radius:8px;min-width:0;height:9rem;overflow:auto;overflow-wrap:anywhere}.case-intro{border-left:3px solid #80dad0;padding-left:.85rem;margin:.25rem 0 1rem}.project-intro h1{max-width:24ch}.project-intro a{text-underline-offset:.18em}.case-intro h2{margin:0 0 .45rem;font-size:clamp(1.2rem,2vw,1.65rem);line-height:1.2}.case-intro p{max-width:83ch}.case-intro p+p{margin-top:.45em}.case-intro strong{color:#80dad0}.case-intro p{margin:.2rem 0;color:inherit}.lesson-intro p{max-width:78ch}.lesson-panel a{overflow-wrap:anywhere} #lesson-cell-description{max-width:46ch;font-size:.9rem}.studio-controls{align-items:flex-start}#cell-chooser{scroll-margin-top:var(--studio-anchor-offset,88px)}
       @media(max-width:640px){.lesson-panel{grid-template-columns:1fr}.lesson-panel nav{gap:4px}.studio-controls>div{max-width:100%}}
     </style>
 
-    <header class="lesson-intro">
-      <h1>What changes inside this cell?</h1>
-      <p>Explore a saved CellGemma prediction. Point to the cell, molecule or gene bars, or choose a part below.</p>
-    </header>
+    ${home ? `<header class="lesson-intro project-intro">
+      <h1>Mapping how drugs change human cells, together.</h1>
+      <p>VirtualCellAtHome is an open research project. We pool volunteers’ computing power to predict how human cells respond to drugs and genetic changes. The goal is to help researchers decide which experiments to run next.</p>
+      <p>A drug might make a gene more active in a lung cancer cell but have little effect on that same gene in a pancreatic cancer cell. The response can also depend on how much drug is present. Our map lets you compare predictions by drug, cell type, and dose. Volunteers run CellGemma, a model of gene activity, to screen many combinations quickly. We revisit selected results with the full model and compare predictions with lab measurements where available.</p>
+      <p>Every published run adds to a <a href="/map">shared map</a>. You can inspect its inputs and results, find a gap, or <a href="/contribute">contribute computing time</a> to explore it.</p>
+    </header>` : `<header class="lesson-intro"><h1>Cell Studio</h1><p>Choose a cell, compound and dose to explore a saved prediction.</p></header>`}
     <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
     <section class="card" id="studio-canvas-stage" style="margin-bottom:18px;padding:14px;border-color:rgba(56,189,248,0.48);">
-      <div class="lesson-condition"><span id="lesson-condition">Loading saved prediction…</span> <a href="#st-cell">Change cell or compound</a></div>
+      <div class="lesson-condition"><span id="lesson-condition">Loading saved prediction…</span> <a href="#cell-chooser">Change cell or compound</a></div>
+      ${home ? `<div class="case-intro" id="guided-case">
+        <h2>Cell Studio · What might furosemide change in a pancreatic cancer cell?</h2>
+        <p>Furosemide is a “water pill” that helps the kidneys remove excess salt and water. Why study it here? A published fast screen ranked it first among three related drugs on a pancreatic cancer gene score. We used the full model to take a closer look.</p>
+        <p>This replay asks what might happen to gene activity if PANC-1 cells, a pancreatic cancer cell line grown in the lab, were exposed to 0.5 µM furosemide. A drug can change the activity of many genes at once. For some genes the cell may make more RNA, for others less, and for many the difference may be small. This pattern is called a change in gene expression.</p>
+      </div>` : ""}
       <figure class="cg-stage-figure">
-        <div id="lesson-float" hidden aria-hidden="true"></div>
-        <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate 3D molecules. Hover or click proportional gene bars to inspect and pin. Gene buttons follow the diagram."></canvas>
+        <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate 3D molecules. Select a gene bar to read its value in the explanation panel. Gene buttons follow the diagram."></canvas>
         <figcaption class="cg-stage-caption">
-          <span>Drag or use arrow keys to rotate 3D conformers (2D diagrams use flat projection). Hover or tap/click any proportional gene bar (shaft or tip) to pin its exact saved score.</span>
+          <span id="cg-reading" hidden></span>
+          <span>Drag or use arrow keys to rotate 3D conformers (2D diagrams use flat projection). Point to a part of the diagram or tap it. Its explanation stays below for reading and copying.</span>
           <span class="mono" id="cg-mol-meta" style="font-size:0.72rem;color:#93c5fd;">Structure: lazy-loading by CID</span>
         </figcaption>
       </figure>
@@ -61,11 +177,14 @@ export function renderStudioContent(home = false): string {
         <nav aria-label="Explore the cell diagram">
           <button type="button" data-topic="cell">Starting cell</button>
           <button type="button" data-topic="drug">Molecule</button>
+          <button type="button" data-topic="dose">Dose</button>
           <button type="button" data-topic="model">Model</button>
           <button type="button" data-topic="genes">Gene response</button>
+          <button type="button" data-topic="evidence">Evidence</button>
         </nav>
-        <div><strong id="lesson-title">Starting cell</strong><p id="lesson-text">Loading the selected starting profile…</p><a id="lesson-link" href="#st-cell">Choose a cell line</a></div>
+        <div><strong id="lesson-title">Starting cell</strong><p id="lesson-text">Loading the selected starting profile…</p><a id="lesson-link" href="#cell-chooser">Choose a cell line</a></div>
       </div>
+      ${home ? `<details id="case-comparison"><summary>Compare the fast prediction</summary><p>The published fast screen used bulk starting profiles and ranked furosemide first of three drugs on the 29-gene score. Averaged across three pancreatic cell lines, both full-model protocols ranked it third. The starting data and methods differ. Neither rank measures how well a drug treats cancer.</p><a href="/pdac">See all three drugs, both protocols and their receipts →</a></details>` : ""}
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <strong id="cg-heading" style="font-size:1.05rem;">Interactive CellGemma Canvas &middot; Baseline View</strong>
@@ -103,23 +222,24 @@ export function renderStudioContent(home = false): string {
     </section>
 
     <!-- CONDITION SELECTOR BAR -->
-    <section class="card" style="margin-bottom:16px;border-color:rgba(56,189,248,0.38);">
+    <section id="cell-chooser" aria-label="Choose the cell and treatment" class="card" style="margin-bottom:16px;border-color:rgba(56,189,248,0.38);">
       <div class="studio-controls">
         <div>
           <label for="st-cell">Cell line</label>
+          <p class="muted cell-help">A cell line is a group of cells grown in a lab. The name after the dash identifies the particular line.</p>
           <select id="st-cell" style="min-width:175px;padding:7px 10px;font-size:0.86rem;">
-            <optgroup label="Runnable Campaign Lines (Verified Baselines)">
-              <option value="PANC-1">PANC-1 (ACH-000164)</option>
-              <option value="MIA PaCa-2">MIA PaCa-2 (ACH-000601)</option>
-              <option value="AsPC-1">AsPC-1 (ACH-000222)</option>
-              <option value="A549">A549 (ACH-000681)</option>
-              <option value="A-427">A-427 (ACH-000757 · baseline prepared)</option>
+            <optgroup label="Lines with a prepared starting profile">
+              <option value="PANC-1">${lineDescriptions["PANC-1"]} — PANC-1</option>
+              <option value="MIA PaCa-2">${lineDescriptions["MIA PaCa-2"]} — MIA PaCa-2</option>
+              <option value="AsPC-1">${lineDescriptions["AsPC-1"]} — AsPC-1</option>
+              <option value="A549">${lineDescriptions["A549"]} — A549</option>
+              <option value="A-427">${lineDescriptions["A-427"]} — A-427</option>
             </optgroup>
-            <optgroup id="st-ref-lines-group" label="Catalog lines awaiting a starting profile"></optgroup>
+            <optgroup id="st-ref-lines-group" label="Other lines · starting profile needed"></optgroup>
           </select>
-          <p id="lesson-cell-description"></p>
+          <p id="lesson-cell-description"></p><a id="cell-reference" hidden>Cellosaurus record</a>
           <details id="line-browser"><summary>Explore cell lines before choosing</summary>
-            <label for="line-search">Find a line by name or tissue</label><input id="line-search" type="search" placeholder="Name or tissue">
+            <label for="line-search">Find a line by description, name or tissue</label><input id="line-search" type="search" placeholder="Try kidney cancer or A498">
             <div class="line-options" id="line-options"></div><p id="line-preview">Point to or focus a name to learn about it. Select it to use that line.</p>
           </details>
         </div>
@@ -146,10 +266,10 @@ export function renderStudioContent(home = false): string {
           <label for="st-compare-cell">Side-by-Side Compare Line</label>
           <select id="st-compare-cell" style="min-width:165px;padding:7px 10px;font-size:0.86rem;">
             <option value="">None (Single View)</option>
-            <option value="MIA PaCa-2">Compare: MIA PaCa-2</option>
-            <option value="AsPC-1">Compare: AsPC-1</option>
-            <option value="PANC-1">Compare: PANC-1</option>
-            <option value="A549">Compare: A549</option>
+            <option value="MIA PaCa-2">${lineDescriptions["MIA PaCa-2"]} — MIA PaCa-2</option>
+            <option value="AsPC-1">${lineDescriptions["AsPC-1"]} — AsPC-1</option>
+            <option value="PANC-1">${lineDescriptions["PANC-1"]} — PANC-1</option>
+            <option value="A549">${lineDescriptions["A549"]} — A549</option>
           </select>
         </div>
         <div>
@@ -164,12 +284,14 @@ export function renderStudioContent(home = false): string {
     <!-- MAIN STUDIO WORKBENCH (PATHWAY DETAILS + GAP/CONTRIBUTION FLOW BELOW) -->
     <div class="studio-shell" style="margin-bottom:18px;">
       <!-- LEFT: INTERACTIVE ILLUSTRATIVE CELL SCHEMATIC -->
-      <section class="card" style="padding:14px;">
+      <section id="fast-pathways" class="card" style="padding:14px;scroll-margin-top:88px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-          <strong style="font-size:0.96rem;">Interactive Pathway Cell Schematic</strong>
+          <strong style="font-size:0.96rem;">Pathways in the fast screen</strong>
           <span class="badge" style="border-color:rgba(148,163,184,0.45);color:#cbd5e1;font-size:0.68rem;">ILLUSTRATIVE SCHEMATIC &middot; NO SPATIAL MEASUREMENT</span>
         </div>
         <div class="studio-svg-wrap">
+          <p id="pw-key">Each box groups genes involved in one cell process. The counts show how many saved gene scores point up or down in the fast model.</p>
+          <p id="pw-limit" hidden></p>
           <svg id="studio-cell-svg" viewBox="0 0 540 420" width="100%" role="img" aria-label="Illustrative cell pathway schematic (not a spatial measurement)">
             <!-- Plasma Membrane -->
             <ellipse cx="270" cy="210" rx="248" ry="188" fill="rgba(15,23,42,0.75)" stroke="rgba(56,189,248,0.42)" stroke-width="2.5" stroke-dasharray="6 4" />
@@ -182,7 +304,7 @@ export function renderStudioContent(home = false): string {
           </svg>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:0.74rem;" class="mono muted">
-          <span><span style="color:#34d399;">&#9679;</span> Positive score (activated) &middot; <span style="color:#fb7185;">&#9679;</span> Negative score (suppressed)</span>
+          <span><span style="color:#34d399;">&#9679;</span> More genes scored up &middot; <span style="color:#fb7185;">&#9679;</span> More genes scored down</span>
           <span>Keyboard: Tab + Enter/Space</span>
         </div>
       </section>
@@ -229,20 +351,10 @@ export function renderStudioContent(home = false): string {
         const el = (id) => document.getElementById(id);
         const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
-        const PATHWAYS = [
-          { idx: 0, name: "Growth Engine", x: 270, y: 158, desc: "Proliferation & cell-cycle entry (MYC, MKI67, TOP2A, CCNA2, CCNB1, CDK2, CDK4, E2F1, PCNA, TYMS).", markers: ["MYC","MKI67","TOP2A","CCNA2","CCNB1","CDK2","CDK4","E2F1","PCNA","TYMS","BIRC5","AURKA","AURKB","MCM2","MCM6"] },
-          { idx: 1, name: "Cell-Cycle Brakes", x: 210, y: 196, desc: "Checkpoint arrest & tumor-suppressor brakes (CDKN1A, CDKN1B, CDKN2A, TP53, RB1, BTG2, GADD45A, SFN).", markers: ["CDKN1A","CDKN1B","CDKN2A","TP53","RB1","BTG2","GADD45A","GADD45B","SFN","TP53INP1","MDM2","SESN1","SESN2"] },
-          { idx: 2, name: "Apoptosis", x: 382, y: 278, desc: "Programmed cell death & mitochondrial outer-membrane permeabilization (BAX, BAK1, BBC3, BCL2L11, CASP3, FAS, PMAIP1).", markers: ["BAX","BAK1","BBC3","BCL2L11","CASP3","CASP8","FAS","PMAIP1","APAF1","BAD","BID","TNFRSF10B"] },
-          { idx: 3, name: "ER Stress (UPR)", x: 148, y: 272, desc: "Unfolded protein response & ER chaperone folding load (HSPA5, DDIT3, ATF4, ATF6, XBP1, ERN1, HERPUD1, PDIA4).", markers: ["HSPA5","DDIT3","ATF4","ATF6","XBP1","ERN1","HERPUD1","PDIA4","PDIA3","CALR","CANX","DNAJB9","HSP90B1","HYOU1"] },
-          { idx: 4, name: "Autophagy", x: 132, y: 192, desc: "Lysosomal recycling & autophagosome formation (MAP1LC3B, SQSTM1, ATG5, ATG7, BECN1, ULK1, WIPI1, LAMP1, TFEB).", markers: ["MAP1LC3B","SQSTM1","ATG5","ATG7","BECN1","ULK1","WIPI1","LAMP1","LAMP2","TFEB","BNIP3","GABARAPL1"] },
-          { idx: 5, name: "DNA Repair", x: 332, y: 196, desc: "Double-strand break & nucleotide-excision repair (BRCA1, BRCA2, RAD51, PARP1, ATM, ATR, CHEK1, CHEK2, DDB2, XPC).", markers: ["BRCA1","BRCA2","RAD51","PARP1","ATM","ATR","CHEK1","CHEK2","DDB2","XPC","XRCC5","XRCC6","H2AX","RRM2B"] },
-          { idx: 6, name: "Hypoxia / Glycolysis", x: 416, y: 186, desc: "Hypoxic adaptation & glycolytic flux (HIF1A, VEGFA, LDHA, HK2, ENO1, SLC2A1, PDK1, PFKP, PGK1, NDRG1, CA9).", markers: ["HIF1A","VEGFA","LDHA","HK2","ENO1","SLC2A1","PDK1","PFKP","PGK1","NDRG1","CA9","CA12","ALDOA","ADM","BNIP3"] },
-          { idx: 7, name: "Inflammation / NF-kB", x: 175, y: 112, desc: "Pro-inflammatory cytokine & NF-kB signaling (NFKB1, NFKBIA, TNF, IL6, ICAM1, CXCL10, IER3, SERPINE1).", markers: ["NFKB1","NFKBIA","TNF","IL6","ICAM1","CXCL10","IER3","SERPINE1","FOS","JUN","EGR1"] },
-          { idx: 8, name: "Immune Visibility", x: 365, y: 112, desc: "Antigen presentation & interferon signaling (HLA-A, HLA-B, HLA-C, B2M, TAP1, TAP2, STAT1, IRF1, ISG15, IFIT1, CD274).", markers: ["HLA-A","HLA-B","HLA-C","B2M","TAP1","TAP2","STAT1","IRF1","ISG15","IFIT1","IFIT2","IFIT3","MX1","OAS1","PSMB8","PSMB9","CD274","NLRC5"] },
-          { idx: 9, name: "Chromatin / Epigenetics", x: 270, y: 258, desc: "Histone modification & chromatin remodeling (HDAC1, HDAC2, EZH2, KDM6A, SMARCA4, EP300, CREBBP, H2AC6, H2BC5).", markers: ["HDAC1","HDAC2","EZH2","KDM6A","SMARCA4","EP300","CREBBP","H2AC6","H2BC5","H1-0","H3-3B"] },
-          { idx: 10, name: "MAPK / Signaling", x: 116, y: 330, desc: "RAS/RAF/MEK/ERK feedback & growth-factor signaling (DUSP4, DUSP6, SPRY2, SPRY4, ETV4, ETV5, FOSL1, PHLDA1, AREG).", markers: ["DUSP4","DUSP6","SPRY2","SPRY4","ETV4","ETV5","FOSL1","PHLDA1","AREG","EGR1"] },
-          { idx: 11, name: "Metabolic Rewiring", x: 270, y: 344, desc: "Lipid synthesis, cholesterol & redox metabolism (FASN, SCD, HMGCR, ACLY, TXNIP, SAT1, GAPDH, PKM, TPI1).", markers: ["FASN","SCD","HMGCR","ACLY","TXNIP","SAT1","GAPDH","PKM","TPI1","LOX","PSAP"] },
-        ];
+        const PATHWAYS = ${JSON.stringify(CANONICAL_PATHWAYS.map((pw,idx)=>({
+          idx, name:pw.shortName, desc:pw.description, markers:pw.genes,
+          x:135+(idx%3)*135, y:90+Math.floor(idx/3)*75,
+        })))};
 
         const ADULT_PDAC_29 = [
           "MKI67","TOP2A","CCNB1","CDK1","UBE2C","BIRC5","TYMS","PCNA","MCM2","RRM2",
@@ -267,10 +379,15 @@ export function renderStudioContent(home = false): string {
           "A-427": [{ id: "tahoe-plate5-dmso-ach-000757-v2", label: "Pooled A-427 Vehicle v2 (40 cells · plate-5 DMSO_TF · baseline prepared / awaiting worker verification)", short: "A-427 pooled v2 (40c)", awaitingWorkerVerification: true }],
         };
 
+        const descriptions = ${JSON.stringify(lineDescriptions)};
+        function lineDescription(line) {
+          return Object.hasOwn(descriptions,line.name) ? descriptions[line.name] : (line.organ ? line.organ + " cells" : "Lab-grown cells");
+        }
+        function lineLabel(line) { return lineDescription(line) + " — " + line.name; }
+
         function cellStory(name) {
           const meta = studioCatalog && studioCatalog.tahoe_lines.find(l => l.name === name);
-          const origin = meta ? meta.organ.toLowerCase() : (name === "A549" || name === "A-427" ? "lung" : "pancreas");
-          const line = name + " is a lab-grown cell line from " + origin + " tissue. ";
+          const line = lineLabel(meta || {name}) + ". ";
           const profiles = RUNNABLE_CONTROLS[name];
           if (!profiles) return line + "Its catalog record is available. To predict a response, the worker needs a verified gene-expression profile from this line before treatment.";
           if (profiles[0].awaitingWorkerVerification && !(primaryState && primaryState.cell === name && (primaryState.fast || hasFullDecoded()))) {
@@ -278,40 +395,54 @@ export function renderStudioContent(home = false): string {
           }
           return line + "The reference for new runs is " + profiles[0].short + ". CellGemma uses starting gene activity and the chosen compound and dose to predict which genes may change.";
         }
-        let pinnedTopic = "cell";
+        let currentTopic = "cell";
         let cgCellTargets=[];
-        function showTopic(key) {
+        function showTopic(key, gene) {
+          currentTopic=key;
           const name = el("st-cell").value, drug = el("st-drug").value.trim();
           const stories = {
-            cell: ["Starting cell",cellStory(name),"Choose a cell line","#st-cell"],
+            cell: [name === "PANC-1" ? "Meet PANC-1" : "Starting cell",name === "PANC-1" && getActiveCanvasTier()==="full" && primaryState.cell===name && primaryState.full?.baseline_id==="tahoe-plate5-dmso-ach-000164-v2" ? "PANC-1 is a pancreatic cancer cell line grown in laboratories. This run starts with 100 vehicle-control cells combined in five groups of 20. The drawing represents their starting gene activity. Select a gene to inspect its predicted change." : cellStory(name),"Choose a cell line","#cell-chooser"],
             control: ["Starting profile","This is the gene activity the prediction starts from. A549 uses a single untreated reference cell. The three pancreatic campaign profiles pool vehicle-treated cells.","Inspect the starting profile","#st-control"],
-            drug: ["Molecule",drug + " is the selected compound. The diagram shows a chemical structure. Its position next to the cell is illustrative.","Choose a compound","#st-drug"],
-            dose: ["Concentration","The selected dose is " + el("st-dose").value + " micromolar. Changing it looks for evidence at that specific concentration in this cell line.","Choose a dose","#st-dose"],
+            drug: drug.toLowerCase()==="furosemide" ? ["Furosemide","Furosemide is a diuretic used for fluid retention and high blood pressure. Here its chemical structure and concentration are inputs to CellGemma. The molecule drawing identifies the compound; the gene bars show the model’s predicted response. The replay cannot tell us whether the cells live or die.","Furosemide drug information · MedlinePlus","https://medlineplus.gov/druginfo/meds/a682858.html"] : ["Molecule",drug + " is the selected compound. The diagram shows a chemical structure. Its position next to the cell is illustrative.","Choose a compound","#st-drug"],
+            dose: ["Concentration","The selected dose is " + el("st-dose").value + " micromolar (micromoles of compound per liter). Changing it looks for evidence at that specific concentration in this cell line.","Choose a dose","#st-dose"],
             model: ["CellGemma","The model reads a baseline, a chemical input and a concentration. Replaying loads stored predictions. A volunteer worker computes a new condition when a run is requested.","Read the model guide","/guide"],
             genes: ["Gene response","Select a bar to see its gene and exact value. A longer bar means a larger magnitude on the current scale. Fast screens use ranking scores. Full decoder runs estimate expression changes.","Inspect recorded genes","#cg-gene-table-wrap"],
             compare: ["Compare cell lines","Keep the compound and dose fixed and inspect a second line. Each cell line has its own starting profile.","Choose a comparison","#st-compare-cell"],
             evidence: ["Evidence","Switch between model outputs and available measurements. The receipt records the inputs and the method behind each result.","Explore evidence","#st-evidence-tabs"]
           };
-          const row = stories[key]; el("lesson-title").textContent=row[0]; el("lesson-text").textContent=row[1];
+          if(gene) stories.genes=[gene.gene,formatGeneDetail(gene),"Inspect all recorded genes","#cg-gene-table-wrap"];
+          const row=stories[key];
+          if(el("lesson-title").textContent!==row[0]) el("lesson-title").textContent=row[0];
+          if(el("lesson-text").textContent!==row[1]) el("lesson-text").textContent=row[1];
           const link=el("lesson-link");link.textContent=row[2];link.href=row[3];
-          document.querySelectorAll("[data-topic]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.topic===pinnedTopic)));
+          document.querySelectorAll("[data-topic]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.topic===currentTopic)));
         }
-        function bindTopic(node,key,pin) {
+        function bindTopic(node,key) {
           if (!node) return;
-          const preview=()=>showTopic(key), restore=()=>showTopic(pinnedTopic);
-          node.addEventListener("pointerenter",preview);node.addEventListener("focusin",preview);
-          node.addEventListener("pointerleave",restore);node.addEventListener("focusout",restore);
-          if (pin) node.addEventListener("click",()=>{pinnedTopic=key;preview();});
+          const inspect=()=>showTopic(key);
+          node.addEventListener("pointerenter",inspect);
+          node.addEventListener("focus",inspect);
+          node.addEventListener("click",inspect);
         }
-        document.querySelectorAll("[data-topic]").forEach(b=>bindTopic(b,b.dataset.topic,true));
-        Object.entries({"st-cell":"cell","st-control":"control","st-drug":"drug","st-dose":"dose","st-compare-cell":"compare","cg-play":"model","cg-tier-fast":"evidence","cg-tier-full":"evidence","cg-export-csv":"genes","cg-full-version":"evidence","st-evidence-tabs":"evidence","cg-gene-table-wrap":"genes","cg-genes":"genes"}).forEach(([id,key])=>bindTopic(el(id),key,false));
+        document.querySelectorAll("[data-topic]").forEach(b=>bindTopic(b,b.dataset.topic));
+        Object.entries({"st-cell":"cell","st-control":"control","st-drug":"drug","st-dose":"dose","st-compare-cell":"compare","cg-play":"model","cg-tier-fast":"evidence","cg-tier-full":"evidence","cg-export-csv":"genes","cg-full-version":"evidence","st-evidence-tabs":"evidence"}).forEach(([id,key])=>bindTopic(el(id),key));
+        document.addEventListener("click",e=>{
+          const link=e.target.closest("a");
+          if(!link || link.getAttribute("href")!=="#cell-chooser" || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          const chooser=el("cell-chooser");
+          const header=document.querySelector(".topbar");
+          chooser.style.setProperty("--studio-anchor-offset",((header?.offsetHeight || 0)+12)+"px");
+          el("st-cell").focus({preventScroll:true});
+          chooser.scrollIntoView({block:"start"});
+        });
         el("lesson-link").addEventListener("click",()=>{if(el("lesson-link").hash==="#cg-gene-table-wrap")el("cg-gene-table-wrap").open=true;});
         function renderLineChoices() {
           const box=el("line-options");box.replaceChildren();
           const term=el("line-search").value.trim().toLowerCase();
           const lines=studioCatalog && studioCatalog.tahoe_lines || [];
-          for (const line of lines.filter(l=>(l.name+" "+l.organ).toLowerCase().includes(term))) {
-            const b=document.createElement("button");b.type="button";b.textContent=line.name+" · "+line.organ;
+          for (const line of lines.filter(l=>(lineLabel(l)+" "+l.organ+" "+l.depmap_id+" "+l.cellosaur_id).toLowerCase().includes(term))) {
+            const b=document.createElement("button");b.type="button";b.textContent=lineLabel(line);
             const preview=()=>{el("line-preview").textContent=cellStory(line.name);};
             b.addEventListener("pointerenter",preview);b.addEventListener("focus",preview);
             b.addEventListener("click",()=>{el("st-cell").value=line.name;el("line-browser").open=false;el("st-cell").focus();loadStudio();});
@@ -325,7 +456,14 @@ export function renderStudioContent(home = false): string {
           const sel = el("st-control");
           if (!sel) return;
           const opts = RUNNABLE_CONTROLS[cellName];
-          el("lesson-cell-description").textContent=cellStory(cellName);showTopic(pinnedTopic);
+          const line = studioCatalog?.tahoe_lines.find(l=>l.name===cellName);
+          const ref = el("cell-reference");
+          ref.hidden=!line?.cellosaur_id;
+          if(line?.cellosaur_id){
+            ref.href="https://www.cellosaurus.org/"+encodeURIComponent(line.cellosaur_id);
+            ref.textContent="Cellosaurus record · "+line.cellosaur_id;
+          }
+          el("lesson-cell-description").textContent=cellStory(cellName);showTopic(currentTopic);
           if (opts && opts.length) {
             sel.innerHTML = opts.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>'; }).join("");
           } else {
@@ -404,7 +542,7 @@ export function renderStudioContent(home = false): string {
         const cgScene = el("scene");
         const cgCtx = cgScene ? cgScene.getContext("2d") : null;
         const cgReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-        let cgYaw = 0.54, cgPitch = 0.28, cgPinnedGene = "", cgHoverGene = "", cgStarted = 0, cgBars = [], cgMolBox = null, cgDrag = null;
+        let cgYaw = 0.54, cgPitch = 0.28, cgPinnedGene = "", cgStarted = 0, cgBars = [], cgMolBox = null, cgDrag = null;
 
         let canvasTierPref = "${home ? "full" : "auto"}"; // "auto" | "fast" | "full" — driven by the tier toggle and evidence tabs
         function hasFullDecoded() { return Boolean(primaryState.full && Array.isArray(primaryState.full.decoded_genes) && primaryState.full.decoded_genes.length); }
@@ -437,7 +575,7 @@ export function renderStudioContent(home = false): string {
           if (!box) return;
           const q = (el("cg-gene-search").value || "").trim().toUpperCase();
           let rows = allRecordedRows();
-          el("cg-gene-count").textContent = rows.length + (getActiveCanvasTier() === "full" ? " decoded genes · log1p-normalized Δ" : " recorded genes · 2-step logit");
+          el("cg-gene-count").textContent = getActiveCanvasTier() === "full" ? new Set(rows.map(r=>r.gene)).size+" distinct genes · "+rows.length+" saved entries" : rows.length+" recorded genes · 2-step logit";
           if (q) rows = rows.filter(function (r) { return r.gene.indexOf(q) >= 0; });
           const k = geneTableSort.key, d = geneTableSort.dir;
           rows.sort(function (a, b) {
@@ -446,16 +584,17 @@ export function renderStudioContent(home = false): string {
             if (k === "value") return d * (a.value - b.value);
             return d * (Math.abs(a.value) - Math.abs(b.value));
           });
-          box.innerHTML = rows.slice(0, 400).map(function (r) {
+          box.innerHTML = rows.slice(0, 400).map(function (r,i) {
             const col = r.value >= 0 ? "var(--up)" : "var(--down)";
             const extra = r.tier === "full"
               ? ('<td class="mono">' + (r.ctrl_expr != null ? Number(r.ctrl_expr).toFixed(4) : "—") + '</td><td class="mono">' + (r.predicted_expr != null ? Number(r.predicted_expr).toFixed(4) : "—") + '</td>')
               : ('<td class="mono muted" colspan="2">' + esc(r.src || "") + '</td>');
-            return '<tr class="clickable-row" data-gene="' + esc(r.gene) + '" tabindex="0"><td><strong>' + esc(r.gene) + '</strong></td><td class="mono">' + esc(r.direction || (r.value >= 0 ? "up" : "down")) + (r.rank ? " #" + esc(r.rank) : "") + '</td><td class="mono" style="color:' + col + ';">' + cgSigned(r.value) + '</td>' + extra + '</tr>';
+            return '<tr class="clickable-row" data-row="' + i + '" data-gene="' + esc(r.gene) + '" tabindex="0"><td><strong>' + esc(r.gene) + '</strong></td><td class="mono">' + esc(r.direction || (r.value >= 0 ? "up" : "down")) + (r.rank ? " #" + esc(r.rank) : "") + '</td><td class="mono" style="color:' + col + ';">' + cgSigned(r.value) + '</td>' + extra + '</tr>';
           }).join("") || '<tr><td colspan="5" class="muted">No matching genes.</td></tr>';
-          const byGene = new Map(rows.map(function (r) { return [r.gene, r]; }));
           box.querySelectorAll("tr[data-gene]").forEach(function (tr) {
-            const pick = function () { const r = byGene.get(tr.getAttribute("data-gene")); if (r) cgPinGene(r); };
+            const pick = function () { const r = rows[Number(tr.dataset.row)]; if (r) cgPinGene(r); };
+            tr.addEventListener("pointerenter", pick);
+            tr.addEventListener("focus", pick);
             tr.addEventListener("click", pick);
             tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
           });
@@ -503,21 +642,21 @@ export function renderStudioContent(home = false): string {
         }
 
         function cgSigned(v) { return Number(v) > 0 ? ("+" + Number(v).toFixed(2)) : Number(v).toFixed(2); }
-        function formatGeneDetail(g, isPinned) {
-          const pinTag = isPinned ? "[PINNED] " : "[HOVER] ";
+        function formatGeneDetail(g) {
           if (g.tier === "full") {
             const pctPart = g.isOfficialDec ? (" (" + (Math.expm1(g.value) >= 0 ? "+" : "") + (100 * Math.expm1(g.value)).toFixed(1) + "% on 1+norm scale)") : "";
             const exprPart = (g.ctrl_expr != null && g.predicted_expr != null) ? (" · ctrl=" + Number(g.ctrl_expr).toFixed(3) + " -> pred=" + Number(g.predicted_expr).toFixed(3)) : "";
             const rankPart = g.rank != null ? (" · rank " + g.rank + " " + (g.direction || "")) : "";
-            return pinTag + g.gene + rankPart + " · Δ " + (g.value >= 0 ? "+" : "") + Number(g.value).toFixed(4) + " " + g.unit + pctPart + exprPart + " · " + primaryState.cell + " · " + primaryState.drug + " · " + primaryState.dose + " µM · receipt " + (primaryState.full ? primaryState.full.id : "");
+            return g.gene + rankPart + " · Δ " + (g.value >= 0 ? "+" : "") + Number(g.value).toFixed(4) + " " + g.unit + pctPart + exprPart + " · " + primaryState.cell + " · " + primaryState.drug + " · " + primaryState.dose + " µM · receipt " + (primaryState.full ? primaryState.full.id : "");
           }
           const f = primaryState.fast;
-          return pinTag + g.gene + " · " + cgSigned(g.value) + " signed 2-step logit score · " + (f ? (f.cell_name + " · " + f.drug_name + " · " + f.dose_um + " µM · baseline=" + (f.baseline_id || "default")) : "");
+          return g.gene + " · " + cgSigned(g.value) + " signed 2-step logit score · " + (f ? (f.cell_name + " · " + f.drug_name + " · " + f.dose_um + " µM · baseline=" + (f.baseline_id || "default")) : "");
         }
 
-        function cgPinGene(g) {
+        function cgPinGene(g, updatePanel=true) {
+          if(updatePanel) showTopic("genes",g);
           cgPinnedGene = g.gene;
-          el("cg-detail").textContent = formatGeneDetail(g, true);
+          el("cg-detail").textContent = formatGeneDetail(g);
           const box = el("cg-genes");
           if (box) {
             Array.from(box.children).forEach(function (b) {
@@ -560,7 +699,6 @@ export function renderStudioContent(home = false): string {
           window.appState.stageMode = showAfter ? "after" : "before";
           cgStarted = performance.now();
           cgPinnedGene = "";
-          cgHoverGene = "";
           cgBars = [];
 
           const playBtn = el("cg-play");
@@ -568,7 +706,13 @@ export function renderStudioContent(home = false): string {
           const recLink = el("cg-receipt-link");
           const genesBox = el("cg-genes");
           genesBox.replaceChildren();
+          const reading=el("cg-reading");
+          reading.hidden=!showAfter;
+          if(showAfter) reading.textContent=tier==="full"
+            ? "Each bar shows a predicted change from the starting cells. The diagram shows up to six of the model’s highest-ranked genes in each direction. Bar length shows the size of the predicted change. Open All recorded genes to explore the rest of the saved results."
+            : "Each bar shows a fast-screen ranking score. The diagram highlights up to six genes in each direction. A longer bar means a larger model score. Use the full decoder to see estimated changes in gene expression.";
 
+          showTopic(currentTopic);
           if (!hasExact) {
             playBtn.disabled = true;
             playBtn.textContent = "No exact saved receipt";
@@ -591,7 +735,7 @@ export function renderStudioContent(home = false): string {
           recLink.style.display = "inline-block";
           el("cg-heading").textContent = (showAfter ? "Predicted Response" : "Baseline View") + " · " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " µM · " + (tier === "fast" ? "Tier 1 Speedrun" : "Tier 2 Full Decoder") + ")";
           el("cg-detail").textContent = showAfter
-            ? "Hover or click/tap any proportional gene bar (shaft or tip) or button above to pin its exact saved score."
+            ? "Select a gene bar or gene name to read its saved score."
             : "Click Replay prediction to animate proportional up/down gene bars (0 GPU time).";
 
           if (showAfter) {
@@ -601,9 +745,14 @@ export function renderStudioContent(home = false): string {
               b.setAttribute("data-gene", g.gene);
               b.textContent = g.gene + " " + cgSigned(g.value);
               b.setAttribute("aria-pressed", "false");
-              b.addEventListener("click", function () { cgPinGene(g); });
+              const inspect=()=>cgPinGene(g);
+              b.addEventListener("pointerenter",inspect);
+              b.addEventListener("focus",inspect);
+              b.addEventListener("click",inspect);
               genesBox.appendChild(b);
             });
+            const firstGene = cgGeneList()[0];
+            if (${home} && firstGene) cgPinGene(firstGene,false);
           }
         }
         function cgCaption(x, y, title, color) {
@@ -675,7 +824,7 @@ export function renderStudioContent(home = false): string {
             const gl = cgGeneList();
             const span = (mobile ? 46 : 58) * reveal;
             cgBars = layoutSpokes(gl, { cx: outX, cy: outY, radius: r + 2, span: Math.max(8, span) });
-            const activeSym = cgHoverGene || cgPinnedGene;
+            const activeSym = cgPinnedGene;
             cgBars.forEach(function (bar) {
               const g = bar.row;
               const isAct = g.gene === activeSym;
@@ -717,25 +866,12 @@ export function renderStudioContent(home = false): string {
             const p=cgCoords(e);
             const region=cgCellTargets.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<=q.r);
             const gene=closestSpoke(cgBars,p.x,p.y,12);
-            const key=gene ? "genes" : region && region.key;
-            if (e.type==="pointerdown" && key) pinnedTopic=key;
-            const next=key||pinnedTopic;if(el("lesson-title").dataset.point!==next||e.type==="pointerdown"){showTopic(next);el("lesson-title").dataset.point=next;}
-            const box=el("lesson-float");
-            box.hidden=!key;
-            if (key) {
-              const value=gene ? formatGeneDetail(gene,false) : el("lesson-text").textContent;
-              if (box.textContent!==value) box.textContent=value;
-              const rect=cgScene.getBoundingClientRect();
-              box.style.left=Math.max(4,Math.min(rect.width-box.offsetWidth-4,e.clientX-rect.left+10))+"px";
-              const y=e.clientY-rect.top;
-              box.style.top=(y+box.offsetHeight+20<rect.height ? y+16 : Math.max(4,y-box.offsetHeight-10))+"px";
-            }
+            if(gene) {
+              if(currentTopic!=="genes" || cgPinnedGene!==gene.gene || el("lesson-title").textContent!==gene.gene) cgPinGene(gene);
+            } else if(region && currentTopic!==region.key) showTopic(region.key);
           }
-          document.addEventListener("pointerdown",e=>{if(e.target!==cgScene)el("lesson-float").hidden=true;});
-          document.addEventListener("keydown",e=>{if(e.key==="Escape")el("lesson-float").hidden=true;});
           cgScene.addEventListener("pointermove",handleLessonPoint);
           cgScene.addEventListener("pointerdown",handleLessonPoint);
-          cgScene.addEventListener("pointerleave",(e)=>{if(e.pointerType==="touch")return;el("lesson-float").hidden=true;el("lesson-title").dataset.point="";showTopic(pinnedTopic);});
           cgScene.addEventListener("pointerdown", function (e) {
             if (!cgMolBox) return;
             const p = cgCoords(e);
@@ -761,21 +897,6 @@ export function renderStudioContent(home = false): string {
             const is3d = activeMolRecord && String(activeMolRecord.geometry || "").toLowerCase().indexOf("3d") >= 0;
             const overMol = is3d && Math.hypot(p.x - cgMolBox.x, p.y - cgMolBox.y) <= cgMolBox.r;
             cgScene.style.cursor = hit ? "pointer" : (overMol ? "grab" : "default");
-            if (e.pointerType === "mouse") {
-              if (hit && hit.gene !== cgHoverGene) {
-                cgHoverGene = hit.gene;
-                el("cg-detail").textContent = formatGeneDetail(hit, false);
-              } else if (!hit && cgHoverGene) {
-                cgHoverGene = "";
-                const pinned = cgGeneList().find(function (g) { return g.gene === cgPinnedGene; });
-                if (pinned) el("cg-detail").textContent = formatGeneDetail(pinned, true);
-              }
-            }
-          });
-          cgScene.addEventListener("pointerleave", function () {
-            cgHoverGene = "";
-            const pinned = cgGeneList().find(function (g) { return g.gene === cgPinnedGene; });
-            if (pinned) el("cg-detail").textContent = formatGeneDetail(pinned, true);
           });
           cgScene.addEventListener("pointerup", function () { cgDrag = null; });
           cgScene.addEventListener("pointercancel", function () { cgDrag = null; });
@@ -820,7 +941,7 @@ export function renderStudioContent(home = false): string {
             el("st-ref-lines-group").innerHTML = cat.tahoe_lines
               .filter(function (l) { return !runnableSet.has(String(l.name || "").toUpperCase()); })
               .map(function (l) {
-                return '<option value="' + esc(l.name) + '">' + esc(l.name) + ' (' + esc(l.organ || "Tahoe ref") + ' · starting profile needed)</option>';
+                return '<option value="' + esc(l.name) + '">' + esc(lineLabel(l)) + '</option>' ;
               }).join("");
           }
           if(el("line-browser").open)renderLineChoices();
@@ -937,7 +1058,9 @@ export function renderStudioContent(home = false): string {
             } catch (_) {}
           }
           const fastBase = fastMatch && fastMatch.baseline_id ? fastMatch.baseline_id : null;
-          let fullDetail = fullCandidates.find(function (c) { return fastBase && c.baseline_id === fastBase; })
+          const guidedReceipt = ${home} && targetCell === "PANC-1" && targetDrug === "furosemide" && targetDose === 0.5
+            ? fullCandidates.find(c=>c.id==="custom-tahoe-panc-1-furosemide-0-5-um-32b4764e") : null;
+          let fullDetail = guidedReceipt || fullCandidates.find(function (c) { return fastBase && c.baseline_id === fastBase; })
             || fullCandidates[fullCandidates.length - 1] || null;
 
           // 3. Exact Wet-Lab match (exact cell + exact single-drug name + exact dose)
@@ -959,18 +1082,21 @@ export function renderStudioContent(home = false): string {
         function renderSchematic() {
           const fast = primaryState.fast;
           const pwScores = (fast && Array.isArray(fast.pathway_12)) ? fast.pathway_12 : [];
+          const markers=buildMarkerMap(fast);
+          const limit=el("pw-limit");
+          const atLimit=pwScores.filter(n=>Math.abs(n)===100).length;
+          limit.hidden=!atLimit;
+          limit.textContent=atLimit ? atLimit+" of 12 pathway scores reached the end of the scale after rounding. The gene counts below let you look inside those scores." : "";
           const g = el("studio-pathway-nodes");
           g.innerHTML = PATHWAYS.map(function (pw) {
-            const val = pwScores[pw.idx];
-            const hasVal = val !== undefined && val !== null && Number.isFinite(Number(val));
-            const num = hasVal ? Number(val) : 0;
-            const fill = !hasVal
-              ? "rgba(51,65,85,0.75)"
-              : (num > 5 ? "rgba(16,185,129,0.34)" : (num < -5 ? "rgba(244,63,94,0.34)" : "rgba(148,163,184,0.28)"));
-            const stroke = !hasVal ? "#64748b" : (num > 5 ? "#34d399" : (num < -5 ? "#fb7185" : "#94a3b8"));
+            const values=pw.markers.filter(sym=>markers.has(sym)).map(sym=>markers.get(sym).score);
+            const up=values.filter(v=>v>0).length;
+            const down=values.filter(v=>v<0).length;
+            const fill=up>down ? "rgba(16,185,129,0.34)" : down>up ? "rgba(244,63,94,0.34)" : "rgba(148,163,184,0.28)";
+            const stroke=up>down ? "#34d399" : down>up ? "#fb7185" : "#94a3b8";
             const sel = selectedPwIdx === pw.idx ? " pw-selected" : "";
-            const scoreStr = hasVal ? ((num > 0 ? "+" : "") + num.toFixed(1)) : "N/A";
-            return '<g class="pw-node' + sel + '" data-pw="' + pw.idx + '" tabindex="0" role="button" aria-label="' + esc(pw.name + ' score ' + scoreStr) + '">' +
+            const scoreStr=values.length ? up+" up · "+down+" down" : "No saved markers";
+            return '<g class="pw-node' + sel + '" data-pw="' + pw.idx + '" tabindex="0" role="button" aria-label="' + esc(pw.name + ', ' + scoreStr) + '">' +
               '<rect x="' + (pw.x - 58) + '" y="' + (pw.y - 20) + '" width="116" height="40" rx="10" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" />' +
               '<text x="' + pw.x + '" y="' + (pw.y - 3) + '" text-anchor="middle" fill="#f8fafc" font-size="10.2" font-weight="700" font-family="system-ui,sans-serif">' + esc(pw.name) + '</text>' +
               '<text x="' + pw.x + '" y="' + (pw.y + 12) + '" text-anchor="middle" fill="' + stroke + '" font-size="10" font-family="monospace">' + esc(scoreStr) + '</text>' +
@@ -1064,12 +1190,13 @@ export function renderStudioContent(home = false): string {
             '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
               '<h2 style="margin:0;font-size:1.10rem;">' + esc(pw.name) + '</h2>' +
               '<span class="mono" style="font-size:0.95rem;font-weight:700;color:' + (score == null ? "#94a3b8" : (score > 0 ? "var(--emerald)" : "var(--rose)")) + ';">' +
-                (score == null ? "No saved score" : ((score > 0 ? "+" : "") + score.toFixed(1) + " / 100")) +
+                (score == null ? "No saved score" : ((score > 0 ? "+" : "") + score.toFixed(1) + " scale points")) +
               '</span>' +
             '</div>' +
             '<p class="muted" style="font-size:0.83rem;margin:0 0 10px;">' + esc(pw.desc) + '</p>' +
-            '<div class="mono muted" style="font-size:0.73rem;margin-bottom:8px;">Source units: 2-step logit difference (log P(+|g) - log P(-|g)) &middot; Present markers: ' + present.length + '/' + pw.markers.length + ' &middot; Omitted genes are unavailable in compact receipt (NOT measured zeros).</div>' +
-            '<div style="font-weight:700;font-size:0.82rem;margin-bottom:6px;">Contributing Markers in Saved Receipt (' + present.length + '):</div>' +
+            '<p>The fast screen averages the available marker scores and compresses the result onto a scale from −100 to +100. Different averages can round to the same endpoint. These points describe a model prediction; a percentage change in pathway activity would require a different measurement.</p>' +
+            '<p>Gene scores saved for ' + present.length + ' of ' + pw.markers.length + ' markers. ' + present.filter(m=>m.score===0).length + ' scored zero. Individual scores below use model log-odds units.</p>' +
+            '<div style="font-weight:700;font-size:0.82rem;margin-bottom:6px;">Marker genes in the saved fast screen (' + present.length + '):</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
               (present.length ? present.map(function (m) {
                 const cls = m.score > 0 ? "marker-up" : (m.score < 0 ? "marker-down" : "");
@@ -1109,6 +1236,7 @@ export function renderStudioContent(home = false): string {
               '<strong>Side-by-Side Line Comparison: ' + esc(a.drug) + ' (' + esc(a.dose) + ' &mu;M) — ' + esc(a.cell) + ' vs ' + esc(b.cell) + '</strong>' +
               '<span class="mono muted" style="font-size:0.74rem;">Saved receipts only &middot; 0 GPU time</span>' +
             '</div>' +
+            '<p>Fast-screen scale points (−100 to +100). Equal rounded scores can hide differences between the underlying genes.</p>' +
             '<div style="overflow-x:auto;"><table><thead><tr><th>Pathway</th><th>' + esc(a.cell) + (a.fast ? (' (' + esc(a.fast.baseline_id || "") + ')') : ' (none)') + '</th><th>' + esc(b.cell) + (b.fast ? (' (' + esc(b.fast.baseline_id || "") + ')') : ' (none)') + '</th><th>&Delta; (' + esc(a.cell) + ' - ' + esc(b.cell) + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
         }
 
@@ -1131,7 +1259,7 @@ export function renderStudioContent(home = false): string {
             const mkCnt = normGeneList(fast.compact_genes && fast.compact_genes.pathway_markers).length;
             body.innerHTML =
               '<div class="mono muted" style="font-size:0.76rem;margin-bottom:10px;">' +
-                '<strong>Tier 1 In Silico Fast Logit Screen</strong> &middot; Units: 2-step logit difference (log P(+|g) - log P(-|g)) &middot; Sampling temp: N/A (direct logit)<br/>' +
+                '<strong>Tier 1 In Silico Fast Logit Screen</strong> &middot; The worker gives the model the same drug and cell twice. It adds a plus sign to one prompt and a minus sign to the other. A positive score means the model more readily names this gene after the plus sign. The score ranks genes for follow-up. ln P(gene | prompt, +) - ln P(gene | prompt, -) &middot; Sampling temp: N/A (direct logit)<br/>' +
                 'exp_key: ' + esc(fast.exp_key) + ' &middot; contributor: @' + esc(fast.worker_handle) + ' &middot; repeat_count: ' + esc(fast.repeat_count || 1) + '<br/>' +
                 'baseline_id: ' + esc(fast.baseline_id || "unrecorded") + ' &middot; baseline_file_sha256: ' + esc((fast.baseline_file_sha256 || fast.baseline_sha256 || "unrecorded").slice(0, 16)) + '… &middot; markers: ' + mkCnt +
                 ' &middot; <a href="/screen/' + encodeURIComponent(fast.exp_key) + '" style="color:var(--cyan);">Stable Public Receipt &rarr;</a>' +
@@ -1260,6 +1388,7 @@ export function renderStudioContent(home = false): string {
 
           if(seq!==loadSequence)return;
           const tier=getActiveCanvasTier();
+          for(const id of ["guided-case","case-comparison"]) if(el(id)) el(id).hidden=!(cell==="PANC-1" && drug.toLowerCase()==="furosemide" && dose===0.5);
           el("lesson-condition").textContent=cell+" · "+drug+" · "+dose+" µM · "+(state.fetchError ? "Could not load receipts" : tier ? "Saved model prediction" : state.wetlab ? "Experimental reference" : "No saved prediction");
           cgSyncStage(Boolean(tier));
           renderSchematic();

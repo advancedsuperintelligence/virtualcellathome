@@ -366,7 +366,7 @@ def compute_logit_diff_scores(
     log_p_up: Sequence[float],
     log_p_down: Sequence[float],
 ) -> dict[str, float]:
-    """Compute signed logit-screen score `log P(+G) - log P(-G)` over all genes."""
+    """Compute signed logit-screen score `ln P(gene | prompt, +) - ln P(gene | prompt, -)` over all genes."""
     if not (len(genes) == len(log_p_up) == len(log_p_down)):
         raise ValueError(
             f"Length mismatch: genes={len(genes)}, log_p_up={len(log_p_up)}, log_p_down={len(log_p_down)}"

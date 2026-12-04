@@ -34,6 +34,7 @@ sys.path.insert(0, str(CLIENT_DIR))
 
 import pack_screen_block  # noqa: E402
 import virtualcell_worker as vw  # noqa: E402
+from worker_singleton import worker_singleton  # noqa: E402
 
 API_BASE = "https://virtualcellathome.advancedsuperintelligence.workers.dev"
 MODEL_ID = "google/cellgemma-e4b"
@@ -587,17 +588,7 @@ def main() -> None:
     parser.add_argument("--run-short-first", action="store_true", help="Run 1 eligible short full-decoder task immediately on startup boundary before leasing breadth blocks")
     args = parser.parse_args()
 
-    # Singleton lockfile check
-    if LOCK_PATH.exists():
-        try:
-            old_pid = int(LOCK_PATH.read_text(encoding="utf-8").strip())
-            os.kill(old_pid, 0)
-            raise SystemExit(f"[singleton] Another persistent worker is already running (PID {old_pid}). Exiting.")
-        except (ValueError, OSError):
-            LOCK_PATH.unlink(missing_ok=True)
-    LOCK_PATH.write_text(str(os.getpid()), encoding="utf-8")
-
-    try:
+    with worker_singleton(LOCK_PATH):
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA GPU required for persistent RTX 4090 service.")
         gpu_model = torch.cuda.get_device_name(0)
@@ -886,8 +877,6 @@ def main() -> None:
                 args.api_url, args.handle, gpu_model, model_sha, model, tokenizer, assets, gene_tok_cache
             )
 
-    finally:
-        LOCK_PATH.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

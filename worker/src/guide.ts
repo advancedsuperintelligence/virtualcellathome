@@ -108,7 +108,7 @@ export function renderGuideContent(): string {
         <div class="tier-card">
           <div class="stat-label">Dose (<code class="mono">uM</code>)</div>
           <p class="muted" style="font-size:0.86rem;margin:6px 0 0;">
-            Concentration measured in <strong>micromolar (<code class="mono">&mu;M</code>)</strong> &mdash; millionths of a mole per liter. Typical lab screening doses are <code class="mono">0.5 uM</code> (moderate, clinically reachable) and <code class="mono">5 uM</code> (strong saturation).
+            Concentration measured in <strong>micromolar (<code class="mono">&mu;M</code>)</strong> &mdash; millionths of a mole per liter. Typical lab screening doses are <code class="mono">0.5 uM</code> (a screening dose) and <code class="mono">5 uM</code> (a tenfold higher exposure).
           </p>
         </div>
       </div>
@@ -148,11 +148,13 @@ export function renderGuideContent(): string {
         </table>
       </div>
 
-      <h3>C. Understanding Units: Natural <code>log1p</code> Delta (CellGemma) vs. Log&sub2; Fold Change (Wet-Lab)</h3>
+      <p>A drug can change how much RNA a cell makes from many genes at once. A receipt records a selection of those genes. CellGemma first lists genes with an up or down label and a rank. Its decoder then estimates expression relative to the starting cell. These two directions can differ. In charts labeled “change vs control,” read the sign and size of the decoded value. A gene missing from the list has no listed estimate there.</p>
+
+      <h3>C. Understanding Units: Natural <code>log1p</code> Delta (CellGemma) vs. log<sub>2</sub> Fold Change (Wet-Lab)</h3>
       <p class="muted" style="font-size:0.88rem;margin:0 0 10px;">
         <strong>In silico CellGemma receipts</strong> (<code>expression_units = "log1p_normalized_delta"</code>) report differences in natural-log
         <code>ln(1 + x)</code> normalized expression (so <code>+0.693</code> &asymp; 2&times; and <code>+1.0</code> &asymp; <code>e &asymp; 2.72&times;</code> at high expression).
-        <strong>Wet-Lab Ground-Truth profiles</strong> (<code>expression_units = "measured_log2_fold_change"</code>) use base-2 <strong>Log&sub2; Fold Change</strong>, where every <code>+1.0</code> doubles activity:
+        <strong>Wet-Lab Ground-Truth profiles</strong> (<code>expression_units = "measured_log2_fold_change"</code>) use base-2 <strong>log<sub>2</sub> Fold Change</strong>, where every <code>+1.0</code> represents twice the RNA abundance relative to control:
       </p>
       <div style="overflow-x:auto;margin-bottom:18px;">
         <table>
@@ -167,22 +169,22 @@ export function renderGuideContent(): string {
             <tr>
               <td class="mono" style="color:var(--emerald);font-weight:700;">+2.0</td>
               <td class="mono">&asymp; e&sup2; &asymp; 7.4&times; on (1+x)</td>
-              <td><strong>4&times;</strong> (strong wet-lab activation).</td>
+              <td><strong>4&times;</strong> (four times the RNA abundance).</td>
             </tr>
             <tr>
               <td class="mono" style="color:var(--emerald);font-weight:700;">+1.0</td>
               <td class="mono">&asymp; e &asymp; 2.72&times; on (1+x)</td>
-              <td><strong>2&times; Doubled</strong> (+100% more activity than control).</td>
+              <td><strong>2&times; Doubled</strong> (twice the RNA abundance of the control).</td>
             </tr>
             <tr>
               <td class="mono muted">0.0</td>
               <td class="mono muted">No change (1&times;)</td>
-              <td class="muted">No change (1&times;) &mdash; switch did not budge.</td>
+              <td class="muted">No change (1&times;) &mdash; the estimate equals zero.</td>
             </tr>
             <tr>
               <td class="mono" style="color:var(--rose);font-weight:700;">&minus;1.0</td>
               <td class="mono">&asymp; 1/e &asymp; 0.37&times; on (1+x)</td>
-              <td><strong>Cut in half</strong> (&frac12;&times;, 50% turned off).</td>
+              <td><strong>Cut in half</strong> (&frac12;&times;, half the RNA abundance).</td>
             </tr>
             <tr>
               <td class="mono" style="color:var(--rose);font-weight:700;">&minus;2.0</td>
@@ -212,7 +214,7 @@ export function renderGuideContent(): string {
         <div class="tier-card"><strong style="color:var(--rose);">12. Autophagy</strong><div class="muted" style="font-size:0.80rem;">Cellular cleanup &amp; recycling</div></div>
       </div>
       <div class="callout-box callout-emerald">
-        <strong>Why Closest Drug Twins Matter:</strong> Because every experiment produces a 12-number biological fingerprint, we can compare thousands of perturbations by cosine similarity in milliseconds. If an affordable, generic FDA-approved drug pushes the exact same 12 dials as an expensive targeted therapy (or a CRISPR knockdown of an "undruggable" gene like <code class="mono">MYC</code>), it surfaces immediately as a <strong>drug-repurposing twin</strong> worth testing in a real wet lab.
+        <strong>Why Closest Drug Twins Matter:</strong> The site compares 12 summaries of selected marker genes. A similar pattern suggests a comparison to inspect. Check how many markers each receipt contains and whether the dose, starting cell and evidence tier match. Two drugs with similar RNA patterns can act through different mechanisms.
       </div>
     </section>
 
@@ -307,7 +309,7 @@ export function renderGuideContent(): string {
             <div style="display:flex;flex-direction:column;gap:6px;font-size:0.86rem;">
               <div><a class="gene-chip gene-chip-down" href="/gene/MYC">MYC</a> &mdash; Famous cancer gas-pedal transcription factor cut sharply.</div>
               <div><a class="gene-chip gene-chip-down" href="/gene/CCND1">CCND1</a> &amp; <a class="gene-chip gene-chip-down" href="/gene/CDK4">CDK4</a> &mdash; The cell-division engine gears that drive cells into DNA copying.</div>
-              <div><a class="gene-chip gene-chip-down" href="/gene/MKI67">MKI67</a> &amp; <a class="gene-chip gene-chip-down" href="/gene/TOP2A">TOP2A</a> &mdash; Classic proliferation markers &mdash; proof the cell stopped copying DNA.</div>
+              <div><a class="gene-chip gene-chip-down" href="/gene/MKI67">MKI67</a> &amp; <a class="gene-chip gene-chip-down" href="/gene/TOP2A">TOP2A</a> &mdash; Classic proliferation markers &mdash; lower predicted RNA levels for these markers can suggest a change in proliferation. A cell-cycle assay would test whether division slowed.</div>
             </div>
           </div>
         </div>
@@ -332,7 +334,7 @@ export function renderGuideContent(): string {
         <div class="tier-card">
           <div style="font-weight:700;color:var(--cyan);margin-bottom:6px;">1. Drugs &rarr; Broad Drug Repurposing Hub / ChEMBL / FDA Approved List</div>
           <p class="muted" style="font-size:0.86rem;margin:0;">
-            ~<strong>2,500&ndash;3,000 real, human-approved small molecules</strong> with verified canonical <code class="mono">SMILES</code> chemical structures and standard lab doses (<code class="mono">0.5 uM</code>, <code class="mono">5 uM</code>). Every compound is a real medicine with known human safety pharmacology.
+            <strong>A catalog of small molecules</strong> with verified canonical <code class="mono">SMILES</code> chemical structures and standard lab doses (<code class="mono">0.5 uM</code>, <code class="mono">5 uM</code>). A database identifier describes chemical identity. Approval, clinical exposure and safety depend on the compound and its use.
           </p>
         </div>
         <div class="tier-card">

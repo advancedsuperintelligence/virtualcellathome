@@ -901,7 +901,7 @@ def score_logit_screen_single_or_batch(
     Reuses the prefilled KV cache via `past.crop(-1)` (with safe fallback to an
     independent `-` pass if the cache object does not support cropping), computes
     `log_softmax` over the vocabulary logits, and returns per-gene signed scores:
-        `score(G) = log P(+G | prompt) - log P(-G | prompt)`
+        `score(G) = ln P(gene | prompt, +) - ln P(gene | prompt, -)`
     """
     B = len(prompt_token_lists)
     if B == 0:
@@ -1635,7 +1635,7 @@ def run_logit_screen_loop(args: argparse.Namespace) -> None:
     """Fast Logit-Screen Mode (`--mode logit-screen`): 1 prefill + 2 single-token passes per drug.
 
     Leases disjoint 250-drug blocks via `POST /api/blocks/lease`, scores all ~19,720 genes
-    in 2 steps (`log P(+G) - log P(-G)`), compresses user-side via `pack_screen_block.py`
+    in 2 steps (`ln P(gene | prompt, +) - ln P(gene | prompt, -)`), compresses user-side via `pack_screen_block.py`
     (`vcah-logit-screen-v1`, ~600-900 B/drug), and uploads to `POST /api/blocks/submit`.
     """
     if not torch.cuda.is_available():

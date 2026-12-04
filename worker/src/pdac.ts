@@ -100,8 +100,8 @@ score = mean(delta_up) - mean(delta_dn)
       - 0.35 * max(0, mean(delta_stress))
       - 0.35 * max(0, mean(delta_escape))</code></pre>
         <p class="muted" style="margin:0;font-size:0.80rem;">
-          Unreported genes contribute <code>0.0</code> with exact <code>reported / 29</code> coverage shown on every cell.
-          Pairs within <code>&plusmn;0.05</code> are declared tied.
+          The scoring rule substitutes zero for a missing gene separately in the drug and vehicle runs, then subtracts the vehicle value. The displayed <code>reported / 29</code> counts genes in the drug run. A score can therefore be nonzero even when the drug run reports 0/29.
+          A difference of 0.05 or less is a tie under the panel’s descriptive rule. This cutoff does not estimate biological variability or statistical equivalence.
         </p>
       </div>
 

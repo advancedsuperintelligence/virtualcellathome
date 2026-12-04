@@ -1,3 +1,4 @@
+import { CAMPAIGN_DRUGS, CAMPAIGN_LINES } from "./map";
 /**
  * VirtualCellAtHome — Cloudflare Worker Edge Control Plane & Dark-Lab Web App
  * Public Identity: @advancedsuperintelligence
@@ -749,7 +750,7 @@ export function findExactWetlabProfileMatch(
     const pDose = String(p.dose ?? "").trim().toLowerCase().replace(/\s+/g, "");
     if (pCtx !== ctxNorm) continue;
     if (!candSet.has(pDrug)) continue;
-    if (doseNorm && pDose && pDose !== doseNorm) continue;
+    if (!doseNorm || !pDose || pDose !== doseNorm) continue;
     return p;
   }
   return null;
@@ -1550,6 +1551,14 @@ function compactDose(dose: string): string {
   return dose.trim().replace(/\s+/g, "").toLowerCase();
 }
 
+const SPEEDRUN_BASELINE_FILES: Readonly<Record<string, string | undefined>> = {
+  "tahoe-default-a549-v1": "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
+  "tahoe-plate5-dmso-ach-000164-v2": "75df4918d2645bdf753feda2c227fa0c4b7747c676cdf40131fd93a379a13980",
+  "tahoe-plate5-dmso-ach-000222-v2": "9cf5d79ec0bbbd0d9e666234583e0e8f77ff02a8c09d6ca12761ffe76763523a",
+  "tahoe-plate5-dmso-ach-000601-v2": "29e296902e49878533e893966049775492e5733f29027aafbe2078c4bbfd0cb1",
+  "tahoe-plate5-dmso-ach-000757-v2": "503323e5c2b833b202e51bdff69f92c6d3fc429f8fc442cf9775dfde0fc3bb26",
+};
+
 async function handleCustomTask(
   env: Env,
   origin: string,
@@ -1907,7 +1916,9 @@ async function handleCustomTask(
     return sameBaseline && perturbationLabel(t.perturbation_json, t.id).toLowerCase() === label.toLowerCase();
   });
 
-  if (matchedExisting) {
+  const execTier = String(body.execution_tier ?? body.tier ?? "").trim().toLowerCase();
+  const wantsSpeedrun = perturbationType === "drug" && ["logit_screen_v1", "speedrun", "fast"].includes(execTier);
+  if (matchedExisting && !wantsSpeedrun) {
     if (isPublishedStatus(matchedExisting.status)) {
       return {
         status: 200,
@@ -1950,47 +1961,30 @@ async function handleCustomTask(
   }
 
   // 2b. Optional Speedrun (Fast Logit Screen) dispatch for single-drug requests on /run
-  const execTier = String(body.execution_tier ?? body.tier ?? "").trim().toLowerCase();
-  if ((execTier === "logit_screen_v1" || execTier === "speedrun" || execTier === "fast") && perturbationType === "drug") {
+  if (wantsSpeedrun) {
     const nowIso = new Date().toISOString();
     const drugName = String(perturbationObj.drug ?? body.drug ?? "").trim();
     const drugSmiles = String(perturbationObj.smiles ?? "").trim();
     const drugCid = typeof perturbationObj.pubchem_cid === "number" ? perturbationObj.pubchem_cid : null;
-    const doseStr = String(perturbationObj.concentration ?? body.dose ?? "0.5 uM");
-    const doseMatch = doseStr.match(/([0-9]+(?:\.[0-9]+)?)/);
-    const doseUm = doseMatch ? Number(doseMatch[1]) : 0.5;
+    const doseMatch = String(perturbationObj.dose ?? "").trim().match(/^([0-9]+(?:\.[0-9]+)?)\s*(?:u|µ|μ)M$/i);
+    if (!doseMatch || !Number.isFinite(Number(doseMatch[1]))) {
+      return { status: 400, payload: { error: "Specify the Speedrun concentration in micromolar (µM)." } };
+    }
+    const doseUm = Number(doseMatch[1]);
 
-    const depmapByCell: Record<string, { depmap: string; baseline_id: string; baseline_asset: string; baseline_sha256: string; baseline_file_sha256: string }> = {
-      "PANC-1": {
-        depmap: "ACH-000164",
-        baseline_id: "tahoe-plate5-dmso-ach-000164-v2",
-        baseline_asset: "/assets/data/tahoe_baseline_ach-000164_v2.json",
-        baseline_sha256: "32b4764ef6a82548eebebe2088280df9adf17463585951f9a5bb80de3391af9e",
-        baseline_file_sha256: "75df4918d2645bdf753feda2c227fa0c4b7747c676cdf40131fd93a379a13980",
-      },
-      "MIA PACA-2": {
-        depmap: "ACH-000601",
-        baseline_id: "tahoe-plate5-dmso-ach-000601-v2",
-        baseline_asset: "/assets/data/tahoe_baseline_ach-000601_v2.json",
-        baseline_sha256: "a041bbf6e4f096673946da49500f59bd033a54ea191f73ae14f0694843dc6621",
-        baseline_file_sha256: "29e296902e49878533e893966049775492e5733f29027aafbe2078c4bbfd0cb1",
-      },
-      "ASPC-1": {
-        depmap: "ACH-000222",
-        baseline_id: "tahoe-plate5-dmso-ach-000222-v2",
-        baseline_asset: "/assets/data/tahoe_baseline_ach-000222_v2.json",
-        baseline_sha256: "925a5eddbba391b26f8a438f53b9673fb38af6d200022801977baf2a336c2594",
-        baseline_file_sha256: "9cf5d79ec0bbbd0d9e666234583e0e8f77ff02a8c09d6ca12761ffe76763523a",
-      },
-      "A549": {
-        depmap: "ACH-000681",
-        baseline_id: "tahoe-default-a549-v1",
-        baseline_asset: "/assets/data/tahoe_baseline_0.json",
-        baseline_sha256: "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
-        baseline_file_sha256: "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
-      },
+    // The public screen key currently identifies one protocol per line.
+    // Only a registered baseline with a pinned file digest may use that key.
+    const fileSha = SPEEDRUN_BASELINE_FILES[baselineSpec.baseline_id];
+    if (dataset !== "tahoe" || !baselineSpec.depmap_id || !fileSha) {
+      return { status: 400, payload: { error: "Speedrun is unavailable for this baseline. Select a supported Tahoe baseline or request full decoding." } };
+    }
+    const lineInfo = {
+      depmap: baselineSpec.depmap_id,
+      baseline_id: baselineSpec.baseline_id,
+      baseline_asset: baselineSpec.baseline_asset,
+      baseline_sha256: baselineSpec.baseline_sha256 || fileSha,
+      baseline_file_sha256: fileSha,
     };
-    const lineInfo = depmapByCell[cellContext.trim().toUpperCase()] || depmapByCell["A549"];
     const expKey = buildScreenExpKey("logit_screen_v1", lineInfo.depmap, drugCid, doseUm, drugName);
 
     // Check if an exact Speedrun receipt already exists
@@ -2298,7 +2292,9 @@ async function loadPdacBreadthManifest(env: Env, origin: string, cfg: MultiLineC
   }
 }
 
-async function getCommittedScreenKeys(db: D1Database): Promise<{ cidKeys: Set<string>; nameKeys: Set<string> }> {
+type CommittedScreenKeys = { cidKeys: Set<string>; nameKeys: Set<string> };
+
+async function getCommittedScreenKeys(db: D1Database): Promise<CommittedScreenKeys> {
   const rows = (
     await db
       .prepare("SELECT cell_depmap_id, pubchem_cid, drug_name, dose_um FROM screen_entries")
@@ -2323,6 +2319,7 @@ async function getCommittedScreenKeys(db: D1Database): Promise<{ cidKeys: Set<st
 async function ensurePdacBreadthQueue(
   env: Env,
   origin: string,
+  { cidKeys, nameKeys }: CommittedScreenKeys,
   cfg: MultiLineCampaignCfg = PDAC001_CFG
 ): Promise<{
   eligible_total: number;
@@ -2361,7 +2358,6 @@ async function ensurePdacBreadthQueue(
     return { eligible_total: 1344, screened_unique: 0, remaining_eligible: 1344, queued_chunks: 0, by_line: {} };
   }
 
-  const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
   const compByCid = new Map<number, (typeof manifest.compounds)[number]>();
   for (const c of manifest.compounds) {
     compByCid.set(Number(c.pubchem_cid), c);
@@ -2582,7 +2578,8 @@ async function loadA427Breadth005Manifest(env: Env, origin: string): Promise<A54
 
 async function ensureA427Breadth005Queue(
   env: Env,
-  origin: string
+  origin: string,
+  { cidKeys, nameKeys }: CommittedScreenKeys
 ): Promise<{
   campaign: string;
   bounty_id: number;
@@ -2611,7 +2608,6 @@ async function ensureA427Breadth005Queue(
     };
   }
 
-  const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
   const uncovered: A549BreadthManifest["conditions"] = [];
   let screened = 0;
   for (const cond of manifest.conditions) {
@@ -2651,13 +2647,17 @@ async function ensureA427Breadth005Queue(
     }
   }
 
-  // Staged gate: until the first live A-427 receipt (CID 168312271 Bisoprolol hemifumarate) is published,
-  // queue ONLY the 1-condition smoke verification block; once screened >= 1, release the remaining 447.
+  const smokeCid = 168312271;
+  const smokeKey = buildScreenExpKey("logit_screen_v1", "ACH-000757", smokeCid, 0.5);
+  const smokeReady = await db.prepare(
+    "SELECT 1 AS verified FROM screen_entries WHERE exp_key = ? AND baseline_id = ? AND baseline_sha256 = ? AND baseline_file_sha256 = ? AND model_sha = ?"
+  ).bind(smokeKey, manifest.baseline_id, A427_BASELINE_SHA256, manifest.baseline_file_sha256,
+    manifest.model_sha || "6212145e0131").first();
   const unscheduled = uncovered.filter(
     (c) => !scheduledKeys.has(`ACH-000757|${Number(c.pubchem_cid)}|${Number(c.dose_um ?? 0.5).toFixed(4)}`)
   );
-  if (screened === 0 && activeBlocks.length === 0 && unscheduled.length > 0) {
-    const smokeItem = unscheduled.find((c) => Number(c.pubchem_cid) === 168312271) || unscheduled[0];
+  const smokeItem = unscheduled.find((c) => Number(c.pubchem_cid) === smokeCid);
+  if (!smokeReady && activeBlocks.length === 0 && smokeItem) {
     const drugsPayload = [{
       drug_name: smokeItem.drug_name,
       smiles: smokeItem.smiles,
@@ -2695,16 +2695,15 @@ async function ensureA427Breadth005Queue(
       )
       .run();
     queuedCount += 1;
-  } else if (screened >= 1 && queuedCount < 6 && unscheduled.length > 0) {
-    const existingCountRow = await db
-      .prepare("SELECT COUNT(*) AS cnt FROM blocks WHERE campaign_id = 'A427-BREADTH-005'")
-      .first<{ cnt: number }>();
-    let seq = Number(existingCountRow?.cnt ?? 0);
+  } else if (smokeReady && queuedCount < 6 && unscheduled.length > 0) {
+    const remaining = new Set(unscheduled);
+    const panel = manifest.conditions.filter((c) => Number(c.pubchem_cid) !== smokeCid);
     const insertStmts: D1PreparedStatement[] = [];
-    for (let off = 0; off < unscheduled.length; off += A549_CHUNK_SIZE) {
-      const slice = unscheduled.slice(off, off + A549_CHUNK_SIZE);
-      if (slice.length === 0) continue;
-      seq++;
+    for (let off = 0; off < panel.length; off += A549_CHUNK_SIZE) {
+      const slice = panel.slice(off, off + A549_CHUNK_SIZE).filter((c) => remaining.has(c));
+      if (!slice.length) continue;
+      // Match existing block IDs and make concurrent refills target the same primary key.
+      const seq = 2 + off / A549_CHUNK_SIZE;
       const blockId = `a427-b005-s${String(seq).padStart(3, "0")}-p12`;
       const drugsPayload = slice.map((item) => ({
         drug_name: item.drug_name,
@@ -2748,8 +2747,8 @@ async function ensureA427Breadth005Queue(
       );
     }
     if (insertStmts.length > 0) {
-      await db.batch(insertStmts);
-      queuedCount += insertStmts.length;
+      const writes = await db.batch(insertStmts);
+      queuedCount += writes.reduce((n, r) => n + Number(r.meta.changes || 0), 0);
     }
   }
 
@@ -2781,7 +2780,8 @@ async function loadA549Comp003Manifest(env: Env, origin: string): Promise<A549Br
 
 async function ensureA549Comp003Queue(
   env: Env,
-  origin: string
+  origin: string,
+  { cidKeys, nameKeys }: CommittedScreenKeys
 ): Promise<{
   campaign: string;
   bounty_id: number;
@@ -2810,7 +2810,6 @@ async function ensureA549Comp003Queue(
     };
   }
 
-  const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
   const uncovered: A549BreadthManifest["conditions"] = [];
   let screened = 0;
   for (const cond of manifest.conditions) {
@@ -2941,7 +2940,8 @@ async function loadA549BreadthManifest(env: Env, origin: string): Promise<A549Br
 
 async function ensureA549BreadthQueue(
   env: Env,
-  origin: string
+  origin: string,
+  { cidKeys, nameKeys }: CommittedScreenKeys
 ): Promise<{
   campaign: string;
   bounty_id: number;
@@ -2970,7 +2970,6 @@ async function ensureA549BreadthQueue(
     };
   }
 
-  const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
   const uncovered: A549BreadthManifest["conditions"] = [];
   let screened = 0;
   for (const cond of manifest.conditions) {
@@ -3086,17 +3085,22 @@ async function ensureA549BreadthQueue(
   };
 }
 
+async function refreshBreadthQueues(env: Env, origin: string) {
+  const covered = await getCommittedScreenKeys(env.DB);
+  return Promise.all([
+    ensurePdacBreadthQueue(env, origin, covered),
+    ensureA549BreadthQueue(env, origin, covered),
+    ensureA549Comp003Queue(env, origin, covered),
+    ensurePdacBreadthQueue(env, origin, covered, PDAC004_CFG),
+    ensureA427Breadth005Queue(env, origin, covered),
+  ]);
+}
+
 async function handleGetBlocks(env: Env, origin: string): Promise<Response> {
   const db = env.DB;
   const nowIso = new Date().toISOString();
   await reclaimExpiredBlockLeases(db, nowIso);
-  const [pdacStats, a549Stats, a549CompStats, pdac004Stats, a427Stats] = await Promise.all([
-    ensurePdacBreadthQueue(env, origin),
-    ensureA549BreadthQueue(env, origin),
-    ensureA549Comp003Queue(env, origin),
-    ensurePdacBreadthQueue(env, origin, PDAC004_CFG),
-    ensureA427Breadth005Queue(env, origin),
-  ]);
+  const [pdacStats, a549Stats, a549CompStats, pdac004Stats, a427Stats] = await refreshBreadthQueues(env, origin);
 
   const [agg, screenCnt, rowsRes] = await Promise.all([
     db
@@ -3185,13 +3189,7 @@ async function handleLeaseBlocks(
 
   // 1. Atomically reclaim expired block leases & ensure durable campaign queues are populated
   await reclaimExpiredBlockLeases(db, nowIso);
-  await Promise.all([
-    ensurePdacBreadthQueue(env, origin),
-    ensureA549BreadthQueue(env, origin),
-    ensureA549Comp003Queue(env, origin),
-    ensurePdacBreadthQueue(env, origin, PDAC004_CFG),
-    ensureA427Breadth005Queue(env, origin),
-  ]);
+  await refreshBreadthQueues(env, origin);
 
   const campaignFilter = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim().slice(0, 64) : null;
   const fetchLimit = Math.min(64, plan.count * 3 + 6);
@@ -3205,7 +3203,8 @@ async function handleLeaseBlocks(
       WHEN campaign_id = 'A549-PDAC-COMPARISON-003' THEN 3
       WHEN campaign_id = 'PDAC-DOSE-COMPARISON-004' THEN 4
       WHEN campaign_id = 'A427-BREADTH-005' THEN 5
-      ELSE 6
+      WHEN campaign_id = 'CROSS-LINE-DOSE-006' THEN 6
+      ELSE 7
     END ASC,
     block_id ASC`;
 
@@ -3607,6 +3606,47 @@ async function handleSubmitBlocks(
   };
 }
 
+async function handleMapPanel(db: D1Database, url: URL): Promise<Response> {
+  const tier = url.searchParams.get("tier");
+  const cursor = url.searchParams.get("after") || "";
+  const cells = CAMPAIGN_LINES.map(line => line.cell.toLowerCase());
+  const drugs = CAMPAIGN_DRUGS.map(drug => drug.toLowerCase());
+  const marks = (items: string[]) => items.map(() => "?").join(", ");
+  const pageSize = 128;
+  if (tier === "fast") {
+    const { results } = await db.prepare(
+      `SELECT exp_key, cell_name, drug_name, dose_um, pubchem_cid, worker_handle, repeat_count,
+              baseline_id, baseline_sha256, created_at FROM screen_entries
+       WHERE exp_key > ? AND lower(trim(cell_name)) IN (${marks(cells)})
+         AND lower(trim(drug_name)) IN (${marks(drugs)}) AND mode = 'logit_screen_v1'
+       ORDER BY exp_key LIMIT ?`
+    ).bind(cursor, ...cells, ...drugs, pageSize + 1).all<ScreenEntryRow>();
+    const rows = results.slice(0, pageSize).map(r => ({ ...r, receipt_url: "/screen/" + encodeURIComponent(r.exp_key) }));
+    return jsonResponse({ rows, next_cursor: results.length > pageSize ? rows[pageSize - 1].exp_key : null }, 200, { "Cache-Control": "public, max-age=8" });
+  }
+  if (tier !== "full") return jsonResponse({ error: "Choose tier fast or full." }, 400);
+  const { results } = await db.prepare(
+    `SELECT id, dataset, cell_context, perturbation_type, perturbation_json, consensus_at
+     FROM tasks WHERE id > ? AND ${PUBLISHED_STATUS_SQL}
+       AND lower(trim(cell_context)) IN (${marks(cells)}) AND perturbation_type IN ('drug','bounty')
+     ORDER BY id LIMIT ?`
+  ).bind(cursor, ...cells, pageSize + 1).all<TaskRow>();
+  const page = results.slice(0, pageSize);
+  const rows = page.flatMap(t => {
+    const names = extractDrugNames(t.perturbation_json, t.perturbation_type);
+    if (names.length !== 1 || !drugs.includes(names[0].toLowerCase())) return [];
+    const p = JSON.parse(t.perturbation_json);
+    return [{
+      id: t.id, dataset: t.dataset, cell_context: t.cell_context, perturbation_type: t.perturbation_type,
+      label: perturbationLabel(t.perturbation_json, t.id),
+      perturbation: { drug: names[0], dose: p.dose },
+      baseline_id: p.baseline_id ?? null, baseline_sha256: p.baseline_sha256 ?? null,
+      consensus_at: t.consensus_at,
+    }];
+  });
+  return jsonResponse({ rows, next_cursor: results.length > pageSize ? page[pageSize - 1].id : null }, 200, { "Cache-Control": "public, max-age=8" });
+}
+
 async function handleGetScreens(db: D1Database, url: URL): Promise<Response> {
   const cellFilter = (url.searchParams.get("cell") || "").trim();
   const drugFilter = (url.searchParams.get("drug") || "").trim();
@@ -3710,8 +3750,8 @@ async function handleGetScreenByKey(db: D1Database, expKey: string): Promise<Res
       ok: true,
       in_silico_prediction: true,
       evidence_tier: "tier1_fast_logit_screen",
-      epistemic_notice: "In Silico Fast Logit Screen Prediction Only (2-step log P(+|g) - log P(-|g)) — Not Full 8,192-Token Verification, Not Wet-Lab Ground Truth, Not Medical Advice",
-      units: "2-step logit difference: log P(+|g) - log P(-|g)",
+      epistemic_notice: "In Silico Fast Logit Screen Prediction Only — Not Full 8,192-Token Verification, Not Wet-Lab Ground Truth, Not Medical Advice",
+      units: "Worker gene score in natural-log units: ln P(gene | prompt, +) - ln P(gene | prompt, -)",
       exp_key: r.exp_key,
       block_id: r.block_id,
       campaign_id: r.campaign_id ?? null,
@@ -3800,16 +3840,16 @@ async function handleRenderScreenReceiptPage(db: D1Database, expKey: string): Pr
         worker: @${escHtml(r.worker_handle)} &middot; repeat_count: ${escHtml(r.repeat_count ?? 1)} &middot; created_at: ${escHtml(r.created_at)}
       </div>
       <p style="margin:10px 0 0;font-size:0.84rem;color:#cbd5e1;">
-        <strong>Units:</strong> 2-step logit difference (<span class="mono">log P(+|g) - log P(-|g)</span>) scored across single-token human genes. Fast Speedrun predictions are exploratory leads only &mdash; not wet-lab measurements and not medical advice.
+        The worker gives the model the same drug and cell twice. It adds a plus sign to one prompt and a minus sign to the other. A positive score means the model more readily names this gene after the plus sign. The score ranks genes for follow-up. <strong>Worker formula:</strong> <span class="mono">ln P(gene | prompt, +) - ln P(gene | prompt, -)</span> for genes represented by one token. Fast Speedrun predictions are exploratory leads only &mdash; not wet-lab measurements and not medical advice.
       </p>
     </div>
     <div class="grid">
       <div class="card">
-        <h2 style="margin:0 0 10px;font-size:1.05rem;color:#34d399;">Top Upregulated Genes (Speedrun)</h2>
+        <h2 style="margin:0 0 10px;font-size:1.05rem;color:#34d399;">Highest Positive Gene Scores (Speedrun)</h2>
         <table><thead><tr><th>#</th><th>Gene</th><th>Logit &Delta;</th></tr></thead><tbody>${normList(compactGenes.top_up)}</tbody></table>
       </div>
       <div class="card">
-        <h2 style="margin:0 0 10px;font-size:1.05rem;color:#fb7185;">Top Downregulated Genes (Speedrun)</h2>
+        <h2 style="margin:0 0 10px;font-size:1.05rem;color:#fb7185;">Most Negative Gene Scores (Speedrun)</h2>
         <table><thead><tr><th>#</th><th>Gene</th><th>Logit &Delta;</th></tr></thead><tbody>${normList(compactGenes.top_down)}</tbody></table>
       </div>
     </div>
@@ -3955,6 +3995,7 @@ export function buildLlmsTxt(origin: string): string {
 - GET /api/coverage — Unified catalog merging 10 canonical wet-lab literature datasets + exclusion_index + published VirtualCellAtHome predictions + queued unmapped gaps.
 - GET /api/atlas — List published Full Stage 1+2 in silico perturbation predictions.
 - GET /api/atlas/{task_id} — Fetch a published prediction + packed Stage-1 int16 payload + 12-gauge pathway fingerprint.
+- GET /api/map/panel?tier=fast or full — Published receipt metadata for the co-op board. Follow next_cursor in after until null, including pages with no matching rows.
 - GET /api/screens — List published Fast Logit Screen (2-Step) entries (filterable by cell, drug, block_id, limit).
 - GET /api/blocks — List Block-Partitioned Fast Logit Screen shards (1 Cell Line x 250 Drugs per block) with queued/leased/done summary.
 - POST /api/blocks/lease — Atomically lease disjoint Fast Logit Screen blocks by duration ("10m" = 1 block / 30m TTL, "1h" = 8 blocks / 2h TTL, "overnight" = 48 blocks / 14h TTL, or explicit count 1..64) with automatic expired-lease reclamation.
@@ -4044,6 +4085,16 @@ export function buildOpenApiSpec(origin: string): Record<string, unknown> {
             "200": { description: "Deduplicated upload receipt" },
             "400": { description: "Schema validation error" },
           },
+        },
+      },
+      "/api/map/panel": {
+        get: {
+          summary: "Page through receipt metadata for the co-op board",
+          parameters: [
+            { name: "tier", in: "query", required: true, schema: { type: "string", enum: ["fast", "full"] } },
+            { name: "after", in: "query", schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "rows and next_cursor; continue until next_cursor is null" } },
         },
       },
       "/api/screens": {
@@ -4516,6 +4567,8 @@ export default {
         }
         const res = await handleSubmitBlocks(env.DB, body, new TextEncoder().encode(rawText).byteLength);
         response = jsonResponse(res.payload, res.status);
+      } else if (method === "GET" && path === "/api/map/panel") {
+        response = await handleMapPanel(env.DB, url);
       } else if (method === "GET" && path === "/api/screens") {
         response = await handleGetScreens(env.DB, url);
       } else if (method === "GET" && path.startsWith("/api/screens/")) {
@@ -4674,14 +4727,24 @@ export default {
           hits,
         });
       } else if (method === "GET" && path === "/api/bounties") {
-        const [rowsRes, pdacStats, a549Stats, a549CompStats, pdac004Stats, a427Stats] = await Promise.all([
+        const [rowsRes, [pdacStats, a549Stats, a549CompStats, pdac004Stats, a427Stats], dose006Res] = await Promise.all([
           env.DB.prepare("SELECT * FROM bounties ORDER BY created_at DESC LIMIT 100").all<BountyRow>(),
-          ensurePdacBreadthQueue(env, url.origin),
-          ensureA549BreadthQueue(env, url.origin),
-          ensureA549Comp003Queue(env, url.origin),
-          ensurePdacBreadthQueue(env, url.origin, PDAC004_CFG),
-          ensureA427Breadth005Queue(env, url.origin),
+          refreshBreadthQueues(env, url.origin),
+          env.DB
+            .prepare(
+              `SELECT UPPER(cell_depmap_id) AS dep, dose_um, COUNT(DISTINCT pubchem_cid) AS cnt
+               FROM screen_entries
+               WHERE pubchem_cid IS NOT NULL
+                 AND ((UPPER(cell_depmap_id) IN ('ACH-000164','ACH-000601','ACH-000222') AND ABS(dose_um - 5.0) < 0.001)
+                   OR (UPPER(cell_depmap_id) = 'ACH-000757' AND ABS(dose_um - 0.05) < 0.0001))
+               GROUP BY UPPER(cell_depmap_id), dose_um`
+            )
+            .all<{ dep: string; dose_um: number; cnt: number }>(),
         ]);
+        const dose006ByDep: Record<string, number> = {};
+        for (const r of dose006Res.results ?? []) {
+          dose006ByDep[r.dep] = (dose006ByDep[r.dep] ?? 0) + Number(r.cnt ?? 0);
+        }
         const rows = (rowsRes.results ?? []).map((b) => {
           const id = Number(b.id);
           if (id === 3 || id === 4 || id === 5) {
@@ -4743,6 +4806,19 @@ export default {
               screened_unique: screened,
               eligible_total: eligible,
               results_url: `/api/screens?cell=A-427&limit=500`,
+            };
+          }
+          if (id === 13 || id === 14 || id === 15 || id === 16) {
+            const targetDep = id === 13 ? "ACH-000164" : id === 14 ? "ACH-000601" : id === 15 ? "ACH-000222" : "ACH-000757";
+            const screened = Math.min(dose006ByDep[targetDep] ?? 0, 448);
+            const eligible = 448;
+            const derivedStatus = screened >= eligible ? "completed" : "active";
+            return {
+              ...b,
+              status: derivedStatus,
+              screened_unique: screened,
+              eligible_total: eligible,
+              results_url: `/api/screens?cell=${encodeURIComponent(b.cell_context)}&limit=500`,
             };
           }
           return b;

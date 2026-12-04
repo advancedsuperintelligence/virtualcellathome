@@ -213,7 +213,7 @@ export const WET_LAB_DATASETS: WetLabDatasetRef[] = [
     modalityTag: "Drug",
     assay: "scRNA-seq (50 cancer lines)",
     measured: "379 drugs × 50 cancer lines (~100M cells across 3 doses)",
-    inSilicoFocus: "Unmeasured FDA-approved compounds & novel drug combinations",
+    inSilicoFocus: "Small molecules and combinations with gaps in our coverage",
     url: "https://doi.org/10.1101/2025.02.20.639398",
   },
   {
@@ -3950,7 +3950,7 @@ export function renderRunPage(openboundsUrl: string, apiUrl = PUBLIC_API_URL): s
             <label for="run-exec-tier">Execution Mode (Single-Drug supports Speedrun or Full)</label>
             <select id="run-exec-tier">
               <option value="logit_screen_v1">Speedrun Fast Logit Screen (Tier 1 &middot; ~1.2s on RTX 4090 &middot; live receipt)</option>
-              <option value="full">Full 8,192-Token ExpressionDecoder (Tier 2 &middot; ~30s &middot; full transcriptome)</option>
+              <option value="full">Full 8,192-Token ExpressionDecoder (Tier 2 &middot; up to 8,192 generated tokens &middot; decoded gene estimates)</option>
             </select>
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -3976,7 +3976,7 @@ export function renderRunPage(openboundsUrl: string, apiUrl = PUBLIC_API_URL): s
           <span class="mono" style="color:var(--emerald);font-weight:700;">+25 pts</span>
         </div>
         <h3 style="margin:0 0 4px;font-size:0.96rem;">Unmeasured FDA Repurposing</h3>
-        <p class="muted" style="margin:0;font-size:0.82rem;">FDA-approved small molecules not yet profiled in Tahoe-100M solid-tumor baselines. Publishes immediately upon 1 GPU run.</p>
+        <p class="muted" style="margin:0;font-size:0.82rem;">Small molecules with gaps in our catalog of Tahoe-100M solid-tumor profiles. Publishes immediately upon 1 GPU run.</p>
       </div>
       <div class="tier-card" style="border-color:rgba(56,189,248,0.40);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">

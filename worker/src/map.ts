@@ -5,6 +5,20 @@
  * Public Identity: @advancedsuperintelligence | License: 0BSD (code) / CC0-1.0 (VCAH data)
  */
 
+export const CAMPAIGN_LINES = [
+  { cell: "A549", depmap: "ACH-000681", dataset: "tahoe" },
+  { cell: "K562", depmap: "ACH-000551", dataset: "k562" },
+  { cell: "PANC-1", depmap: "ACH-000164", dataset: "tahoe" },
+  { cell: "MIA PaCa-2", depmap: "ACH-000601", dataset: "tahoe" },
+  { cell: "AsPC-1", depmap: "ACH-000222", dataset: "tahoe" },
+];
+export const CAMPAIGN_DRUGS = [
+  "Furosemide", "Piretanide", "Bumetanide", "Panobinostat", "Trametinib",
+  "Metformin", "Sirolimus", "Disulfiram", "Niclosamide", "Vorinostat",
+  "Venetoclax", "Osimertinib", "Baclofen", "Memantine", "Oxcarbazepine",
+  "Carbamazepine", "Bupropion", "Lamotrigine", "Acetaminophen", "Caffeine"
+];
+
 export function renderCoopMapContent(): string {
   return `
     <style>
@@ -140,6 +154,7 @@ export function renderCoopMapContent(): string {
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-top:12px;">
         <div>
           <strong style="font-size:1.12rem;" id="campaign-headline">Loading exact-condition progress...</strong>
+          <span id="map-refresh-status" role="status"></span>
           <span id="campaign-own-split" class="mono muted" style="font-size:0.78rem;margin-left:10px;"></span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;" id="map-tier-tabs">
@@ -158,7 +173,7 @@ export function renderCoopMapContent(): string {
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
           <div>
             <span class="badge badge-consensus">PDAC-BREADTH-001</span>
-            <strong id="pdac-breadth-headline" style="margin-left:8px;">0 / 1,344 unique conditions screened (0.0%)</strong>
+            <strong id="pdac-breadth-headline" style="margin-left:8px;">Loading published coverage</strong>
           </div>
           <span id="pdac-breadth-lines" class="mono muted" style="font-size:0.74rem;">PANC-1 0/448 &middot; MIA PaCa-2 0/448 &middot; AsPC-1 0/448</span>
         </div>
@@ -166,7 +181,7 @@ export function renderCoopMapContent(): string {
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
           <div>
             <span class="badge" style="border-color:rgba(56,189,248,0.5);color:var(--cyan);">A549-BREADTH-002 (Request #6)</span>
-            <strong id="a549-breadth-headline" style="margin-left:8px;">0 / 448 unique conditions screened (0.0%) &middot; 0.05 &mu;M</strong>
+            <strong id="a549-breadth-headline" style="margin-left:8px;">Loading published coverage &middot; 0.05 &mu;M</strong>
           </div>
           <span id="a549-breadth-meta" class="mono muted" style="font-size:0.74rem;">A549 (#6): 0/448 &middot; tahoe-default-a549-v1</span>
         </div>
@@ -311,25 +326,18 @@ export function renderCoopMapContent(): string {
 
     <script>
       (function () {
-        const CAMPAIGN_LINES = [
-          { cell: "A549", depmap: "ACH-000681", dataset: "tahoe" },
-          { cell: "K562", depmap: "ACH-000551", dataset: "k562" },
-          { cell: "PANC-1", depmap: "ACH-000164", dataset: "tahoe" },
-          { cell: "MIA PaCa-2", depmap: "ACH-000601", dataset: "tahoe" },
-          { cell: "AsPC-1", depmap: "ACH-000222", dataset: "tahoe" },
-        ];
-        const CAMPAIGN_DRUGS = [
-          "Furosemide", "Piretanide", "Bumetanide", "Panobinostat", "Trametinib",
-          "Metformin", "Sirolimus", "Disulfiram", "Niclosamide", "Vorinostat",
-          "Venetoclax", "Osimertinib", "Baclofen", "Memantine", "Oxcarbazepine",
-          "Carbamazepine", "Bupropion", "Lamotrigine", "Acetaminophen", "Caffeine"
-        ];
+        const CAMPAIGN_LINES = ${JSON.stringify(CAMPAIGN_LINES)};
+        const CAMPAIGN_DRUGS = ${JSON.stringify(CAMPAIGN_DRUGS)};
 
         let activeTier = "full";
         let selectedLine = "A549"; // or "ALL"
         let selectedTileKey = null;
         let activeBoard = "coop";
         let myHandle = "";
+        let coverageReady = false;
+        let refreshing = false;
+        let wetlabReady = false;
+        let replayRequest = 0;
         let atlasTasks = [];
         let screenEntries = [];
         let blockSummary = {};
@@ -404,6 +412,11 @@ export function renderCoopMapContent(): string {
         }
 
         function renderCampaign() {
+          if (!coverageReady || (!wetlabReady && ["wetlab", "all"].includes(activeTier))) {
+            el("campaign-headline").textContent = "Waiting for coverage data";
+            el("panel-grid").replaceChildren();
+            return;
+          }
           const idx = buildIndex();
           const totalTarget = CAMPAIGN_LINES.length * CAMPAIGN_DRUGS.length;
           let totalUnique = 0;
@@ -424,7 +437,7 @@ export function renderCoopMapContent(): string {
                 if (handleLow) {
                   const mine =
                     fastList.some(function (s) { return normName(s.worker_handle) === handleLow; }) ||
-                    fullList.length > 0 && handleLow === "advancedsuperintelligence";
+                    fullList.some(function (t) { return normName(t.worker_handle) === handleLow; });
                   if (mine) ownCount++;
                 }
               }
@@ -440,11 +453,11 @@ export function renderCoopMapContent(): string {
           });
 
           const pctTotal = Math.round((100 * totalUnique) / totalTarget);
-          const tierName = activeTier === "full" ? "Tier 2 Full Checks" : (activeTier === "fast" ? "Tier 1 Volunteer Fast Screens" : (activeTier === "wetlab" ? "Tier 3 Wet-Lab Measured" : "Any Exact-Condition Tier"));
+          const tierName = activeTier === "full" ? "Tier 2 Full Checks" : (activeTier === "fast" ? "Tier 1 Volunteer Fast Screens" : (activeTier === "wetlab" ? "Tier 3 Wet-Lab Measured" : "Any evidence tier"));
           el("campaign-headline").textContent =
-            totalUnique + " / " + totalTarget + " unique exact conditions (" + pctTotal + "%) — " + tierName;
+            totalUnique + " / " + totalTarget + " drug and cell-line pairs covered (" + pctTotal + "%) — " + tierName;
           el("campaign-own-split").textContent =
-            "Replications: +" + totalReplications + (handleLow ? (" · Your handle @" + myHandle + ": " + ownCount) : "");
+            "Additional records across doses and tiers: +" + totalReplications + (handleLow ? (" · Your handle @" + myHandle + ": " + ownCount) : "");
 
           const nextMilestoneTarget = Math.min(totalTarget, Math.ceil((totalUnique + 1) / 10) * 10);
           el("map-next-milestone").textContent =
@@ -511,7 +524,7 @@ export function renderCoopMapContent(): string {
                 cls = "tier-fast";
                 const reps = fastList.reduce(function (a, s) { return a + Number(s.repeat_count || 1); }, 0);
                 badge = "Tier 1 · Fast" + (reps > 1 ? (" ×" + reps) : "");
-                sub = "@" + (fastList[0].worker_handle || "gpu") + " · " + (fastList[0].dose_um || "5") + " uM";
+                sub = "@" + (fastList[0].worker_handle || "gpu") + " · " + (fastList[0].dose_um ?? "unspecified") + " uM";
               }
 
               const isSel = selectedTileKey === k;
@@ -543,13 +556,13 @@ export function renderCoopMapContent(): string {
           // Latest real event + updated timestamp
           const latestTask = atlasTasks[0];
           const latestScreen = screenEntries[0];
-          const latestEventStr = latestTask
-            ? ("Last published: " + latestTask.label + " (" + latestTask.cell_context + ")")
-            : (latestScreen ? ("Last screen: " + latestScreen.drug_name + " (" + latestScreen.cell_name + ")") : "No committed receipts yet");
-          el("map-last-event").textContent = latestEventStr + " · Updated " + (lastUpdatedIso || "—");
-          el("map-block-telemetry").textContent =
-            "Blocks: " + (blockSummary.done || 0) + "/" + (blockSummary.total_blocks || 8) + " done · " +
-            (blockSummary.total_screen_entries || screenEntries.length || 0) + " unique volunteer screens";
+          const latestEventStr = latestTask && (!latestScreen || String(latestTask.consensus_at) >= String(latestScreen.created_at))
+            ? "Latest full result on this board: " + latestTask.label + " (" + latestTask.cell_context + ")"
+            : latestScreen ? "Latest fast result on this board: " + latestScreen.drug_name + " (" + latestScreen.cell_name + ")" : "No saved model results on this board";
+          el("map-last-event").textContent = latestEventStr + " · Updated " + lastUpdatedIso;
+          el("map-block-telemetry").textContent = blockSummary && typeof blockSummary.done === "number"
+            ? "Blocks: " + blockSummary.done + "/" + blockSummary.total_blocks + " done · " + blockSummary.total_screen_entries + " unique volunteer screens"
+            : "Block telemetry unavailable";
         }
 
         function renderConditionDrawer(k, drug, cell, ds, idx) {
@@ -608,20 +621,39 @@ export function renderCoopMapContent(): string {
         }
 
         function openReplayDrawer(cell, drug, fastList, fullList) {
+          const ticket = ++replayRequest;
           const box = el("replay-drawer");
           box.style.display = "block";
           box.innerHTML = '<div class="mono muted" style="padding:12px;">Loading saved receipts for ' + esc(cell) + ' / ' + esc(drug) + ' (read-only: 0 leases, 0 GPU calls)...</div>';
 
-          // Pick exact-dose matching pair when available (prefer 5 uM for pilot consistency, else first available)
-          const fastRec = (fastList || []).find(function (s) { return s.baseline_sha256; }) || (fastList || [])[0] || null;
-          const fullMeta = (fullList || []).find(function (t) { return /5[\s_-]*u?m/i.test(String(t.label || t.id)); }) || (fullList || [])[0] || null;
+          function doseOfFull(t) {
+            const value = t.perturbation && t.perturbation.dose || t.label || "";
+            const match = String(value).match(/(?:^|[^0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*[uµμ]M\\b/i);
+            return match ? Number(match[1]) : null;
+          }
+          const sameDose = function (s, t) {
+            return s.dose_um != null && doseOfFull(t) !== null && Number(s.dose_um) === doseOfFull(t);
+          };
+          const sameDigest = function (s, t) {
+            return Boolean(s.baseline_sha256 && t.baseline_sha256 && s.baseline_sha256 === t.baseline_sha256);
+          };
+          const candidates = [];
+          for (const fast of fastList || []) {
+            for (const full of fullList || []) {
+              if (sameDose(fast, full)) candidates.push({ fast: fast, full: full });
+            }
+          }
+          const pair = candidates.find(function (p) { return sameDigest(p.fast, p.full); }) || candidates[0];
+          const fastMeta = pair ? pair.fast : (fastList || [])[0] || null;
+          const fullMeta = pair ? pair.full : (fullList || [])[0] || null;
 
-          const fullPromise = fullMeta
-            ? fetch("/api/atlas/" + encodeURIComponent(fullMeta.id)).then(function (r) { return r.ok ? r.json() : null; })
-            : Promise.resolve(null);
-
-          fullPromise.then(function (fullDetail) {
-            const doseLabel = fastRec && fastRec.dose_um != null ? (fastRec.dose_um + " uM") : (fullMeta ? String(fullMeta.label || "") : "5 uM");
+          Promise.all([
+            fullMeta ? getJson("/api/atlas/" + encodeURIComponent(fullMeta.id)) : null,
+            fastMeta ? getJson("/api/screens/" + encodeURIComponent(fastMeta.exp_key)) : null,
+          ]).then(function (details) {
+            if (ticket !== replayRequest) return;
+            const fullDetail = details[0], fastRec = details[1];
+            const doseLabel = fastRec && fullMeta && !pair ? "different or unspecified doses" : fastRec && fastRec.dose_um != null ? (fastRec.dose_um + " uM") : (fullMeta ? String(fullMeta.label || "") : "5 uM");
             function normPair(p) {
               if (Array.isArray(p)) return { gene: String(p[0] || ""), score: p[1] };
               return { gene: String((p && p.gene) || ""), score: p && p.score };
@@ -630,24 +662,28 @@ export function renderCoopMapContent(): string {
             const fastDown = ((fastRec && fastRec.compact_genes && Array.isArray(fastRec.compact_genes.top_down)) ? fastRec.compact_genes.top_down : []).map(normPair);
 
             const fullGenes = fullDetail && Array.isArray(fullDetail.decoded_genes) ? fullDetail.decoded_genes : [];
-            const fullUp = fullGenes
-              .filter(function (g) { return String(g.direction || "").toLowerCase() === "up"; })
-              .sort(function (a, b) { return Number(a.rank ?? 99999) - Number(b.rank ?? 99999); })
-              .slice(0, 20);
-            const fullDown = fullGenes
-              .filter(function (g) { return String(g.direction || "").toLowerCase() === "down"; })
-              .sort(function (a, b) { return Number(a.rank ?? 99999) - Number(b.rank ?? 99999); })
-              .slice(0, 20);
+            // Receipts retain repeated tokens. The published matrix uses the last occurrence.
+            const byGene = new Map();
+            for (const gene of fullGenes) {
+              if (gene.gene) byGene.set(String(gene.gene).toUpperCase(), gene);
+            }
+            const unique = Array.from(byGene.values()).filter(function (g) { return Number.isFinite(g.predicted_lfc); });
+            const fullUp = unique.filter(function (g) { return g.predicted_lfc > 0; })
+              .sort(function (a,b) { return b.predicted_lfc - a.predicted_lfc; }).slice(0,20);
+            const fullDown = unique.filter(function (g) { return g.predicted_lfc < 0; })
+              .sort(function (a,b) { return a.predicted_lfc - b.predicted_lfc; }).slice(0,20);
 
             const fastUp20 = fastUp.slice(0, 20).map(function (p) { return p.gene.toUpperCase(); }).filter(Boolean);
             const fastDown20 = fastDown.slice(0, 20).map(function (p) { return p.gene.toUpperCase(); }).filter(Boolean);
             const fullUp20Set = new Set(fullUp.map(function (g) { return String(g.gene || "").toUpperCase(); }));
             const fullDown20Set = new Set(fullDown.map(function (g) { return String(g.gene || "").toUpperCase(); }));
 
-            const sharedUp = fastUp20.filter(function (g) { return fullUp20Set.has(g); });
-            const sharedDown = fastDown20.filter(function (g) { return fullDown20Set.has(g); });
+            const sharedUp = Array.from(new Set(fastUp20)).filter(function (g) { return fullUp20Set.has(g); });
+            const sharedDown = Array.from(new Set(fastDown20)).filter(function (g) { return fullDown20Set.has(g); });
             const totalShared = sharedUp.length + sharedDown.length;
-            const overlapDenom = (fastUp20.length > 0 && fullUp.length > 0 ? 20 : 0) + (fastDown20.length > 0 && fullDown.length > 0 ? 20 : 0);
+            const upSlots = Math.min(new Set(fastUp20).size, fullUp20Set.size);
+            const downSlots = Math.min(new Set(fastDown20).size, fullDown20Set.size);
+            const overlapDenom = upSlots + downSlots;
             const overlapPct = overlapDenom > 0 ? ((100 * totalShared) / overlapDenom).toFixed(1) : "—";
 
             const fastBaseId = fastRec && fastRec.baseline_id ? fastRec.baseline_id : null;
@@ -657,7 +693,7 @@ export function renderCoopMapContent(): string {
             const fullBaseSha = fullDetail && fullDetail.baseline_sha256 ? fullDetail.baseline_sha256 : null;
             const fullModelId = fullDetail ? (fullDetail.model_id || "google/cellgemma-e4b") : null;
             const digestMatch = Boolean(fastBaseSha && fullBaseSha && fastBaseSha === fullBaseSha);
-            const idOnlyMatch = Boolean(!digestMatch && fastBaseId && fullBaseId && fastBaseId === fullBaseId);
+            const idOnlyMatch = Boolean((!fastBaseSha || !fullBaseSha) && fastBaseId && fullBaseId && fastBaseId === fullBaseId);
             const matchBadge = digestMatch
               ? '<span class="badge badge-consensus">✓ Baseline Digest Verified (' + esc(fastBaseId || "") + ')</span>'
               : (idOnlyMatch
@@ -666,7 +702,7 @@ export function renderCoopMapContent(): string {
                   ? '<span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">⚠ Baseline Unverified</span>'
                   : '<span class="badge">Single-Tier Saved Receipt</span>'));
 
-            const fastUnits = "2-step logit difference: log P(+|g) - log P(-|g) (rank-ordered fast screen)";
+            const fastUnits = "Worker gene score in natural-log units: ln P(gene | prompt, +) - ln P(gene | prompt, -) (rank-ordered fast screen)";
             const fullUnits = (fullDetail && (fullDetail.expression_units || fullDetail.lfc_units)) ? (fullDetail.expression_units || fullDetail.lfc_units) : "log1p_normalized_delta (official ExpressionDecoder)";
 
             function renderFastTab() {
@@ -675,8 +711,8 @@ export function renderCoopMapContent(): string {
               const downRows = fastDown.slice(0, 20).map(function (p, i) { return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(p.gene) + '</strong></td><td class="mono" style="color:var(--rose);">' + esc(p.score) + '</td></tr>'; }).join("");
               return '<div class="mono muted" style="font-size:0.74rem;margin-bottom:8px;">Units: ' + esc(fastUnits) + ' · baseline_id=' + esc(fastBaseId || "none") + (fastBaseSha ? (' · sha256=' + esc(fastBaseSha.slice(0, 12)) + '…') : '') + (fastModelSha ? (' · model=' + esc(fastModelSha)) : '') + ' · repeats=' + esc(fastRec.repeat_count || 1) + '</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">' +
-                  '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Top 20 Upregulated (Speedrun)</div><table><thead><tr><th>#</th><th>Gene</th><th>Logit Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
-                  '<div><div style="font-weight:700;color:var(--rose);margin-bottom:4px;">Top 20 Downregulated (Speedrun)</div><table><thead><tr><th>#</th><th>Gene</th><th>Logit Δ</th></tr></thead><tbody>' + downRows + '</tbody></table></div>' +
+                  '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Highest positive fast scores</div><table><thead><tr><th>#</th><th>Gene</th><th>Logit Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
+                  '<div><div style="font-weight:700;color:var(--rose);margin-bottom:4px;">Lowest negative fast scores</div><table><thead><tr><th>#</th><th>Gene</th><th>Logit Δ</th></tr></thead><tbody>' + downRows + '</tbody></table></div>' +
                 '</div>';
             }
 
@@ -686,19 +722,19 @@ export function renderCoopMapContent(): string {
               const downRows = fullDown.map(function (g, i) { const v = Number(g.predicted_lfc ?? g.lfc ?? 0); return '<tr><td class="mono">' + (i + 1) + '</td><td><strong>' + esc(g.gene) + '</strong></td><td class="mono" style="color:var(--rose);">' + v.toFixed(3) + '</td></tr>'; }).join("");
               return '<div class="mono muted" style="font-size:0.74rem;margin-bottom:8px;">Units: ' + esc(fullUnits) + ' · baseline_id=' + esc(fullBaseId || "default") + ' · model=' + esc(fullModelId || "google/cellgemma-e4b") + ' · decoder=' + esc(fullDetail.decoder_id || fullDetail.dataset || "tahoe") + '</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">' +
-                  '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Top 20 Upregulated (Full Decoder)</div><table><thead><tr><th>#</th><th>Gene</th><th>log1p Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
-                  '<div><div style="font-weight:700;color:var(--rose);margin-bottom:4px;">Top 20 Downregulated (Full Decoder)</div><table><thead><tr><th>#</th><th>Gene</th><th>log1p Δ</th></tr></thead><tbody>' + downRows + '</tbody></table></div>' +
+                  '<div><div style="font-weight:700;color:var(--emerald);margin-bottom:4px;">Largest predicted increases vs control</div><table><thead><tr><th>#</th><th>Gene</th><th>log1p Δ</th></tr></thead><tbody>' + upRows + '</tbody></table></div>' +
+                  '<div><div style="font-weight:700;color:var(--rose);margin-bottom:4px;">Largest predicted decreases vs control</div><table><thead><tr><th>#</th><th>Gene</th><th>log1p Δ</th></tr></thead><tbody>' + downRows + '</tbody></table></div>' +
                 '</div>';
             }
 
             function renderOverlapTab() {
-              if (!fastRec || !fullDetail) {
-                return '<div class="muted" style="padding:10px;">Both a Tier 1 Speedrun receipt and a Tier 2 Full Decoder receipt are required to compute signed Top-20 overlap.</div>';
+              if (!pair || !fullDetail || !digestMatch) {
+                return '<div class="muted" style="padding:10px;">To compare rankings we need both receipts at the same dose with the same verified baseline digest. Each available receipt can be inspected separately.</div>';
               }
               return '<div style="display:grid;gap:10px;font-size:0.84rem;">' +
                 '<div style="padding:10px 12px;border-radius:8px;background:rgba(15,23,42,0.75);border:1px solid rgba(56,189,248,0.30);">' +
                   '<strong>Computed Top-20 Signed Overlap (Live from Saved Receipts):</strong> ' +
-                  '<span class="mono" style="color:var(--cyan);">' + sharedUp.length + '/20 UP + ' + sharedDown.length + '/20 DOWN = ' + totalShared + '/' + overlapDenom + ' (' + overlapPct + '%)</span>' +
+                  '<span class="mono" style="color:var(--cyan);">' + sharedUp.length + '/' + upSlots + ' UP + ' + sharedDown.length + '/' + downSlots + ' DOWN = ' + totalShared + '/' + overlapDenom + ' (' + overlapPct + '%)</span>' +
                 '</div>' +
                 '<div><strong>Shared Upregulated Genes (' + sharedUp.length + '):</strong> ' + (sharedUp.length ? sharedUp.map(function (g) { return '<span class="badge badge-consensus" style="margin:2px;">' + esc(g) + '</span>'; }).join(" ") : '<span class="muted">None in Top 20</span>') + '</div>' +
                 '<div><strong>Shared Downregulated Genes (' + sharedDown.length + '):</strong> ' + (sharedDown.length ? sharedDown.map(function (g) { return '<span class="badge" style="margin:2px;border-color:rgba(244,63,94,0.5);color:var(--rose);">' + esc(g) + '</span>'; }).join(" ") : '<span class="muted">None in Top 20</span>') + '</div>' +
@@ -706,7 +742,7 @@ export function renderCoopMapContent(): string {
               '</div>';
             }
 
-            const screenApiUrl = "/api/screens?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug);
+            const screenApiUrl = fastRec ? "/api/screens/" + encodeURIComponent(fastRec.exp_key) : "/api/screens?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug);
             const fullAtlasUrl = fullMeta ? ("/atlas?task=" + encodeURIComponent(fullMeta.id)) : null;
             const fullApiUrl = fullMeta ? ("/api/atlas/" + encodeURIComponent(fullMeta.id)) : null;
 
@@ -738,6 +774,8 @@ export function renderCoopMapContent(): string {
                 el("replay-tab-body").innerHTML = tab === "fast" ? renderFastTab() : (tab === "full" ? renderFullTab() : renderOverlapTab());
               });
             });
+          }).catch(function () {
+            if (ticket === replayRequest) box.textContent = "Could not retrieve this receipt. Reopen replay to try again.";
           });
         }
 
@@ -861,15 +899,44 @@ export function renderCoopMapContent(): string {
           });
         }
 
+        async function getJson(url) {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return response.json();
+        }
+
+        async function panelRows(tier) {
+          const rows = [];
+          let cursor = "";
+          do {
+            const page = await getJson("/api/map/panel?tier=" + tier + "&after=" + encodeURIComponent(cursor));
+            if (!Array.isArray(page.rows)) throw new Error("Missing panel rows");
+            rows.push(...page.rows);
+            const next = page.next_cursor || "";
+            if (next && next === cursor) throw new Error("Repeated cursor");
+            cursor = next;
+          } while (cursor);
+          const date = tier === "fast" ? "created_at" : "consensus_at";
+          return rows.sort(function (a,b) { return String(b[date] || "").localeCompare(String(a[date] || "")); });
+        }
+
         function refreshLiveState() {
+          if (refreshing) return Promise.resolve();
+          refreshing = true;
           return Promise.all([
-            fetch("/api/atlas?limit=500").then(function (r) { return r.ok ? r.json() : { tasks: [] }; }),
-            fetch("/api/screens?limit=500").then(function (r) { return r.ok ? r.json() : { entries: [] }; }),
-            fetch("/api/blocks").then(function (r) { return r.ok ? r.json() : { summary: {} }; }),
+            panelRows("full"), panelRows("fast"),
+            getJson("/api/blocks").catch(function () { return {}; }),
+            wetlabReady ? Promise.resolve(null) : getJson("/assets/data/wetlab_profiles.json"),
           ]).then(function (res) {
-            atlasTasks = res[0].tasks || res[0].results || [];
-            screenEntries = res[1].entries || res[1].screens || [];
-            blockSummary = res[2].summary || {};
+            if (res[3]) {
+              if (!Array.isArray(res[3].profiles)) throw new Error("Missing experimental profiles");
+              wetlabProfiles = res[3].profiles;
+              wetlabReady = true;
+            }
+            atlasTasks = res[0];
+            screenEntries = res[1];
+            blockSummary = res[2].summary;
+            coverageReady = true;
             const pb = res[2].pdac_breadth_001;
             if (pb && el("pdac-breadth-headline")) {
               const sc = Number(pb.screened_unique || 0);
@@ -898,7 +965,12 @@ export function renderCoopMapContent(): string {
             }
             lastUpdatedIso = new Date().toISOString().slice(11, 19) + " UTC";
             renderCampaign();
-          });
+            el("map-refresh-status").textContent = "";
+          }).catch(function () {
+            el("map-refresh-status").textContent = lastUpdatedIso
+              ? "Refresh failed. Showing the snapshot from " + lastUpdatedIso + "."
+              : "Coverage is unavailable. Refresh the page to try again.";
+          }).finally(function () { refreshing = false; });
         }
 
         document.querySelectorAll("#map-tier-tabs button").forEach(function (btn) {
@@ -968,12 +1040,10 @@ export function renderCoopMapContent(): string {
 
         // Initial load (static wetlab + external once, live APIs refreshed every 8s when Watch is checked)
         Promise.all([
-          fetch("/assets/data/wetlab_profiles.json").then(function (r) { return r.ok ? r.json() : { profiles: [] }; }),
           fetch("/assets/data/external_memeticist_v1.json").then(function (r) { return r.ok ? r.json() : null; }),
           refreshLiveState(),
         ]).then(function (res) {
-          wetlabProfiles = res[0].profiles || [];
-          extData = res[1];
+          extData = res[0];
           if (extData && Array.isArray(extData.cancer_programs)) {
             const sel = el("ext-program");
             extData.cancer_programs.forEach(function (p) {
@@ -1019,7 +1089,7 @@ export function renderCoopMapContent(): string {
             });
           });
           const replayParam = new URLSearchParams(window.location.search).get("replay");
-          if (replayParam) {
+          if (replayParam && coverageReady) {
             const parts = replayParam.split("|");
             if (parts.length >= 2) {
               const rCell = parts[0].trim();
