@@ -143,7 +143,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       #cg-genes{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
       #cg-genes button{font:12.5px var(--mono);padding:5px 9px;border-radius:7px;background:#14283a;border:1px solid #42627a;color:#e5edf4;cursor:pointer;}
       #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;font-weight:700;}
-      .lesson-intro{padding:10px 0 6px}.lesson-intro h1{margin:0;font-size:clamp(1.35rem,2.0vw,2.05rem);letter-spacing:-.03em;line-height:1.15;max-width:none}.lesson-intro p{color:var(--muted);margin:.35em 0;font-size:0.90rem;line-height:1.48;max-width:none}
+      .lesson-intro{padding:0 0 6px}.lesson-intro h1{margin:0;font-size:clamp(1.3rem,1.9vw,1.85rem);letter-spacing:-.025em;line-height:1.15;max-width:none}.lesson-intro p{color:var(--muted);margin:.25em 0;font-size:0.88rem;line-height:1.42;max-width:none}
       .cg-stage-figure{position:relative}.lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 9px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}.lesson-panel{display:grid;grid-template-columns:minmax(170px,1fr) 2fr;gap:1rem;padding:1rem 0;margin-bottom:1rem;border-bottom:1px solid var(--border)}
       .lesson-panel nav,.lesson-links{display:flex;align-content:flex-start;gap:6px;flex-wrap:wrap}.lesson-panel button,.lesson-links button{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:7px;padding:.4em .7em;cursor:pointer}
       .lesson-panel button[aria-pressed="true"]{border-color:#54b9db}.lesson-panel p,#lesson-cell-description{margin:.25em 0 .45em;line-height:1.5}.lesson-links{align-items:center;gap:1em;margin:12px 0}
@@ -157,7 +157,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       ${homeHeroExtrasHtml}
     </header>` : `<header class="lesson-intro"><h1>Cell Studio</h1><p>Choose a cell, compound and dose to explore a saved prediction.</p></header>`}
     <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
-    <section class="card" id="studio-canvas-stage" style="margin-bottom:18px;padding:14px;border-color:rgba(56,189,248,0.48);">
+    <section class="card" id="studio-canvas-stage" style="margin-bottom:12px;padding:10px 14px;border-color:rgba(56,189,248,0.48);">
       <div class="lesson-condition"><span id="lesson-condition">Loading saved prediction…</span> <a href="#cell-chooser">Change cell or compound</a></div>
       ${home ? `<div class="case-intro" id="guided-case">
         <h2>Cell Studio · What might furosemide change in a pancreatic cancer cell?</h2>

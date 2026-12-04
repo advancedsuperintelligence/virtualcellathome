@@ -588,8 +588,8 @@ img, svg, canvas { max-width: 100%; }
 }
 
 /* ---------- Layout ---------- */
-.container { max-width: var(--maxw); margin: 0 auto; padding: 36px 22px 80px; }
-@media (max-width: 640px) { .container { padding: 22px 14px 64px; } }
+.container { max-width: var(--maxw); margin: 0 auto; padding: 12px 18px 48px; }
+@media (max-width: 640px) { .container { padding: 10px 12px 40px; } }
 
 .hero {
   position: relative; overflow: hidden;
@@ -651,24 +651,24 @@ img, svg, canvas { max-width: 100%; }
 .btn-primary:hover { filter: brightness(1.06) saturate(1.05); color: #03140e; background: var(--accent-grad); }
 
 /* ---------- Grids & cards ---------- */
-.grid { display: grid; gap: 18px; }
+.grid { display: grid; gap: 12px; }
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
 .grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
 .grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .card {
   background: var(--card); border: 1px solid var(--border);
-  border-radius: var(--r-lg); padding: 22px;
+  border-radius: var(--r-md); padding: 14px 16px;
   box-shadow: var(--shadow-1);
   transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 a.card:hover, .card.is-link:hover { border-color: rgba(148, 163, 184, 0.32); transform: translateY(-2px); box-shadow: var(--shadow-2); text-decoration: none; }
-.card h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.32rem; margin: 0 0 10px; letter-spacing: -0.015em; }
-.card h3 { font-family: var(--font-sans); font-weight: 650; font-size: 1.04rem; margin: 0 0 8px; }
+.card h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.24rem; margin: 0 0 8px; letter-spacing: -0.015em; }
+.card h3 { font-family: var(--font-sans); font-weight: 650; font-size: 1.0rem; margin: 0 0 6px; }
 .stat-val {
-  font-family: var(--font-display); font-weight: 600; font-size: 2.1rem;
+  font-family: var(--font-display); font-weight: 600; font-size: 1.45rem;
   color: var(--text); line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
-.stat-label { font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+.stat-label { font-family: var(--font-mono); font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px; }
 
 /* ---------- Badges & chips ---------- */
 .badge {
@@ -863,10 +863,10 @@ label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 
 /* ---------- New homepage primitives ---------- */
 .stat-strip {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden;
-  background: rgba(10, 14, 24, 0.6); margin-top: 28px;
+  border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden;
+  background: rgba(10, 14, 24, 0.6); margin-top: 10px;
 }
-.stat-strip > div { padding: 16px 18px; border-right: 1px solid var(--border); }
+.stat-strip > div { padding: 9px 14px; border-right: 1px solid var(--border); }
 .stat-strip > div:last-child { border-right: 0; }
 .tier-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
 .tier-legend > div { padding: 22px; background: rgba(10, 14, 24, 0.55); border-right: 1px solid var(--border); position: relative; }
@@ -1155,30 +1155,30 @@ export function renderHomePage(
     .join("");
 
   const homeHeroExtrasHtml = `
-      <div style="margin-top:16px;display:grid;gap:12px;">
+      <div style="margin-top:8px;display:grid;gap:8px;">
         <div class="stat-strip" aria-label="What we have accomplished so far" style="margin:0;">
           <div>
             <div class="stat-label">Fast drug screens live</div>
             <div class="stat-val" id="home-hero-screens">&mdash;</div>
-            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">5 cancer lines &middot; 3 doses</div>
+            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">5 cancer lines &middot; 3 doses</div>
           </div>
           <div>
             <div class="stat-label">Campaign panels completed</div>
             <div class="stat-val" id="home-hero-panels">&mdash;</div>
-            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">448-compound cohorts</div>
+            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">448-compound cohorts</div>
           </div>
           <div>
             <div class="stat-label">${tip("Full 8K decoder runs", TIPS.IN_SILICO_RUN, true)}</div>
             <div class="stat-val">${Number(telemetry.published_tasks || 0).toLocaleString("en-US")}</div>
-            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">Official ExpressionDecoder</div>
+            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Official ExpressionDecoder</div>
           </div>
           <div>
             <div class="stat-label">Wet-lab guardrails</div>
             <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
-            <div class="muted mono" style="font-size:0.70rem;margin-top:2px;">CC0-1.0 &middot; 0 wasted lab runs</div>
+            <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">CC0-1.0 &middot; 0 wasted lab runs</div>
           </div>
         </div>
-        <div class="card" style="padding:14px 16px;border-color:rgba(52,211,153,0.42);background:linear-gradient(135deg,rgba(16,185,129,0.09),rgba(14,165,233,0.07));">
+        <div class="card" style="padding:9px 14px;border-color:rgba(52,211,153,0.42);background:linear-gradient(135deg,rgba(16,185,129,0.09),rgba(14,165,233,0.07));">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
             <div style="flex:1;min-width:240px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
