@@ -190,13 +190,13 @@ export function renderStudioContent(home = false): string {
           <strong id="cg-heading" style="font-size:1.05rem;">Interactive CellGemma Canvas &middot; Baseline View</strong>
           <span class="badge badge-consensus" id="cg-mode-badge">SAVED RECEIPT REPLAY &middot; 0 GPU</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;max-width:100%;min-width:0;">
           <button type="button" class="btn btn-sm btn-primary" id="cg-play">Replay prediction</button>
           <span role="group" aria-label="Evidence tier shown on canvas" style="display:inline-flex;gap:4px;">
             <button type="button" class="btn btn-sm" id="cg-tier-fast" aria-pressed="false">Speedrun</button>
             <button type="button" class="btn btn-sm" id="cg-tier-full" aria-pressed="false">Full decoder</button>
           </span>
-          <select id="cg-full-version" aria-label="Full receipt version" style="display:none;width:auto;max-width:100%;min-width:0;min-height:32px;padding:4px 30px 4px 10px;font-size:0.76rem;text-overflow:ellipsis;"></select>
+          <select id="cg-full-version" aria-label="Full receipt version" style="display:none;width:min(100%,310px);max-width:100%;min-width:0;min-height:32px;padding:4px 30px 4px 10px;font-size:0.76rem;text-overflow:ellipsis;"></select>
           <button type="button" class="btn btn-sm" id="cg-export-csv" disabled>Export Recorded Genes (CSV)</button>
           <a class="btn btn-sm" id="cg-receipt-link" href="/map" target="_blank" rel="noopener" style="display:none;">Open source receipt &#8599;</a>
         </div>
