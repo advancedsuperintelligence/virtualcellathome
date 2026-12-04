@@ -136,19 +136,28 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       .marker-down{border-color:rgba(244,63,94,0.55);color:#fda4af;}
       .marker-missing{border-style:dashed;color:#94a3b8;opacity:0.78;}
       .studio-tab-active{background:rgba(56,189,248,0.22)!important;border-color:#38bdf8!important;color:#f8fafc!important;font-weight:700!important;}
-      .cg-stage-figure{margin:0 0 12px;background:#081522;border:1px solid #32475c;border-radius:14px;overflow:hidden;}
+      .cg-stage-figure{margin:0 0 10px;background:#081522;border:1px solid #32475c;border-radius:14px;overflow:hidden;position:relative;}
+      .cg-entity-bar{display:grid;grid-template-columns:1.1fr 1.25fr 1.1fr 1.2fr 1.35fr 1.35fr;gap:4px;padding:7px 10px;background:rgba(6,15,26,0.92);border-bottom:1px solid #23384a;align-items:center;}
+      .cg-entity-bar button{font:600 0.74rem var(--font-mono);color:#cbd5e1;background:rgba(15,28,44,0.85);border:1px solid rgba(148,163,184,0.28);border-radius:999px;padding:4px 9px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;transition:border-color 0.14s,background 0.14s,color 0.14s;}
+      .cg-entity-bar button:hover,.cg-entity-bar button:focus-visible{border-color:#7cc6df;color:#fff;background:rgba(56,189,248,0.14);}
+      .cg-entity-bar button[aria-pressed="true"]{border-color:#54b9db;background:rgba(56,189,248,0.22);color:#fff;box-shadow:0 0 0 1px rgba(84,185,219,0.25) inset;}
+      .cg-entity-bar .cg-pill-val{color:#6ee7b7;font-weight:700;}
       #scene{width:100%;display:block;touch-action:pan-y;outline:none;}
       #scene:focus-visible{outline:3px solid #80dcff;}
-      .cg-stage-caption{padding:9px 14px;border-top:1px solid #23384a;color:#becbda;font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+      .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #23384a;background:rgba(11,24,39,0.94);display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.6rem;}
+      .cg-inspector-box .cg-ins-main{flex:1 1 360px;min-width:0;font-size:0.84rem;line-height:1.45;color:#dbe7f3;}
+      .cg-inspector-box #lesson-title{color:#7dd3fc;font-weight:700;margin-right:8px;}
+      .cg-inspector-box #lesson-text{display:inline;margin:0;color:#dbe7f3;}
+      .cg-inspector-box #lesson-link{font-size:0.80rem;white-space:nowrap;color:#6ee7b7;font-weight:600;overflow-wrap:anywhere;}
+      .cg-stage-caption{padding:6px 14px;border-top:1px solid rgba(35,56,74,0.7);color:#94a3b8;font-size:0.74rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:rgba(6,15,26,0.75);}
       #cg-genes{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
       #cg-genes button{font:12.5px var(--mono);padding:5px 9px;border-radius:7px;background:#14283a;border:1px solid #42627a;color:#e5edf4;cursor:pointer;}
       #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;font-weight:700;}
       .lesson-intro{padding:0 0 6px}.lesson-intro h1{margin:0;font-size:clamp(1.3rem,1.9vw,1.85rem);letter-spacing:-.025em;line-height:1.15;max-width:none}.lesson-intro p{color:var(--muted);margin:.25em 0;font-size:0.88rem;line-height:1.42;max-width:none}
-      .cg-stage-figure{position:relative}.lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 9px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}.lesson-panel{display:grid;grid-template-columns:minmax(170px,1fr) 2fr;gap:1rem;padding:1rem 0;margin-bottom:1rem;border-bottom:1px solid var(--border)}
-      .lesson-panel nav,.lesson-links{display:flex;align-content:flex-start;gap:6px;flex-wrap:wrap}.lesson-panel button,.lesson-links button{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:7px;padding:.4em .7em;cursor:pointer}
-      .lesson-panel button[aria-pressed="true"]{border-color:#54b9db}.lesson-panel p,#lesson-cell-description{margin:.25em 0 .45em;line-height:1.5}.lesson-links{align-items:center;gap:1em;margin:12px 0}
-      .lesson-panel>div{user-select:text;cursor:text;padding:.8rem;border:1px solid var(--border);border-radius:8px;min-width:0;height:9rem;overflow:auto;overflow-wrap:anywhere}.case-intro{border-left:3px solid #80dad0;padding-left:.85rem;margin:.25rem 0 .75rem}.project-intro h1{max-width:none}.project-intro a{text-underline-offset:.18em}.case-intro h2{margin:0 0 .35rem;font-size:clamp(1.08rem,1.6vw,1.38rem);line-height:1.2}.case-intro p{max-width:none;font-size:0.88rem;line-height:1.48}.case-intro p+p{margin-top:.35em}.case-intro strong{color:#80dad0}.case-intro p{margin:.2rem 0;color:inherit}.lesson-panel a{overflow-wrap:anywhere} #lesson-cell-description{max-width:none;font-size:.86rem}.studio-controls{align-items:flex-start}#cell-chooser{scroll-margin-top:var(--studio-anchor-offset,88px)}
-      @media(max-width:640px){.lesson-panel{grid-template-columns:1fr}.lesson-panel nav{gap:4px}.studio-controls>div{max-width:100%}}
+      .lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 6px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}
+      .lesson-links{display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin:10px 0}.lesson-links button{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:7px;padding:.4em .7em;cursor:pointer}
+      .case-intro{border-left:3px solid #80dad0;padding-left:.85rem;margin:.2rem 0 .6rem}.project-intro h1{max-width:none}.project-intro a{text-underline-offset:.18em}.case-intro h2{margin:0 0 .25rem;font-size:clamp(1.05rem,1.5vw,1.32rem);line-height:1.2}.case-intro p{max-width:none;font-size:0.86rem;line-height:1.42;margin:.18rem 0;color:inherit}.case-intro strong{color:#80dad0}#lesson-cell-description{max-width:none;font-size:.86rem;margin:.25em 0 .45em;line-height:1.45}.studio-controls{align-items:flex-start}#cell-chooser{scroll-margin-top:var(--studio-anchor-offset,88px)}
+      @media(max-width:780px){.cg-entity-bar{display:flex;flex-wrap:wrap;gap:5px;}.cg-entity-bar button{flex:1 1 auto;font-size:0.70rem;padding:4px 7px;}.studio-controls>div{max-width:100%}}
     </style>
 
     ${home ? `<header class="lesson-intro project-intro">
@@ -165,24 +174,25 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         <p>This replay asks what might happen to gene activity if PANC-1 cells, a pancreatic cancer cell line grown in the lab, were exposed to 0.5 µM furosemide. A drug can change the activity of many genes at once. For some genes the cell may make more RNA, for others less, and for many the difference may be small. This pattern is called a change in gene expression.</p>
       </div>` : ""}
       <figure class="cg-stage-figure">
+        <nav class="cg-entity-bar" aria-label="Inspect each part of the cell diagram">
+          <button type="button" data-topic="drug">Molecule</button>
+          <button type="button" data-topic="cell">Starting cell</button>
+          <button type="button" data-topic="dose">Dose &middot; <span class="cg-pill-val" id="cg-dose-pill">0.5 &micro;M</span></button>
+          <button type="button" data-topic="model">CellGemma Model</button>
+          <button type="button" data-topic="evidence">Evidence &middot; <span class="cg-pill-val" id="cg-ev-pill">Full</span></button>
+          <button type="button" data-topic="genes">Gene response</button>
+        </nav>
         <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate 3D molecules. Select a gene bar to read its value in the explanation panel. Gene buttons follow the diagram."></canvas>
+        <div class="cg-inspector-box" aria-live="polite">
+          <div class="cg-ins-main"><strong id="lesson-title">Starting cell</strong><p id="lesson-text">Loading the selected starting profile…</p></div>
+          <a id="lesson-link" href="#cell-chooser">Choose a cell line &rarr;</a>
+        </div>
         <figcaption class="cg-stage-caption">
           <span id="cg-reading" hidden></span>
-          <span>Drag or use arrow keys to rotate 3D conformers (2D diagrams use flat projection). Point to a part of the diagram or tap it. Its explanation stays below for reading and copying.</span>
+          <span>Drag or use arrow keys to rotate 3D conformers. Hover or tap any part of the diagram or labels above to inspect it in place.</span>
           <span class="mono" id="cg-mol-meta" style="font-size:0.72rem;color:#93c5fd;">Structure: lazy-loading by CID</span>
         </figcaption>
       </figure>
-      <div class="lesson-panel">
-        <nav aria-label="Explore the cell diagram">
-          <button type="button" data-topic="cell">Starting cell</button>
-          <button type="button" data-topic="drug">Molecule</button>
-          <button type="button" data-topic="dose">Dose</button>
-          <button type="button" data-topic="model">Model</button>
-          <button type="button" data-topic="genes">Gene response</button>
-          <button type="button" data-topic="evidence">Evidence</button>
-        </nav>
-        <div><strong id="lesson-title">Starting cell</strong><p id="lesson-text">Loading the selected starting profile…</p><a id="lesson-link" href="#cell-chooser">Choose a cell line</a></div>
-      </div>
       ${home ? `<details id="case-comparison"><summary>Compare the fast prediction</summary><p>The published fast screen used bulk starting profiles and ranked furosemide first of three drugs on the 29-gene score. Averaged across three pancreatic cell lines, both full-model protocols ranked it third. The starting data and methods differ. Neither rank measures how well a drug treats cancer.</p><a href="/pdac">See all three drugs, both protocols and their receipts →</a></details>` : ""}
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -411,6 +421,8 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           if(el("lesson-title").textContent!==row[0]) el("lesson-title").textContent=row[0];
           if(el("lesson-text").textContent!==row[1]) el("lesson-text").textContent=row[1];
           const link=el("lesson-link");link.textContent=row[2];link.href=row[3];
+          if(el("cg-dose-pill")) el("cg-dose-pill").textContent = (el("st-dose").value || "0.5") + " \u00b5M";
+          if(el("cg-ev-pill")) { const at = getActiveCanvasTier(); el("cg-ev-pill").textContent = at === "full" ? "Full" : at === "fast" ? "Speedrun" : "None"; }
           document.querySelectorAll("[data-topic]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.topic===currentTopic)));
         }
         function bindTopic(node,key) {
