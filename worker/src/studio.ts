@@ -146,13 +146,14 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       #scene:focus-visible{outline:3px solid #0284c7;}
       .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #cbd5e1;border-left:3px solid transparent;background:#ffffff;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.4rem;transition:border-left-color 0.35s ease,background-color 0.35s ease;}
       #st-pathway-panel{border-left:3px solid transparent;padding-left:10px;border-radius:8px;transition:border-left-color 0.35s ease,background-color 0.35s ease;}
+      #cg-detail{padding:7px 12px;border-radius:8px;border:1px solid var(--border);border-left:3px solid transparent;background:var(--surface-2);color:var(--text);font-size:0.82rem;margin-top:6px;transition:border-left-color 0.35s ease,background-color 0.35s ease;}
       @keyframes cgInsFlashLight{0%{background:#ffffff;border-left-color:transparent;}22%{background:#dbeafe;border-left-color:#0284c7;}100%{background:#ffffff;border-left-color:#0284c7;}}
       @keyframes cgInsFlashDark{0%{background:rgba(11,24,39,0.94);border-left-color:transparent;}22%{background:rgba(56,189,248,0.18);border-left-color:#38bdf8;}100%{background:rgba(11,24,39,0.94);border-left-color:#38bdf8;}}
       @keyframes cgTextSoftIn{0%{opacity:0.42;}100%{opacity:1;}}
-      .cg-inspector-box.cg-ins-flash,#st-pathway-panel.cg-ins-flash{animation:cgInsFlashLight 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
-      html[data-theme="dark"] .cg-inspector-box.cg-ins-flash,html[data-theme="dark"] #st-pathway-panel.cg-ins-flash{animation:cgInsFlashDark 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
-      .cg-inspector-box.cg-ins-flash .cg-ins-main,#st-pathway-panel.cg-ins-flash > *{animation:cgTextSoftIn 0.55s ease-out;}
-      @media(prefers-reduced-motion:reduce){.cg-inspector-box.cg-ins-flash,#st-pathway-panel.cg-ins-flash,.cg-inspector-box.cg-ins-flash .cg-ins-main,#st-pathway-panel.cg-ins-flash > *{animation:none;border-left-color:#0284c7;}}
+      .cg-inspector-box.cg-ins-flash,#st-pathway-panel.cg-ins-flash,#cg-detail.cg-ins-flash{animation:cgInsFlashLight 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
+      html[data-theme="dark"] .cg-inspector-box.cg-ins-flash,html[data-theme="dark"] #st-pathway-panel.cg-ins-flash,html[data-theme="dark"] #cg-detail.cg-ins-flash{animation:cgInsFlashDark 1.35s cubic-bezier(0.22,1,0.36,1) forwards;}
+      .cg-inspector-box.cg-ins-flash .cg-ins-main,#st-pathway-panel.cg-ins-flash > *,#cg-detail.cg-ins-flash .cg-detail-txt{animation:cgTextSoftIn 0.55s ease-out;}
+      @media(prefers-reduced-motion:reduce){.cg-inspector-box.cg-ins-flash,#st-pathway-panel.cg-ins-flash,#cg-detail.cg-ins-flash,.cg-inspector-box.cg-ins-flash .cg-ins-main,#st-pathway-panel.cg-ins-flash > *,#cg-detail.cg-ins-flash .cg-detail-txt{animation:none;border-left-color:#0284c7;}}
       .cg-inspector-box .cg-ins-main{flex:1 1 360px;min-width:0;font-size:0.84rem;line-height:1.45;color:#1e293b;}
       .cg-inspector-box #lesson-title{color:#0369a1;font-weight:700;margin-right:8px;}
       .cg-inspector-box #lesson-text{display:inline;margin:0;color:#334155;}
@@ -241,7 +242,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         </div>
       </div>
       <div id="cg-genes" role="group" aria-label="Top saved genes for keyboard and touch selection"></div>
-      <div id="cg-detail" class="mono" aria-live="polite" style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">Select Replay prediction to reveal proportional gene bars.</div>
+      <div id="cg-detail" class="mono" aria-live="polite"><span class="cg-detail-txt">Hover any green/red gene strand above (or click a gene button) to read its exact predicted shift.</span></div>
       <details id="cg-gene-table-wrap" style="margin-top:12px;">
         <summary style="cursor:pointer;font-weight:600;font-size:0.86rem;">All recorded genes &middot; <span id="cg-gene-count" class="mono muted">—</span></summary>
         <div style="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap;">
@@ -715,10 +716,24 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           return g.gene + " · " + cgSigned(g.value) + " signed 2-step logit score · " + (f ? (f.cell_name + " · " + f.drug_name + " · " + f.dose_um + " µM · baseline=" + (f.baseline_id || "default")) : "");
         }
 
-        function cgPinGene(g, updatePanel=true) {
-          if(updatePanel) showTopic("genes",g);
+        function cgPinGene(g, animateDetail=true) {
+          const prevGene = cgPinnedGene;
           cgPinnedGene = g.gene;
-          el("cg-detail").textContent = formatGeneDetail(g);
+          if (prevGene !== g.gene) {
+            cgTipGene = g.gene;
+            cgTipAt = performance.now();
+          }
+          const detailEl = el("cg-detail");
+          if (detailEl) {
+            const nextTxt = formatGeneDetail(g);
+            const changed = detailEl.textContent !== nextTxt;
+            detailEl.innerHTML = '<span class="cg-detail-txt">' + esc(nextTxt) + '</span>';
+            if (animateDetail && changed) {
+              detailEl.classList.remove("cg-ins-flash");
+              void detailEl.offsetWidth;
+              detailEl.classList.add("cg-ins-flash");
+            }
+          }
           const box = el("cg-genes");
           if (box) {
             Array.from(box.children).forEach(function (b) {
@@ -1027,7 +1042,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             const region=cgCellTargets.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<=q.r);
             const gene=closestSpoke(cgBars,p.x,p.y,12);
             if(gene) {
-              if(currentTopic!=="genes" || cgPinnedGene!==gene.gene || el("lesson-title").textContent!==gene.gene) cgPinGene(gene);
+              if(cgPinnedGene!==gene.gene) cgPinGene(gene, true);
             } else if(region && currentTopic!==region.key) showTopic(region.key);
           }
           cgScene.addEventListener("pointermove",handleLessonPoint);
