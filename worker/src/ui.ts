@@ -407,8 +407,55 @@ const BASE_CSS = `
    Chrome recedes, evidence glows. All legacy class names preserved.
    ========================================================================== */
 :root {
+  color-scheme: light;
+  /* Light Lab Notebook (default) */
+  --bg: #f5f7fb;
+  --bg-elev: #eef2f8;
+  --surface-1: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e8eef6;
+  --card: #ffffff;
+  --card-hover: #f8fafc;
+  --edge: rgba(255, 255, 255, 0.9);
+  --edge-hi: rgba(255, 255, 255, 1);
+  --border: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.22);
+  /* Text */
+  --text: #0f172a;
+  --text-2: #334155;
+  --muted: #475569;
+  --faint: #64748b;
+  /* Semantic accents */
+  --emerald: #059669;
+  --cyan: #0284c7;
+  --amber: #b45309;
+  --rose: #be123c;
+  --indigo: #4f46e5;
+  --accent-grad: linear-gradient(120deg, #0ea5e9 0%, #10b981 100%);
+  --tier-fast: var(--amber);
+  --tier-full: var(--emerald);
+  --tier-wet: var(--cyan);
+  --up: #059669;
+  --down: #e11d48;
+  /* Type */
+  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mono: var(--font-mono);
+  /* Shape & depth */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 18px -10px rgba(15, 23, 42, 0.10);
+  --shadow-2: 0 2px 6px rgba(15, 23, 42, 0.08), 0 16px 36px -18px rgba(15, 23, 42, 0.16);
+  --ring: 0 0 0 3px rgba(2, 132, 199, 0.28);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --maxw: 100%;
+}
+
+html[data-theme="dark"] {
   color-scheme: dark;
-  /* Canvas & surfaces */
   --bg: #05070d;
   --bg-elev: #0a0e18;
   --surface-1: #0b101b;
@@ -420,38 +467,21 @@ const BASE_CSS = `
   --edge-hi: rgba(255, 255, 255, 0.10);
   --border: rgba(148, 163, 184, 0.13);
   --border-strong: rgba(148, 163, 184, 0.24);
-  /* Text */
   --text: #e8edf5;
   --text-2: #c3cddd;
   --muted: #8a97ab;
   --faint: #5e6b80;
-  /* Semantic accents (hues kept for inline-style compatibility) */
   --emerald: #3ee0a5;
   --cyan: #4cc4ff;
   --amber: #f7c25c;
   --rose: #ff7d8f;
   --indigo: #9aa6ff;
   --accent-grad: linear-gradient(120deg, #4cc4ff 0%, #3ee0a5 100%);
-  --tier-fast: var(--amber);
-  --tier-full: var(--emerald);
-  --tier-wet: var(--cyan);
   --up: #3ee0a5;
   --down: #ff7d8f;
-  /* Type */
-  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --mono: var(--font-mono);
-  /* Shape & depth */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 18px;
-  --r-xl: 24px;
   --shadow-1: 0 1px 0 var(--edge) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.6);
   --shadow-2: 0 1px 0 var(--edge-hi) inset, 0 24px 60px -24px rgba(0, 0, 0, 0.75);
   --ring: 0 0 0 3px rgba(76, 196, 255, 0.35);
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --maxw: 100%;
 }
 
 * { box-sizing: border-box; }
@@ -900,6 +930,38 @@ label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Light mode surface refinements (default) & compact navbar theme toggle ---------- */
+.theme-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; margin-left: 6px; padding: 0; border-radius: 9px; flex: none;
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+  font-size: 0.95rem; line-height: 1; cursor: pointer; transition: background 0.15s, border-color 0.15s;
+}
+.theme-toggle:hover { border-color: var(--cyan); background: var(--surface-3); }
+html:not([data-theme="dark"]) .disclaimer-bar { background: #fef3c7; border-bottom-color: #fde68a; color: #92400e; }
+html:not([data-theme="dark"]) .topbar { background: rgba(255, 255, 255, 0.88); }
+html:not([data-theme="dark"]) .brand:hover { color: #020617; }
+html:not([data-theme="dark"]) .arena-switcher { background: #f1f5f9; }
+html:not([data-theme="dark"]) .nav-menu { background: #ffffff; }
+html:not([data-theme="dark"]) .nav a.nav-cta, html:not([data-theme="dark"]) .btn-primary { color: #ffffff; }
+html:not([data-theme="dark"]) .btn { background: #ffffff; color: #0f172a; }
+html:not([data-theme="dark"]) .btn:hover { background: #f1f5f9; color: #0f172a; }
+html:not([data-theme="dark"]) .badge { background: #f1f5f9; color: #334155; }
+html:not([data-theme="dark"]) .badge-consensus { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+html:not([data-theme="dark"]) .badge-baseline { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+html:not([data-theme="dark"]) .badge-wetlab { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+html:not([data-theme="dark"]) .stat-strip { background: #ffffff; }
+html:not([data-theme="dark"]) .tier-legend > div { background: #ffffff; }
+html:not([data-theme="dark"]) .footer { background: #eef2f8; }
+html:not([data-theme="dark"]) code, html:not([data-theme="dark"]) kbd, html:not([data-theme="dark"]) samp { background: #f1f5f9; color: #0f172a; }
+html:not([data-theme="dark"]) .code-block, html:not([data-theme="dark"]) pre { background: #f1f5f9; color: #0f172a; }
+html:not([data-theme="dark"]) input, html:not([data-theme="dark"]) select, html:not([data-theme="dark"]) textarea { background: #ffffff; color: #0f172a; }
+html:not([data-theme="dark"]) .hero { background: linear-gradient(180deg, #ffffff, #f8fafc); }
+html:not([data-theme="dark"]) .explainer-panel, html:not([data-theme="dark"]) .twin-card, html:not([data-theme="dark"]) .tier-card, html:not([data-theme="dark"]) .rank-item, html:not([data-theme="dark"]) .medallion-card, html:not([data-theme="dark"]) .flow-diagram, html:not([data-theme="dark"]) .mode-tab, html:not([data-theme="dark"]) .preset-chip, html:not([data-theme="dark"]) .filter-pill, html:not([data-theme="dark"]) .mover-chip { background: #ffffff; color: #0f172a; }
+html:not([data-theme="dark"]) [style*="color:#cbd5e1"], html:not([data-theme="dark"]) [style*="color: #cbd5e1"] { color: #334155 !important; }
+html:not([data-theme="dark"]) [style*="color:#e2e8f0"], html:not([data-theme="dark"]) [style*="color: #e2e8f0"] { color: #1e293b !important; }
+html:not([data-theme="dark"]) [style*="color:#93c5fd"], html:not([data-theme="dark"]) [style*="color: #93c5fd"] { color: #0369a1 !important; }
 `;
 
 export const PUBLIC_API_URL = "https://virtualcellathome.advancedsuperintelligence.workers.dev";
@@ -1017,6 +1079,7 @@ export function renderPage(opts: {
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>(function(){try{var t=localStorage.getItem("vcah_theme");document.documentElement.dataset.theme=(t==="dark"?"dark":"light");}catch(_){document.documentElement.dataset.theme="light";}})();</script>
   <style>${BASE_CSS}${BADGE_CSS}</style>
   ${opts.extraHead ?? ""}
 </head>
@@ -1058,6 +1121,7 @@ export function renderPage(opts: {
         </details>
         ${navItem("/run", "Request a run", "run", "nav-ghost")}
         ${navItem("/contribute", "Contribute GPU", "contribute", "nav-cta")}
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle light / dark mode">&#9790;</button>
       </nav>
     </div>
   </header>
@@ -1107,6 +1171,25 @@ export function renderPage(opts: {
       <span>Agents: <a href="/llms.txt">/llms.txt</a> &middot; <a href="/openapi.json">/openapi.json</a> &middot; <a href="/api/health">/api/health</a> &middot; <code>POST /mcp</code></span>
     </div>
   </footer>
+  <script>
+    (function () {
+      var btn = document.getElementById("theme-toggle");
+      if (!btn) return;
+      function sync() {
+        var dark = document.documentElement.dataset.theme === "dark";
+        btn.textContent = dark ? "\u2600" : "\u263E";
+        btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+        btn.setAttribute("title", dark ? "Switch to light mode" : "Switch to dark mode");
+      }
+      sync();
+      btn.addEventListener("click", function () {
+        var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem("vcah_theme", next); } catch (_) {}
+        sync();
+      });
+    })();
+  </script>
 </body>
 </html>`;
 }

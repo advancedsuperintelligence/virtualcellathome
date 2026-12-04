@@ -136,23 +136,36 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       .marker-down{border-color:rgba(244,63,94,0.55);color:#fda4af;}
       .marker-missing{border-style:dashed;color:#94a3b8;opacity:0.78;}
       .studio-tab-active{background:rgba(56,189,248,0.22)!important;border-color:#38bdf8!important;color:#f8fafc!important;font-weight:700!important;}
-      .cg-stage-figure{margin:0 0 10px;background:#081522;border:1px solid #32475c;border-radius:14px;overflow:hidden;position:relative;}
-      .cg-entity-bar{display:grid;grid-template-columns:1.1fr 1.25fr 1.1fr 1.2fr 1.35fr 1.35fr;gap:4px;padding:7px 10px;background:rgba(6,15,26,0.92);border-bottom:1px solid #23384a;align-items:center;}
-      .cg-entity-bar button{font:600 0.74rem var(--font-mono);color:#cbd5e1;background:rgba(15,28,44,0.85);border:1px solid rgba(148,163,184,0.28);border-radius:999px;padding:4px 9px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;transition:border-color 0.14s,background 0.14s,color 0.14s;}
-      .cg-entity-bar button:hover,.cg-entity-bar button:focus-visible{border-color:#7cc6df;color:#fff;background:rgba(56,189,248,0.14);}
-      .cg-entity-bar button[aria-pressed="true"]{border-color:#54b9db;background:rgba(56,189,248,0.22);color:#fff;box-shadow:0 0 0 1px rgba(84,185,219,0.25) inset;}
-      .cg-entity-bar .cg-pill-val{color:#6ee7b7;font-weight:700;}
+      .cg-stage-figure{margin:0 0 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;position:relative;}
+      .cg-entity-bar{display:grid;grid-template-columns:1.1fr 1.25fr 1.1fr 1.2fr 1.35fr 1.35fr;gap:4px;padding:7px 10px;background:#f1f5f9;border-bottom:1px solid #cbd5e1;align-items:center;}
+      .cg-entity-bar button{font:600 0.74rem var(--font-mono);color:#334155;background:#ffffff;border:1px solid #cbd5e1;border-radius:999px;padding:4px 9px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;transition:border-color 0.14s,background 0.14s,color 0.14s;}
+      .cg-entity-bar button:hover,.cg-entity-bar button:focus-visible{border-color:#0284c7;color:#0f172a;background:#e0f2fe;}
+      .cg-entity-bar button[aria-pressed="true"]{border-color:#0284c7;background:#e0f2fe;color:#0c4a6e;box-shadow:0 0 0 1px rgba(2,132,199,0.22) inset;}
+      .cg-entity-bar .cg-pill-val{color:#047857;font-weight:700;}
       #scene{width:100%;display:block;touch-action:pan-y;outline:none;}
-      #scene:focus-visible{outline:3px solid #80dcff;}
-      .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #23384a;background:rgba(11,24,39,0.94);display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.6rem;}
-      .cg-inspector-box .cg-ins-main{flex:1 1 360px;min-width:0;font-size:0.84rem;line-height:1.45;color:#dbe7f3;}
-      .cg-inspector-box #lesson-title{color:#7dd3fc;font-weight:700;margin-right:8px;}
-      .cg-inspector-box #lesson-text{display:inline;margin:0;color:#dbe7f3;}
-      .cg-inspector-box #lesson-link{font-size:0.80rem;white-space:nowrap;color:#6ee7b7;font-weight:600;overflow-wrap:anywhere;}
-      .cg-stage-caption{padding:6px 14px;border-top:1px solid rgba(35,56,74,0.7);color:#94a3b8;font-size:0.74rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:rgba(6,15,26,0.75);}
+      #scene:focus-visible{outline:3px solid #0284c7;}
+      .cg-inspector-box{user-select:text;cursor:text;padding:8px 14px;border-top:1px solid #cbd5e1;background:#ffffff;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;min-height:3.4rem;}
+      .cg-inspector-box .cg-ins-main{flex:1 1 360px;min-width:0;font-size:0.84rem;line-height:1.45;color:#1e293b;}
+      .cg-inspector-box #lesson-title{color:#0369a1;font-weight:700;margin-right:8px;}
+      .cg-inspector-box #lesson-text{display:inline;margin:0;color:#334155;}
+      .cg-inspector-box #lesson-link{font-size:0.80rem;white-space:nowrap;color:#047857;font-weight:600;overflow-wrap:anywhere;}
+      .cg-stage-caption{padding:6px 14px;border-top:1px solid #e2e8f0;color:#475569;font-size:0.74rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:#f1f5f9;}
       #cg-genes{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
-      #cg-genes button{font:12.5px var(--mono);padding:5px 9px;border-radius:7px;background:#14283a;border:1px solid #42627a;color:#e5edf4;cursor:pointer;}
-      #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;font-weight:700;}
+      #cg-genes button{font:12.5px var(--mono);padding:5px 9px;border-radius:7px;background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;cursor:pointer;}
+      #cg-genes button[aria-pressed="true"]{background:#0284c7;border-color:#0284c7;color:#ffffff;font-weight:700;}
+      html[data-theme="dark"] .cg-stage-figure{background:#081522;border-color:#32475c;}
+      html[data-theme="dark"] .cg-entity-bar{background:rgba(6,15,26,0.92);border-bottom-color:#23384a;}
+      html[data-theme="dark"] .cg-entity-bar button{color:#cbd5e1;background:rgba(15,28,44,0.85);border-color:rgba(148,163,184,0.28);}
+      html[data-theme="dark"] .cg-entity-bar button:hover,html[data-theme="dark"] .cg-entity-bar button:focus-visible{border-color:#7cc6df;color:#fff;background:rgba(56,189,248,0.14);}
+      html[data-theme="dark"] .cg-entity-bar button[aria-pressed="true"]{border-color:#54b9db;background:rgba(56,189,248,0.22);color:#fff;}
+      html[data-theme="dark"] .cg-entity-bar .cg-pill-val{color:#6ee7b7;}
+      html[data-theme="dark"] .cg-inspector-box{border-top-color:#23384a;background:rgba(11,24,39,0.94);}
+      html[data-theme="dark"] .cg-inspector-box .cg-ins-main,html[data-theme="dark"] .cg-inspector-box #lesson-text{color:#dbe7f3;}
+      html[data-theme="dark"] .cg-inspector-box #lesson-title{color:#7dd3fc;}
+      html[data-theme="dark"] .cg-inspector-box #lesson-link{color:#6ee7b7;}
+      html[data-theme="dark"] .cg-stage-caption{border-top-color:rgba(35,56,74,0.7);color:#94a3b8;background:rgba(6,15,26,0.75);}
+      html[data-theme="dark"] #cg-genes button{background:#14283a;border-color:#42627a;color:#e5edf4;}
+      html[data-theme="dark"] #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;}
       .lesson-intro{padding:0 0 6px}.lesson-intro h1{margin:0;font-size:clamp(1.3rem,1.9vw,1.85rem);letter-spacing:-.025em;line-height:1.15;max-width:none}.lesson-intro p{color:var(--muted);margin:.25em 0;font-size:0.88rem;line-height:1.42;max-width:none}
       .lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 6px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}
       .lesson-links{display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin:10px 0}.lesson-links button{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:7px;padding:.4em .7em;cursor:pointer}
@@ -788,7 +801,8 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           }
           cgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
           cgCtx.clearRect(0, 0, width, h);
-          const pal = THEMES.dark;
+          const isDark = document.documentElement.dataset.theme === "dark";
+          const pal = isDark ? THEMES.dark : THEMES.light;
           drawAmbientGeodesicBackdrop(cgCtx, width, h, pal);
           cgCtx.setTransform(scale * dpr, 0, 0, scale * dpr, offsetX * dpr, 0);
           const x = mobile ? 230 : 235, y = mobile ? 102 : 146, r = mobile ? 60 : 80;
@@ -804,15 +818,15 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           cgMolBox = { x: mx, y: my, r: mr, scale: scale, offsetX: offsetX };
           cgCtx.beginPath();
           cgCtx.arc(mx, my, mr, 0, Math.PI * 2);
-          cgCtx.fillStyle = "#0c1c33";
+          cgCtx.fillStyle = isDark ? "#0c1c33" : "#eef6ff";
           cgCtx.fill();
-          cgCtx.strokeStyle = "#498ee1";
+          cgCtx.strokeStyle = isDark ? "#498ee1" : "#3b82f6";
           cgCtx.stroke();
           if (activeMolRecord && activeMolRecord.structure) {
             const is3d = String(activeMolRecord.geometry || "").toLowerCase().indexOf("3d") >= 0;
             draw3DMoleculeInside(cgCtx, mx, my, mr, activeMolRecord.structure, is3d ? cgYaw : 0, is3d ? cgPitch : 0, is3d);
-            cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), "#93c5fd");
-            cgCtx.fillStyle = "#94a3b8";
+            cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), isDark ? "#93c5fd" : "#0369a1");
+            cgCtx.fillStyle = isDark ? "#94a3b8" : "#475569";
             cgCtx.font = "10.5px monospace";
             cgCtx.textAlign = "center";
             cgCtx.fillText(is3d ? "3D conformer" : "2D diagram (flat)", mx, my + mr + 34);
@@ -864,8 +878,8 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             drawBlueprintPlaceholderCell(cgCtx, outX, outY, r, pal);
           }
           const ctrlInfo = RUNNABLE_CONTROLS[primaryState.cell] && RUNNABLE_CONTROLS[primaryState.cell][0];
-          cgCaption(x, y + r + 24, ctrlInfo ? ctrlInfo.short : (primaryState.cell + " (reference)"), "#f8c869");
-          cgCaption(outX, outY + r + 40, after ? ("Predicted (" + (tier === "fast" ? "Speedrun logits" : "Full log1p Δ") + ")") : (tier ? "Awaiting replay" : "No exact receipt"), "#71dfcc");
+          cgCaption(x, y + r + 24, ctrlInfo ? ctrlInfo.short : (primaryState.cell + " (reference)"), isDark ? "#f8c869" : "#b45309");
+          cgCaption(outX, outY + r + 40, after ? ("Predicted (" + (tier === "fast" ? "Speedrun logits" : "Full log1p Δ") + ")") : (tier ? "Awaiting replay" : "No exact receipt"), isDark ? "#71dfcc" : "#047857");
           requestAnimationFrame(cgRender);
         }
         if (cgScene) {
