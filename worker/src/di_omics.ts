@@ -51,7 +51,7 @@ export function renderDiOmicsBenchmarkContent(): string {
         </select>
       </div>
 
-      <div id="di-gene-detail" class="card" style="display:none;background:rgba(4,8,18,0.85);border-color:rgba(56,189,248,0.4);margin-bottom:14px;"></div>
+      <div id="di-gene-detail" class="card" style="display:none;background:var(--surface-2);border-color:rgba(2,132,199,0.4);margin-bottom:14px;"></div>
 
       <div style="overflow-x:auto;">
         <table>
@@ -84,11 +84,11 @@ export function renderDiOmicsBenchmarkContent(): string {
       </p>
       <details style="margin-bottom:8px;">
         <summary style="cursor:pointer;font-weight:700;color:var(--cyan);">View Preserved NOTICE (Google DeepMind Apache-2.0 Attribution)</summary>
-        <pre id="di-notice-pre" style="margin-top:8px;padding:12px;background:rgba(2,6,23,0.85);border-radius:8px;font-size:0.78rem;overflow-x:auto;"></pre>
+        <pre id="di-notice-pre" style="margin-top:8px;padding:12px;background:var(--surface-2);border-radius:8px;font-size:0.78rem;overflow-x:auto;"></pre>
       </details>
       <details>
         <summary style="cursor:pointer;font-weight:700;color:var(--cyan);">View Preserved LICENSE (di-omics MIT License)</summary>
-        <pre id="di-license-pre" style="margin-top:8px;padding:12px;background:rgba(2,6,23,0.85);border-radius:8px;font-size:0.78rem;overflow-x:auto;"></pre>
+        <pre id="di-license-pre" style="margin-top:8px;padding:12px;background:var(--surface-2);border-radius:8px;font-size:0.78rem;overflow-x:auto;"></pre>
       </details>
     </section>
 

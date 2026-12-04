@@ -765,8 +765,10 @@ select::-ms-expand { display: none; }
 input:hover, select:hover, textarea:hover { border-color: rgba(148, 163, 184, 0.36); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(76, 196, 255, 0.6); box-shadow: var(--ring); }
 input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent-color: var(--emerald); }
-select { color-scheme: dark; padding-right: 28px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; cursor: pointer; }
-select option { background: #0b101b; color: var(--text); }
+select { color-scheme: light; padding-right: 28px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; cursor: pointer; }
+select option, select optgroup { background: #ffffff; color: #0f172a; }
+html[data-theme="dark"] select { color-scheme: dark; }
+html[data-theme="dark"] select option, html[data-theme="dark"] select optgroup { background: #0b101b; color: #e8edf5; }
 label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 6px; font-weight: 550; }
 .bar-row { display: grid; grid-template-columns: 92px 1fr 72px; align-items: center; gap: 10px; margin: 5px 0; font-family: var(--font-mono); font-size: 0.78rem; }
 .bar-track { height: 8px; background: rgba(148, 163, 184, 0.10); border-radius: 999px; overflow: hidden; }
@@ -939,9 +941,9 @@ label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 
   font-size: 0.95rem; line-height: 1; cursor: pointer; transition: background 0.15s, border-color 0.15s;
 }
 .theme-toggle:hover { border-color: var(--cyan); background: var(--surface-3); }
-html:not([data-theme="dark"]) .topbar { background: rgba(255, 255, 255, 0.88); }
+html:not([data-theme="dark"]) .topbar { background: rgba(255, 255, 255, 0.92); }
 html:not([data-theme="dark"]) .brand:hover { color: #020617; }
-html:not([data-theme="dark"]) .arena-switcher { background: #f1f5f9; }
+html:not([data-theme="dark"]) a:hover { color: #0369a1; }
 html:not([data-theme="dark"]) .nav-menu { background: #ffffff; }
 html:not([data-theme="dark"]) .nav a.nav-cta, html:not([data-theme="dark"]) .btn-primary { color: #ffffff; }
 html:not([data-theme="dark"]) .btn { background: #ffffff; color: #0f172a; }
@@ -950,17 +952,32 @@ html:not([data-theme="dark"]) .badge { background: #f1f5f9; color: #334155; }
 html:not([data-theme="dark"]) .badge-consensus { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 html:not([data-theme="dark"]) .badge-baseline { background: #fffbeb; color: #b45309; border-color: #fde68a; }
 html:not([data-theme="dark"]) .badge-wetlab { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+html:not([data-theme="dark"]) th { background: #f1f5f9; color: #334155; }
+html:not([data-theme="dark"]) .tip::after { background: #ffffff; color: #0f172a; border-color: #cbd5e1; box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.22); }
 html:not([data-theme="dark"]) .stat-strip { background: #ffffff; }
 html:not([data-theme="dark"]) .tier-legend > div { background: #ffffff; }
+html:not([data-theme="dark"]) .gauge-row, html:not([data-theme="dark"]) .callout-box { background: #f8fafc; color: #0f172a; }
+html:not([data-theme="dark"]) .twin-card:hover { background: #f1f5f9; }
 html:not([data-theme="dark"]) .footer { background: #eef2f8; }
 html:not([data-theme="dark"]) code, html:not([data-theme="dark"]) kbd, html:not([data-theme="dark"]) samp { background: #f1f5f9; color: #0f172a; }
-html:not([data-theme="dark"]) .code-block, html:not([data-theme="dark"]) pre { background: #f1f5f9; color: #0f172a; }
+html:not([data-theme="dark"]) .code-block, html:not([data-theme="dark"]) pre { background: #f1f5f9 !important; color: #0f172a !important; }
 html:not([data-theme="dark"]) input, html:not([data-theme="dark"]) select, html:not([data-theme="dark"]) textarea { background: #ffffff; color: #0f172a; }
 html:not([data-theme="dark"]) .hero { background: linear-gradient(180deg, #ffffff, #f8fafc); }
-html:not([data-theme="dark"]) .explainer-panel, html:not([data-theme="dark"]) .twin-card, html:not([data-theme="dark"]) .tier-card, html:not([data-theme="dark"]) .rank-item, html:not([data-theme="dark"]) .medallion-card, html:not([data-theme="dark"]) .flow-diagram, html:not([data-theme="dark"]) .mode-tab, html:not([data-theme="dark"]) .preset-chip, html:not([data-theme="dark"]) .filter-pill, html:not([data-theme="dark"]) .mover-chip { background: #ffffff; color: #0f172a; }
+html:not([data-theme="dark"]) .explainer-panel, html:not([data-theme="dark"]) .twin-card, html:not([data-theme="dark"]) .tier-card, html:not([data-theme="dark"]) .rank-item, html:not([data-theme="dark"]) .medallion-card, html:not([data-theme="dark"]) .flow-diagram, html:not([data-theme="dark"]) .mode-tab, html:not([data-theme="dark"]) .preset-chip, html:not([data-theme="dark"]) .filter-pill, html:not([data-theme="dark"]) .mover-chip, html:not([data-theme="dark"]) .guide-toc a, html:not([data-theme="dark"]) .vcah-badge-card, html:not([data-theme="dark"]) .vcah-profile-medallion { background: #ffffff; color: #0f172a; border-color: #cbd5e1; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
+html:not([data-theme="dark"]) .guide-toc a:hover { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+html:not([data-theme="dark"]) .vcah-badge-card.vcah-badge-locked { background: #f8fafc; color: #334155; }
+html:not([data-theme="dark"]) .drug-chip, html:not([data-theme="dark"]) .gene-chip { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+html:not([data-theme="dark"]) .drug-chip:hover, html:not([data-theme="dark"]) .gene-chip:hover { background: #bae6fd; color: #0c4a6e; }
+html:not([data-theme="dark"]) .gene-chip-up { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+html:not([data-theme="dark"]) .gene-chip-down { background: #fff1f2; border-color: #fda4af; color: #be123c; }
+html:not([data-theme="dark"]) [style*="rgba(4,8,18"], html:not([data-theme="dark"]) [style*="rgba(5,8,14"], html:not([data-theme="dark"]) [style*="rgba(6,12,24"], html:not([data-theme="dark"]) [style*="rgba(8,16,30"], html:not([data-theme="dark"]) [style*="rgba(10,14,24"], html:not([data-theme="dark"]) [style*="rgba(10,22,38"], html:not([data-theme="dark"]) [style*="rgba(15,23,42"], html:not([data-theme="dark"]) [style*="rgba(2,6,23"] { background: #f8fafc !important; background-image: none !important; color: #0f172a !important; }
 html:not([data-theme="dark"]) [style*="color:#cbd5e1"], html:not([data-theme="dark"]) [style*="color: #cbd5e1"] { color: #334155 !important; }
 html:not([data-theme="dark"]) [style*="color:#e2e8f0"], html:not([data-theme="dark"]) [style*="color: #e2e8f0"] { color: #1e293b !important; }
+html:not([data-theme="dark"]) [style*="color:#f8fafc"], html:not([data-theme="dark"]) [style*="color: #f8fafc"] { color: #0f172a !important; }
 html:not([data-theme="dark"]) [style*="color:#93c5fd"], html:not([data-theme="dark"]) [style*="color: #93c5fd"] { color: #0369a1 !important; }
+html:not([data-theme="dark"]) [style*="color:#fde68a"], html:not([data-theme="dark"]) [style*="color: #fde68a"] { color: #92400e !important; }
+html:not([data-theme="dark"]) [style*="color:#6ee7b7"], html:not([data-theme="dark"]) [style*="color:#34d399"] { color: #047857 !important; }
+html:not([data-theme="dark"]) [style*="color:#fda4af"], html:not([data-theme="dark"]) [style*="color:#fb7185"] { color: #be123c !important; }
 `;
 
 export const PUBLIC_API_URL = "https://virtualcellathome.advancedsuperintelligence.workers.dev";
@@ -1367,14 +1384,16 @@ export function renderHomePage(
 
     <section class="card" style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
       <div style="flex:1;min-width:260px;">
-        <span class="badge badge-baseline">What we learned &middot; live cohort finding</span>
-        <h3 style="margin:10px 0 6px;">Cross-drug overlap across 2,016+ A549 pairs</h3>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-baseline">What we learned &middot; live findings</span>
+          <span class="mono muted" style="font-size:0.74rem;">Updated 2026-12-04</span>
+        </div>
+        <h3 style="margin:8px 0 6px;">5,613 Multi-Line Cancer Drug Screens + Full 8K Cohort Audit</h3>
         <p class="muted" style="margin:0;font-size:0.9rem;">
-          In 64 A549 5&nbsp;&micro;M runs, <strong>Memantine / Baclofen</strong> share 25/40 top signed residual genes before filtering, while structural analogs
-          <strong>Oxcarbazepine / Carbamazepine</strong> rank #1 after removing &ge;50% panel background genes like <code>-FTH1</code> (60.9% of runs).
+          Across <strong>448 matched drugs</strong> in 3 pancreatic cancer lines (<code>0.5 &micro;M</code>), KRAS/MAPK inhibitors (<strong>Trametinib #1</strong>, <strong>Encorafenib #4</strong>, <strong>BI-3406 #6</strong>, <strong>Cobimetinib #9</strong>) surfaced at the top, while our honest audit also flagged <strong>80.6% summary-gauge saturation</strong> and line-specific background genes. In our 64-run A549 5&nbsp;&micro;M full-8K cohort, <strong>Oxcarbazepine / Carbamazepine</strong> lead at K=40 after removing <code>-FTH1</code> (60.9% background).
         </p>
       </div>
-      <a class="btn" href="/findings">Explore cohort findings &rarr;</a>
+      <a class="btn" href="/findings">Read dated findings &rarr;</a>
     </section>
 
     <!-- 5. CONTRIBUTE (consolidated) -->

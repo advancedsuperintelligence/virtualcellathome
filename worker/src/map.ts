@@ -33,27 +33,27 @@ export function renderCoopMapContent(): string {
       }
       .seg-btn {
         text-align: left;
-        background: rgba(8, 16, 30, 0.88);
-        border: 1px solid rgba(148, 163, 184, 0.28);
+        background: var(--surface-1);
+        border: 1px solid var(--border-strong);
         border-radius: 10px;
         padding: 10px 12px;
-        color: #e2e8f0;
+        color: var(--text);
         cursor: pointer;
         transition: border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
       }
       .seg-btn:hover {
-        border-color: rgba(56, 189, 248, 0.72);
+        border-color: var(--cyan);
         transform: translateY(-1px);
       }
       .seg-btn.seg-active {
         border-color: var(--emerald);
-        box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+        box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.25);
         background: rgba(16, 185, 129, 0.10);
       }
       .seg-track {
         height: 10px;
         border-radius: 999px;
-        background: rgba(148, 163, 184, 0.18);
+        background: rgba(148, 163, 184, 0.22);
         overflow: hidden;
         margin-top: 7px;
       }
@@ -67,36 +67,46 @@ export function renderCoopMapContent(): string {
         border-radius: 8px;
         padding: 9px 10px;
         min-height: 62px;
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        background: rgba(15, 23, 42, 0.55);
+        border: 1px solid var(--border-strong);
+        background: var(--surface-1);
         cursor: pointer;
         transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         text-align: left;
-        color: #f8fafc;
+        color: var(--text);
         width: 100%;
       }
       .coop-tile:hover {
         transform: translateY(-1px);
-        border-color: rgba(56, 189, 248, 0.78);
+        border-color: var(--cyan);
       }
       .coop-tile.tile-selected {
         box-shadow: 0 0 0 2px var(--cyan);
       }
       .tier-empty {
         border-style: dashed;
-        border-color: rgba(148, 163, 184, 0.26);
-        background: rgba(8, 15, 28, 0.58);
+        border-color: var(--border-strong);
+        background: var(--surface-2);
       }
       .tier-fast {
-        background-image: radial-gradient(rgba(251, 191, 36, 0.30) 1.3px, transparent 1.3px);
+        background-image: radial-gradient(rgba(217, 119, 6, 0.22) 1.3px, transparent 1.3px);
         background-size: 7px 7px;
-        background-color: rgba(251, 191, 36, 0.09);
-        border-color: rgba(251, 191, 36, 0.52);
+        background-color: rgba(251, 191, 36, 0.12);
+        border-color: rgba(217, 119, 6, 0.55);
       }
       .tier-full {
+        background-image: repeating-linear-gradient(
+          -45deg,
+          rgba(16, 185, 129, 0.18),
+          rgba(16, 185, 129, 0.18) 5px,
+          rgba(236, 253, 245, 0.92) 5px,
+          rgba(236, 253, 245, 0.92) 10px
+        );
+        border-color: rgba(5, 150, 105, 0.65);
+      }
+      html[data-theme="dark"] .tier-full {
         background-image: repeating-linear-gradient(
           -45deg,
           rgba(52, 211, 153, 0.18),
@@ -104,11 +114,10 @@ export function renderCoopMapContent(): string {
           rgba(6, 18, 30, 0.78) 5px,
           rgba(6, 18, 30, 0.78) 10px
         );
-        border-color: rgba(52, 211, 153, 0.65);
       }
       .tier-wetlab {
-        background: linear-gradient(135deg, rgba(56, 189, 248, 0.30), rgba(14, 165, 233, 0.16));
-        border-color: rgba(56, 189, 248, 0.80);
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(56, 189, 248, 0.10));
+        border-color: rgba(2, 132, 199, 0.70);
       }
       .legend-swatch {
         display: inline-block;

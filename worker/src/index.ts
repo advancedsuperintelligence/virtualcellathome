@@ -4164,15 +4164,18 @@ async function handleRenderScreenReceiptPage(db: D1Database, expKey: string): Pr
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Fast Screen Receipt: ${escHtml(r.drug_name)} in ${escHtml(r.cell_name)} (${escHtml(r.dose_um)} uM) — VirtualCellAtHome</title>
+  <script>(function(){try{var t=localStorage.getItem("vcah_theme");document.documentElement.dataset.theme=(t==="dark"?"dark":"light");}catch(_){document.documentElement.dataset.theme="light";}})();</script>
   <style>
-    body{margin:0;background:#020617;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;line-height:1.5;}
+    :root{--bg:#f8fafc;--card:#ffffff;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--cyan:#0284c7;--amber:#b45309;--emerald:#047857;--rose:#be123c;}
+    html[data-theme="dark"]{--bg:#020617;--card:rgba(15,23,42,0.85);--border:rgba(148,163,184,0.22);--text:#e2e8f0;--muted:#94a3b8;--cyan:#38bdf8;--amber:#fbbf24;--emerald:#34d399;--rose:#fb7185;}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;line-height:1.5;}
     .wrap{max-width:980px;margin:0 auto;padding:28px 18px;}
-    .card{background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-radius:12px;padding:18px;margin-bottom:16px;}
-    .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.74rem;font-weight:700;border:1px solid rgba(251,191,36,0.55);color:#fbbf24;}
-    .btn{display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:0.86rem;border:1px solid rgba(56,189,248,0.45);color:#38bdf8;margin-right:8px;}
-    .btn-primary{background:#0ea5e9;color:#020617;border-color:#0ea5e9;}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:16px;}
+    .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.74rem;font-weight:700;border:1px solid rgba(217,119,6,0.55);color:var(--amber);}
+    .btn{display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:0.86rem;border:1px solid var(--border);background:var(--card);color:var(--cyan);margin-right:8px;}
+    .btn-primary{background:var(--cyan);color:#ffffff;border-color:var(--cyan);}
     table{width:100%;border-collapse:collapse;font-size:0.86rem;}
-    th,td{padding:6px 8px;border-bottom:1px solid rgba(148,163,184,0.14);text-align:left;}
+    th,td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;}
     .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.82rem;}
   </style>
@@ -4185,23 +4188,23 @@ async function handleRenderScreenReceiptPage(db: D1Database, expKey: string): Pr
       <a class="btn" href="${runFullUrl}">Promote to Full 8,192-Token Decoder &rarr;</a>
       <a class="btn" href="/api/screens/${encodeURIComponent(r.exp_key)}">JSON Receipt &#8599;</a>
     </div>
-    <div class="card" style="border-color:rgba(251,191,36,0.45);">
+    <div class="card" style="border-color:rgba(217,119,6,0.45);">
       <span class="badge">TIER 1 &middot; IN SILICO FAST LOGIT SCREEN PREDICTION (NOT FULL DECODER, NOT WET-LAB TRUTH)</span>
       <h1 style="margin:10px 0 6px;font-size:1.5rem;">${escHtml(r.drug_name)} in ${escHtml(r.cell_name)} (${escHtml(r.dose_um)} &mu;M)</h1>
-      <div class="mono" style="color:#94a3b8;">
+      <div class="mono" style="color:var(--muted);">
         exp_key: ${escHtml(r.exp_key)}<br/>
         cell_depmap_id: ${escHtml(r.cell_depmap_id)} &middot; pubchem_cid: ${escHtml(r.pubchem_cid ?? "—")} &middot; block_id: ${escHtml(r.block_id ?? "—")} &middot; campaign: ${escHtml(r.campaign_id ?? "—")}<br/>
         baseline_id: ${escHtml(r.baseline_id ?? "unrecorded")} &middot; baseline_sha256: ${escHtml(r.baseline_sha256 ?? "unrecorded")}<br/>
         baseline_file_sha256: ${escHtml(r.baseline_file_sha256 ?? "unrecorded")} &middot; model_sha: ${escHtml(r.model_sha ?? "unrecorded")}<br/>
         worker: @${escHtml(r.worker_handle)} &middot; repeat_count: ${escHtml(r.repeat_count ?? 1)} &middot; created_at: ${escHtml(r.created_at)}
       </div>
-      <p style="margin:10px 0 0;font-size:0.84rem;color:#cbd5e1;">
+      <p style="margin:10px 0 0;font-size:0.84rem;color:var(--muted);">
         The worker gives the model the same drug and cell twice. It adds a plus sign to one prompt and a minus sign to the other. A positive score means the model more readily names this gene after the plus sign. The score ranks genes for follow-up. <strong>Worker formula:</strong> <span class="mono">ln P(gene | prompt, +) - ln P(gene | prompt, -)</span> for genes represented by one token. Fast Speedrun predictions are exploratory leads only &mdash; not wet-lab measurements and not medical advice.
       </p>
     </div>
     <div class="grid">
       <div class="card">
-        <h2 style="margin:0 0 10px;font-size:1.05rem;color:#34d399;">Highest Positive Gene Scores (Speedrun)</h2>
+        <h2 style="margin:0 0 10px;font-size:1.05rem;color:var(--emerald);">Highest Positive Gene Scores (Speedrun)</h2>
         <table><thead><tr><th>#</th><th>Gene</th><th>Logit &Delta;</th></tr></thead><tbody>${normList(compactGenes.top_up)}</tbody></table>
       </div>
       <div class="card">

@@ -6,44 +6,119 @@
 
 export function renderFindingsContent(): string {
   return `
-    <section class="hero" style="padding-bottom:18px;">
-      <div class="eyebrow">COHORT ANALYSIS &middot; WHAT WE LEARNED &middot; REPRODUCIBLE EVIDENCE WORKBENCH</div>
+    <section class="hero" style="padding-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+        <div class="eyebrow" style="margin:0;">COHORT ANALYSIS &middot; WHAT WE LEARNED &middot; REPRODUCIBLE EVIDENCE WORKBENCH</div>
+        <span class="badge badge-consensus mono">Last updated: 2026-12-04</span>
+      </div>
       <h1>What We Learned From the Published Atlas.</h1>
       <p class="lead">
-        Cross-drug overlap analysis computed deterministically from published CellGemma runs using
-        <strong>Stage-1 signed residual tokens</strong> (<code>+GENE</code> / <code>-GENE</code>) relative to the dataset mean-shift baseline.
-        Inspect the A549 finding, stress-test it against ranking depth, background filtering, a 199-panel Curveball null, and
-        <code>8,192</code>-token output truncation, or download the self-contained packet to recompute locally.
+        Every finding below is dated, computed deterministically from published CellGemma receipts (<strong>5,613+ multi-line fast screens</strong> across 5 cancer lines &times; 3 doses, plus <strong>178 full 8K decoder runs</strong>), and paired with honest limitations and direct links to raw receipts.
       </p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="/coverage">Find a Comparable Condition &rarr;</a>
+        <a class="btn btn-primary" href="/studio">Open Cell Studio &rarr;</a>
+        <a class="btn" href="/map">Live Co-op Map</a>
         <a class="btn" href="/atlas">Open Interactive Atlas</a>
-        <button type="button" class="btn" id="btn-recompute-locally" style="border-color:rgba(56,189,248,0.55);color:var(--cyan);">Download &ldquo;Recompute Locally&rdquo; Packet (.json)</button>
+        <button type="button" class="btn" id="btn-recompute-locally" style="border-color:var(--cyan);color:var(--cyan);">Download &ldquo;Recompute Locally&rdquo; Packet (.json)</button>
         <a class="btn" href="/api/findings" target="_blank" rel="noopener">GET /api/findings &#8599;</a>
       </div>
     </section>
 
-    <section class="card" style="margin-bottom:20px;border-color:rgba(56,189,248,0.42);background:linear-gradient(145deg,rgba(10,22,38,0.95),rgba(6,12,24,0.94));">
+    <!-- DATED MULTI-COHORT FINDINGS LOG (LATEST FIRST) -->
+    <div class="section-title" style="margin-top:4px;">
+      <span>Dated Research Findings Log (Latest First)</span>
+      <span class="mono muted" style="font-size:0.78rem;">Audit snapshot: 2026-12-04 &middot; 5,613 fast screens &middot; 178 full 8K runs</span>
+    </div>
+
+    <section style="display:grid;gap:14px;margin-bottom:22px;">
+      <!-- 2026-12-04: Multi-Line Cancer Screen Audit -->
+      <article class="card" style="border-color:rgba(2,132,199,0.42);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-wetlab mono">2026-12-04</span>
+            <span class="badge badge-consensus">MULTI-LINE SCREEN AUDIT &middot; 5,613 SCREENS (5 LINES &times; 3 DOSES)</span>
+          </div>
+          <span class="mono muted" style="font-size:0.74rem;">12/14 campaign panels complete &middot; model SHA <code>6212145e0131</code></span>
+        </div>
+        <h2 style="margin:0 0 8px;font-size:1.18rem;">
+          In 448 matched drugs across 3 pancreatic cancer lines (0.5 &micro;M), KRAS/MAPK inhibitors surfaced in the Top 10 &mdash; while our self-audit exposed 80.6% summary-gauge saturation.
+        </h2>
+        <div class="grid grid-2" style="gap:12px;margin-top:10px;">
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+            <strong style="font-size:0.90rem;display:block;margin-bottom:6px;">1. Biological Sanity Signal: KRAS/MAPK Inhibitors &amp; Salt-Form Consistency in PDAC</strong>
+            <p style="margin:0 0 8px;font-size:0.84rem;line-height:1.5;">
+              Ranking all <strong>448 matched compounds</strong> at <code>0.5 &micro;M</code> across <strong>PANC-1</strong>, <strong>MIA PaCa-2</strong>, and <strong>AsPC-1</strong> using unsaturated mean-centered gene residuals placed established KRAS/MAPK-pathway inhibitors right at the top:
+            </p>
+            <ul style="margin:0 0 8px;padding-left:18px;font-size:0.83rem;line-height:1.5;color:var(--text-2);">
+              <li><strong>#1 Trametinib</strong> (<code>+9.64</code> mean PDAC; <code>+20.54</code> MIA PaCa-2) &mdash; FDA MEK1/2 inhibitor (<a href="/studio?cell=MIA%20PaCa-2&amp;drug=Trametinib&amp;dose=0.5">Studio</a>)</li>
+              <li><strong>#4 Encorafenib</strong> (<code>+9.15</code>, BRAF), <strong>#6 BI-3406</strong> (<code>+8.40</code>, SOS1::KRAS), <strong>#9 Cobimetinib</strong> (<code>+8.18</code>, MEK1/2)</li>
+              <li><strong>Internal chemical consistency:</strong> <strong>Belumosudil</strong> (#5, <code>+9.03</code>) &amp; <strong>Belumosudil (mesylate)</strong> (#7, <code>+8.26</code>) and <strong>(S)-Crizotinib</strong> (#8, <code>+8.23</code>) &amp; <strong>crizotinib</strong> (#10, <code>+8.10</code>) clustered right beside each other.</li>
+            </ul>
+            <p class="muted" style="margin:0;font-size:0.78rem;">
+              <strong>Most PDAC-selective surprise leads (PDAC &minus; Lung residual at 0.5 &micro;M):</strong> <strong>Roxadustat</strong> (<code>+7.54</code> PDAC vs <code>+0.79</code> Lung, &Delta;<code>+6.75</code>), plus structurally related isoquinoline alkaloids <strong>Palmatine (chloride)</strong> (&Delta;<code>+6.73</code>) and <strong>Berberine (chloride hydrate)</strong> (&Delta;<code>+5.68</code>). <em>In silico leads only &mdash; unvalidated in wet lab.</em>
+            </p>
+          </div>
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+            <strong style="font-size:0.90rem;display:block;margin-bottom:6px;">2. Honest Methodological Findings: Gauge Saturation, Line Echoes &amp; Dose Decay</strong>
+            <ul style="margin:0 0 8px;padding-left:18px;font-size:0.83rem;line-height:1.5;color:var(--text-2);">
+              <li><strong>Summary gauge saturation (80.6%):</strong> Across <code>67,356</code> <code>pathway_12</code> scores in Tier 1 Speedrun, <strong>54,310 (80.6%)</strong> hit <code>|val| &ge; 99</code> due to <code>100&middot;tanh(...)</code> compression. Rigorous ranking must always use the unsaturated <code>compact_genes</code> log-odds, not the summary gauge.</li>
+              <li><strong>Line-specific recurring background genes (0.5 &micro;M, n=448/line):</strong> Every baseline produces recurring movers across unrelated drugs: <code>-GNB1</code> (79%) &amp; <code>-MT-CO3</code> (71%) in MIA PaCa-2; <code>-RAP1B</code> (63%) in A-427; <code>-UBB</code> (60%) in AsPC-1; <code>-VCL</code> (58%) in PANC-1; <code>+HSP90AA1</code> (45%) in A549.</li>
+              <li><strong>Cross-line &amp; 100&times; dose patterns:</strong> On distinct SHA-256 baselines at <code>0.5 &micro;M</code>, <code>PANC-1</code> vs <code>A549</code> showed the highest drug-centered marker correlation (<code>r = 0.760</code> vs <code>0.316&ndash;0.444</code> for other pairs). Across <code>0.05 &rarr; 0.5 &rarr; 5 &micro;M</code>, within-line residual correlation decays cleanly (<code>r = 0.40&ndash;0.46</code> across 10&times;; <code>r = 0.32&ndash;0.39</code> across 100&times;), with mean shift amplitude rising from <code>0.05 &rarr; 0.5 &micro;M</code> in all 5 lines and plateauing at <code>5 &micro;M</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2026-12-03: PDAC Loop-Diuretic Rank Reversal & di-omics K562 Wet-Lab Calibration -->
+      <div class="grid grid-2" style="gap:14px;">
+        <article class="card" style="border-color:rgba(217,119,6,0.40);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            <span class="badge badge-baseline mono">2026-12-03</span>
+            <a href="/pdac" style="font-size:0.80rem;font-weight:600;">Open /pdac benchmark &rarr;</a>
+          </div>
+          <h3 style="margin:0 0 6px;font-size:1.02rem;">PDAC 3-Drug Loop-Diuretic Rank Reversal (Fast vs Full 8K)</h3>
+          <p style="margin:0;font-size:0.84rem;line-height:1.52;">
+            <strong>Furosemide</strong> ranked <strong>#1</strong> on the published DepMap bulk-RNA fast screen (<code>16.014</code> vs Piretanide <code>8.469</code>, Bumetanide <code>-0.133</code>), yet dropped to <strong>Rank #3</strong> in <em>both</em> pre-registered full 8,192-token decoder protocols on pinned Tahoe single-cell baselines (<strong>v1:</strong> <code>0.0075</code> vs <code>0.0510</code> / <code>0.0431</code>; <strong>v2:</strong> <code>0.0047</code> vs <code>0.0082</code> / <code>0.0273</code>). Fast screens are triage leads, not verdicts.
+          </p>
+        </article>
+
+        <article class="card" style="border-color:rgba(14,165,233,0.40);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            <span class="badge badge-wetlab mono">2026-12-03</span>
+            <a href="/di-omics" style="font-size:0.80rem;font-weight:600;">Open /di-omics benchmark &rarr;</a>
+          </div>
+          <h3 style="margin:0 0 6px;font-size:1.02rem;">K562 Wet-Lab Perturb-seq Calibration Check (20 Knockdowns)</h3>
+          <p style="margin:0;font-size:0.84rem;line-height:1.52;">
+            Independent CPU rescoring against real Replogle et al. K562 Perturb-seq measurements showed CellGemma (mean <code>r = 0.110</code>) outperformed the wrong-gene negative control (<code>0.083</code>), <strong>but trailed the leave-one-out K562 perturbation mean (<code>0.170</code>) and shipped mean-shift baseline (<code>0.152</code>)</strong> &mdash; confirming why real wet-lab validation remains mandatory.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:20px;border-color:rgba(2,132,199,0.42);background:var(--surface-1);">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <span class="badge badge-consensus">FEATURED COHORT FINDING &middot; STAGE-1 SIGNED RESIDUAL TOKENS (CELLGEMMA FIXED)</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-wetlab mono">2026-12-02</span>
+          <span class="badge badge-consensus">FEATURED COHORT FINDING &middot; STAGE-1 SIGNED RESIDUAL TOKENS (CELLGEMMA FIXED)</span>
+        </div>
         <span id="findings-generated-at" class="mono muted" style="font-size:0.76rem;">Loading /assets/data/cohort_findings.json...</span>
       </div>
       <h2 id="featured-headline" style="margin:0 0 10px;font-size:1.22rem;">
         In 64 A549 5 uM runs (2,016 pairs), Memantine &amp; Baclofen share 25/40 signed genes (24/40 filtered), while Oxcarbazepine &amp; Carbamazepine lead at K=40 (49/80).
       </h2>
-      <p id="featured-claim" style="margin:0 0 12px;color:#e2e8f0;font-size:0.93rem;line-height:1.58;">
+      <p id="featured-claim" style="margin:0 0 12px;color:var(--text-2);font-size:0.93rem;line-height:1.58;">
         Loading verified A549 cohort summary...
       </p>
-      <div id="featured-active-note" class="mono" style="font-size:0.80rem;color:var(--cyan);padding:9px 12px;border-radius:9px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.24);">
+      <div id="featured-active-note" class="mono" style="font-size:0.80rem;color:var(--cyan);padding:9px 12px;border-radius:9px;background:rgba(2,132,199,0.08);border:1px solid rgba(2,132,199,0.24);">
         Loading active cohort sensitivity summary...
       </div>
     </section>
 
     <section class="grid grid-3" style="margin-bottom:20px;">
-      <div class="card" style="border-color:rgba(56,189,248,0.38);background:rgba(14,165,233,0.04);">
-        <span class="badge" style="margin-bottom:8px;border-color:rgba(56,189,248,0.5);color:var(--cyan);">199-PANEL CURVEBALL NULL (K=20)</span>
+      <div class="card" style="border-color:rgba(2,132,199,0.38);">
+        <span class="badge" style="margin-bottom:8px;border-color:rgba(2,132,199,0.45);color:var(--cyan);">199-PANEL CURVEBALL NULL (K=20)</span>
         <h3 style="margin:0 0 8px;font-size:1.00rem;">Exceeds Degree-Preserving Chance</h3>
-        <div id="curveball-summary" class="mono" style="font-size:0.80rem;color:#e2e8f0;line-height:1.6;margin-bottom:8px;">
+        <div id="curveball-summary" class="mono" style="font-size:0.80rem;color:var(--text-2);line-height:1.6;margin-bottom:8px;">
           Loading 199-panel Curveball null...
         </div>
         <p id="curveball-caveat" style="margin:0;color:var(--muted);font-size:0.80rem;line-height:1.45;">
@@ -51,10 +126,10 @@ export function renderFindingsContent(): string {
         </p>
       </div>
 
-      <div class="card" style="border-color:rgba(251,191,36,0.40);background:rgba(251,191,36,0.04);">
-        <span class="badge" style="margin-bottom:8px;border-color:rgba(251,191,36,0.5);color:var(--amber);">STRONGEST ALTERNATIVE EXPLANATION</span>
+      <div class="card" style="border-color:rgba(217,119,6,0.40);">
+        <span class="badge badge-baseline" style="margin-bottom:8px;">STRONGEST ALTERNATIVE EXPLANATION</span>
         <h3 style="margin:0 0 8px;font-size:1.00rem;">8,192-Token Cap, Winner&rsquo;s Curse &amp; Shared Stress</h3>
-        <p id="confounder-summary" style="margin:0 0 8px;color:#cbd5e1;font-size:0.84rem;line-height:1.52;">
+        <p id="confounder-summary" style="margin:0 0 8px;color:var(--text-2);font-size:0.84rem;line-height:1.52;">
           Scanning <strong>2,016 drug pairs</strong> creates winner&rsquo;s curse, single <code>T=0.7</code> draws carry sampling variance,
           and both <strong>Baclofen</strong> and <strong>Memantine</strong> hit the <code>8,192</code>-token generation cap (vs. cohort median <code>1,636</code>).
           Use the <strong>Exclude 8,192-cap runs</strong> toggle below to test this confounder live.
@@ -64,15 +139,15 @@ export function renderFindingsContent(): string {
         </p>
       </div>
 
-      <div class="card" style="border-color:rgba(52,211,153,0.40);background:rgba(52,211,153,0.04);display:flex;flex-direction:column;justify-content:space-between;">
+      <div class="card" style="border-color:rgba(5,150,105,0.40);display:flex;flex-direction:column;justify-content:space-between;">
         <div>
           <span class="badge badge-consensus" style="margin-bottom:8px;">REVISIT WITH NEW DATA (FIXED MODEL)</span>
           <h3 style="margin:0 0 8px;font-size:1.00rem;">Replicate Test &amp; Local Reproduction</h3>
-          <p style="margin:0 0 10px;color:#cbd5e1;font-size:0.84rem;line-height:1.52;">
+          <p style="margin:0 0 10px;color:var(--text-2);font-size:0.84rem;line-height:1.52;">
             Keep CellGemma fixed and revisit findings as new runs land (~4&ndash;6 min on 1 RTX 4090 for independent
             <code>T=0.7</code> repeats of candidate + median control pairs). Reproduce on CPU in &lt;3s:
           </p>
-          <pre style="margin:0 0 10px;padding:8px 10px;font-size:0.75rem;background:rgba(4,8,18,0.85);border:1px solid rgba(148,163,184,0.22);border-radius:8px;overflow-x:auto;"><code>python tools/verify_a549_curveball.py</code></pre>
+          <pre style="margin:0 0 10px;padding:8px 10px;font-size:0.75rem;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;overflow-x:auto;"><code>python tools/verify_a549_curveball.py</code></pre>
         </div>
         <div class="btn-row">
           <a class="btn btn-sm btn-primary" href="/run">Queue Repeats &rarr;</a>
@@ -81,9 +156,9 @@ export function renderFindingsContent(): string {
       </div>
     </section>
 
-    <div class="card" style="margin-bottom:22px;padding:12px 16px;border-color:rgba(148,163,184,0.32);background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div class="card" style="margin-bottom:22px;padding:12px 16px;border-color:var(--border-strong);background:var(--surface-2);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
       <div>
-        <strong style="color:#e2e8f0;font-size:0.88rem;">Honest Null-Cycle Rule:</strong>
+        <strong style="color:var(--text);font-size:0.88rem;">Honest Null-Cycle Rule:</strong>
         <span class="muted" style="font-size:0.86rem;">
           An analysis cycle is explicitly allowed to conclude: <em>&ldquo;No new finding survived the checks.&rdquo;</em>
         </span>
@@ -92,12 +167,12 @@ export function renderFindingsContent(): string {
     </div>
 
     <div class="section-title">
-      <span>Interactive Sensitivity &amp; Local Challenge Workbench</span>
+      <span>Interactive Sensitivity &amp; Local Challenge Workbench (A549 Full 8K Cohort &middot; 2026-12-02)</span>
       <span id="workbench-cohort-meta" class="mono muted" style="font-size:0.80rem;">Loading cohorts...</span>
     </div>
 
     <section class="card" style="margin-bottom:22px;">
-      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid rgba(148,163,184,0.16);">
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border);">
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
           <span class="muted mono" style="font-size:0.78rem;">COHORT</span>
           <div class="btn-row" id="cohort-selector" style="margin:0;">
@@ -116,45 +191,45 @@ export function renderFindingsContent(): string {
         </div>
 
         <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
-          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;color:#e2e8f0;user-select:none;">
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;color:var(--text);user-select:none;margin:0;">
             <input id="bg-filter-toggle" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--emerald);cursor:pointer;" />
             <span>Exclude &ge;50% BG genes</span>
           </label>
-          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;color:var(--amber);user-select:none;" title="Try Another Explanation: remove runs that hit the 8,192-token generation cap and recompute all pairwise overlaps live in-browser">
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem;color:var(--amber);user-select:none;margin:0;" title="Try Another Explanation: remove runs that hit the 8,192-token generation cap and recompute all pairwise overlaps live in-browser">
             <input id="exclude-cap-toggle" type="checkbox" style="width:16px;height:16px;accent-color:var(--amber);cursor:pointer;" />
             <span>Exclude 8,192-cap truncated runs</span>
           </label>
         </div>
       </div>
 
-      <div id="cap-challenge-banner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:10px;border:1px solid rgba(251,191,36,0.45);background:rgba(251,191,36,0.08);font-size:0.84rem;color:#fde68a;"></div>
+      <div id="cap-challenge-banner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:10px;border:1px solid rgba(217,119,6,0.45);background:rgba(251,191,36,0.12);font-size:0.84rem;color:var(--amber);"></div>
 
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:18px;">
-        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+        <div class="card" style="padding:10px 12px;background:var(--surface-2);">
           <div class="stat-label">Runs / Pairs</div>
           <div class="stat-val" id="stat-runs-pairs" style="font-size:1.08rem;">&mdash;</div>
         </div>
-        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+        <div class="card" style="padding:10px 12px;background:var(--surface-2);">
           <div class="stat-label">Median</div>
           <div class="stat-val" id="stat-median" style="font-size:1.18rem;">&mdash;</div>
         </div>
-        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+        <div class="card" style="padding:10px 12px;background:var(--surface-2);">
           <div class="stat-label">Mean</div>
           <div class="stat-val" id="stat-mean" style="font-size:1.18rem;">&mdash;</div>
         </div>
-        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+        <div class="card" style="padding:10px 12px;background:var(--surface-2);">
           <div class="stat-label">p90</div>
           <div class="stat-val" id="stat-p90" style="font-size:1.18rem;color:var(--cyan);">&mdash;</div>
         </div>
-        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+        <div class="card" style="padding:10px 12px;background:var(--surface-2);">
           <div class="stat-label">p99</div>
           <div class="stat-val" id="stat-p99" style="font-size:1.18rem;color:var(--amber);">&mdash;</div>
         </div>
-        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+        <div class="card" style="padding:10px 12px;background:var(--surface-2);">
           <div class="stat-label">Max</div>
           <div class="stat-val" id="stat-max" style="font-size:1.18rem;color:var(--emerald);">&mdash;</div>
         </div>
-        <div class="card" style="padding:10px 12px;background:rgba(4,8,18,0.68);">
+        <div class="card" style="padding:10px 12px;background:var(--surface-2);">
           <div class="stat-label">BG Removed</div>
           <div class="stat-val" id="stat-bg-removed" style="font-size:1.18rem;color:var(--rose);">&mdash;</div>
         </div>
@@ -536,7 +611,7 @@ export function renderFindingsContent(): string {
                 : '<span class="muted">None</span>';
 
               const detailHtml =
-                '<tr style="background:rgba(4,8,18,0.82);">' +
+                '<tr style="background:var(--surface-2);">' +
                   '<td colspan="7" style="padding:14px 16px;">' +
                     '<div style="display:grid;gap:10px;">' +
                       '<div class="mono muted" style="font-size:0.75rem;">' +

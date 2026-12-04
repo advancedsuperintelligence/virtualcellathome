@@ -125,17 +125,33 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       @media(max-width:920px){.studio-shell{grid-template-columns:1fr;}}
       .studio-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;}
       .studio-controls > div{display:flex;flex-direction:column;gap:4px;}
-      .studio-controls>div:has(#st-cell),.studio-controls>div:has(#st-compare-cell){width:min(100%,28rem);min-width:0}.studio-controls select{max-width:100%}.cell-help{margin:0;font-size:.86rem;line-height:1.4}.studio-controls label{font-size:0.74rem;color:#94a3b8;font-family:var(--mono);}
-      .studio-svg-wrap{background:radial-gradient(circle at 50% 45%, rgba(14,165,233,0.12), rgba(2,6,23,0.92));border:1px solid rgba(56,189,248,0.28);border-radius:14px;padding:12px;position:relative;}
+      .studio-controls>div:has(#st-cell),.studio-controls>div:has(#st-compare-cell){width:min(100%,28rem);min-width:0}.studio-controls select{max-width:100%}.cell-help{margin:0;font-size:.86rem;line-height:1.4}.studio-controls label{font-size:0.74rem;color:var(--muted);font-family:var(--mono);}
+      .studio-svg-wrap{background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;padding:12px;position:relative;color:#0f172a;}
+      html[data-theme="dark"] .studio-svg-wrap{background:radial-gradient(circle at 50% 45%, rgba(14,165,233,0.12), rgba(2,6,23,0.92));border-color:rgba(56,189,248,0.28);color:#e2e8f0;}
+      .studio-svg-wrap #pw-key{color:#334155;margin:0 0 8px;font-size:0.84rem;}
+      html[data-theme="dark"] .studio-svg-wrap #pw-key{color:#cbd5e1;}
+      .svg-membrane{fill:#e0f2fe;fill-opacity:0.45;stroke:#0284c7;stroke-opacity:0.5;}
+      .svg-nucleus{fill:#e2e8f0;fill-opacity:0.7;stroke:#64748b;stroke-opacity:0.5;}
+      .svg-lbl{fill:#475569;}
+      html[data-theme="dark"] .svg-membrane{fill:rgba(15,23,42,0.75);fill-opacity:1;stroke:rgba(56,189,248,0.42);stroke-opacity:1;}
+      html[data-theme="dark"] .svg-nucleus{fill:rgba(30,41,59,0.72);fill-opacity:1;stroke:rgba(148,163,184,0.35);stroke-opacity:1;}
+      html[data-theme="dark"] .svg-lbl{fill:#94a3b8;}
       .pw-node{cursor:pointer;transition:transform 0.14s ease, filter 0.14s ease;outline:none;}
-      .pw-node:hover,.pw-node:focus{filter:brightness(1.25) drop-shadow(0 0 8px rgba(56,189,248,0.75));}
-      .pw-node.pw-selected circle,.pw-node.pw-selected rect,.pw-node.pw-selected ellipse{stroke:#38bdf8;stroke-width:3.2;}
-      .marker-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;font-size:0.76rem;font-family:var(--mono);border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.85);cursor:pointer;text-decoration:none;color:#e2e8f0;}
-      .marker-pill:hover{border-color:#38bdf8;}
-      .marker-up{border-color:rgba(52,211,153,0.55);color:#6ee7b7;}
-      .marker-down{border-color:rgba(244,63,94,0.55);color:#fda4af;}
-      .marker-missing{border-style:dashed;color:#94a3b8;opacity:0.78;}
-      .studio-tab-active{background:rgba(56,189,248,0.22)!important;border-color:#38bdf8!important;color:#f8fafc!important;font-weight:700!important;}
+      .pw-node:hover,.pw-node:focus{filter:brightness(1.12) drop-shadow(0 0 6px rgba(2,132,199,0.5));}
+      .pw-node.pw-selected circle,.pw-node.pw-selected rect,.pw-node.pw-selected ellipse{stroke:#0284c7;stroke-width:3.2;}
+      html[data-theme="dark"] .pw-node.pw-selected circle,html[data-theme="dark"] .pw-node.pw-selected rect,html[data-theme="dark"] .pw-node.pw-selected ellipse{stroke:#38bdf8;}
+      .marker-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;font-size:0.76rem;font-family:var(--mono);border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;text-decoration:none;color:#0f172a;}
+      .marker-pill:hover{border-color:#0284c7;background:#e0f2fe;}
+      .marker-up{border-color:#6ee7b7;background:#ecfdf5;color:#047857;}
+      .marker-down{border-color:#fda4af;background:#fff1f2;color:#be123c;}
+      .marker-missing{border-style:dashed;color:#64748b;background:#f1f5f9;opacity:0.85;}
+      html[data-theme="dark"] .marker-pill{border-color:rgba(148,163,184,0.28);background:rgba(15,23,42,0.85);color:#e2e8f0;}
+      html[data-theme="dark"] .marker-pill:hover{border-color:#38bdf8;background:rgba(56,189,248,0.14);}
+      html[data-theme="dark"] .marker-up{border-color:rgba(52,211,153,0.55);background:rgba(16,185,129,0.12);color:#6ee7b7;}
+      html[data-theme="dark"] .marker-down{border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.12);color:#fda4af;}
+      html[data-theme="dark"] .marker-missing{color:#94a3b8;background:rgba(15,23,42,0.65);}
+      .studio-tab-active{background:#e0f2fe!important;border-color:#0284c7!important;color:#0c4a6e!important;font-weight:700!important;}
+      html[data-theme="dark"] .studio-tab-active{background:rgba(56,189,248,0.22)!important;border-color:#38bdf8!important;color:#f8fafc!important;}
       .cg-stage-figure{margin:0 0 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;position:relative;}
       .cg-entity-bar{display:grid;grid-template-columns:1.1fr 1.25fr 1.1fr 1.2fr 1.35fr 1.35fr;gap:4px;padding:7px 10px;background:#f1f5f9;border-bottom:1px solid #cbd5e1;align-items:center;}
       .cg-entity-bar button{font:600 0.74rem var(--font-mono);color:#334155;background:#ffffff;border:1px solid #cbd5e1;border-radius:999px;padding:4px 9px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;transition:border-color 0.14s,background 0.14s,color 0.14s;}
@@ -339,11 +355,11 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           <p id="pw-limit" hidden></p>
           <svg id="studio-cell-svg" viewBox="0 0 540 420" width="100%" role="img" aria-label="Illustrative cell pathway schematic (not a spatial measurement)">
             <!-- Plasma Membrane -->
-            <ellipse cx="270" cy="210" rx="248" ry="188" fill="rgba(15,23,42,0.75)" stroke="rgba(56,189,248,0.42)" stroke-width="2.5" stroke-dasharray="6 4" />
-            <text x="270" y="38" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">PLASMA MEMBRANE (SCHEMATIC ONLY &mdash; TAP ANY PATHWAY)</text>
+            <ellipse class="svg-membrane" cx="270" cy="210" rx="248" ry="188" stroke-width="2.5" stroke-dasharray="6 4" />
+            <text class="svg-lbl" x="270" y="38" text-anchor="middle" font-size="10" font-family="monospace">PLASMA MEMBRANE (SCHEMATIC ONLY &mdash; TAP ANY PATHWAY)</text>
             <!-- Nucleus -->
-            <ellipse cx="270" cy="210" rx="95" ry="74" fill="rgba(30,41,59,0.72)" stroke="rgba(148,163,184,0.35)" stroke-width="1.8" />
-            <text x="270" y="214" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">NUCLEUS</text>
+            <ellipse class="svg-nucleus" cx="270" cy="210" rx="95" ry="74" stroke-width="1.8" />
+            <text class="svg-lbl" x="270" y="214" text-anchor="middle" font-size="10" font-family="monospace">NUCLEUS</text>
             <!-- 12 Interactive Pathway Nodes rendered dynamically -->
             <g id="studio-pathway-nodes"></g>
           </svg>

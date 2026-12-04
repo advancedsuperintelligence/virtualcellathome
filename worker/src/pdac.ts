@@ -30,7 +30,7 @@ export function renderPdacPanelContent(): string {
         <span class="badge" style="border-color:rgba(251,191,36,0.55);color:var(--amber);">PROSPECTIVE VALIDATION STATUS &middot; AWAITING INDEPENDENT MEASUREMENTS</span>
         <span id="pdac-updated-at" class="mono muted" style="font-size:0.76rem;">Loading /assets/data/pdac_panel.json...</span>
       </div>
-      <p style="margin:0;color:#e2e8f0;font-size:0.88rem;line-height:1.58;">
+      <p style="margin:0;color:var(--text-2);font-size:0.88rem;line-height:1.58;">
         <strong>Independent validation status:</strong> <em>Awaiting independent measurements</em> (upstream exposure duration is unspecified;
         any prospective wet-lab timepoint must be recorded before testing).
         <strong>Baseline comparison:</strong> the published fast screen (<code>@TheMemeticist</code>, CC BY 4.0) used
@@ -91,11 +91,11 @@ export function renderPdacPanelContent(): string {
       <div class="card">
         <span class="badge badge-consensus" style="margin-bottom:8px;">FROZEN SCORING RULE (PRE-REGISTERED)</span>
         <h3 style="margin:0 0 8px;font-size:1.02rem;">ADULT_PDAC 29-Gene Control-Subtracted Score</h3>
-        <p style="margin:0 0 10px;color:#cbd5e1;font-size:0.84rem;line-height:1.55;">
+        <p style="margin:0 0 10px;color:var(--text-2);font-size:0.84rem;line-height:1.55;">
           Applied identically to both <strong>v1</strong> and <strong>v2</strong> using the exact 29-gene <code>ADULT_PDAC</code>
           signature from <code>fast_screen_provenance.json</code> and last-write-wins decoded <code>predicted_lfc</code>:
         </p>
-        <pre style="margin:0 0 10px;padding:8px 10px;font-size:0.76rem;background:rgba(4,8,18,0.85);border:1px solid rgba(148,163,184,0.22);border-radius:8px;overflow-x:auto;"><code>delta(g) = LFC_drug(g) - LFC_DMSO_control(g)
+        <pre style="margin:0 0 10px;padding:8px 10px;font-size:0.76rem;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;overflow-x:auto;"><code>delta(g) = LFC_drug(g) - LFC_DMSO_control(g)
 score = mean(delta_up) - mean(delta_dn)
       - 0.35 * max(0, mean(delta_stress))
       - 0.35 * max(0, mean(delta_escape))</code></pre>
@@ -108,7 +108,7 @@ score = mean(delta_up) - mean(delta_dn)
       <div class="card">
         <span class="badge" style="margin-bottom:8px;border-color:rgba(56,189,248,0.5);color:var(--cyan);">VERIFIED PER-LINE BASELINE PROVENANCE (V1 &amp; V2)</span>
         <h3 style="margin:0 0 8px;font-size:1.02rem;">Pinned Tahoe-100M Plate5 Controls + CC BY 4.0 Source</h3>
-        <div id="pdac-baselines-list" class="mono" style="font-size:0.74rem;color:#cbd5e1;display:grid;gap:6px;margin-bottom:10px;">
+        <div id="pdac-baselines-list" class="mono" style="font-size:0.74rem;color:var(--text-2);display:grid;gap:6px;margin-bottom:10px;">
           Loading baseline provenance...
         </div>
         <p class="muted" style="margin:0;font-size:0.79rem;line-height:1.48;">
