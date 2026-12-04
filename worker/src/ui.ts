@@ -1253,40 +1253,35 @@ export function renderHomePage(
         <div class="hero-stat-wrap" id="home-hero-stats">
           <div class="stat-strip" aria-label="What we have accomplished so far">
             <div class="hero-stat-tile" tabindex="0" data-stat-key="fast">
-              <div class="stat-label">Fast drug screens live</div>
+              <div class="stat-label">Quick AI drug tests</div>
               <div class="stat-val" id="home-hero-screens">&mdash;</div>
-              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">5 cancer lines &middot; 3 doses</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">5 cancer types &middot; 3 doses</div>
             </div>
             <div class="hero-stat-tile" tabindex="0" data-stat-key="panels">
-              <div class="stat-label">Campaign panels completed</div>
+              <div class="stat-label">Full drug sets finished</div>
               <div class="stat-val" id="home-hero-panels">&mdash;</div>
-              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">448-compound cohorts</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">448 medicines per set</div>
             </div>
             <div class="hero-stat-tile" tabindex="0" data-stat-key="full8k">
-              <div class="stat-label">${tip("Full 8K decoder runs", TIPS.IN_SILICO_RUN, true)}</div>
+              <div class="stat-label">${tip("Deep AI simulations", TIPS.IN_SILICO_RUN, true)}</div>
               <div class="stat-val">${Number(telemetry.published_tasks || 0).toLocaleString("en-US")}</div>
-              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Official ExpressionDecoder</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Full gene-by-gene checkups</div>
             </div>
             <div class="hero-stat-tile" tabindex="0" data-stat-key="wetlab">
-              <div class="stat-label">Wet-lab guardrails</div>
+              <div class="stat-label">Real lab results linked</div>
               <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
-              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">CC0-1.0 &middot; 0 wasted lab runs</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Already measured &middot; never wasted</div>
             </div>
           </div>
           <div class="hero-stat-explain" id="home-stat-explain" role="status" aria-live="polite">
-            <span class="stat-exp-body">Hover or focus any metric above to see what it measures and how the tiers work together.</span>
+            <span class="stat-exp-body">Hover or focus any number above to see how our quick scans, deep AI checks, and real lab results fit together.</span>
           </div>
         </div>
-        <div class="card" style="padding:9px 14px;border-color:rgba(52,211,153,0.42);background:linear-gradient(135deg,rgba(16,185,129,0.09),rgba(14,165,233,0.07));">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-            <div style="flex:1;min-width:240px;">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                <span class="badge badge-consensus">How to contribute</span>
-                <strong style="font-size:0.96rem;">Donate idle GPU time in 10 seconds &mdash; or request a drug run</strong>
-              </div>
-              <p class="muted" style="margin:0;font-size:0.84rem;">
-                <strong>1.</strong> Copy the agent prompt &rarr; <strong>2.</strong> Paste into Claude, Codex, Antigravity, or OpenClaw on any 16+ GB bf16 GPU &rarr; <strong>3.</strong> Your handle &amp; receipts publish live under CC0-1.0.
-              </p>
+        <div class="card" style="padding:7px 13px;border-color:rgba(14,165,233,0.28);background:var(--surface-1);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;">
+            <div style="flex:1;min-width:240px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.83rem;">
+              <span class="badge badge-consensus">Help map the next drug</span>
+              <span class="muted">Have a gaming PC or AI agent? Donate idle graphics-card time in 10 seconds &mdash; or try Google&rsquo;s free cloud GPU with no hardware.</span>
             </div>
             <div class="btn-row" style="margin:0;">
               <button class="btn btn-primary btn-sm" id="home-hero-copy-prompt" type="button">Copy 10-Sec Agent Prompt</button>
@@ -1314,35 +1309,6 @@ export function renderHomePage(
 
   const bodyHtml = `
     ${renderStudioContent(true, homeHeroExtrasHtml)}
-    <section aria-label="Community contributions">
-      <div class="btn-row">
-        <a class="btn btn-primary" href="/map">Explore the live map &rarr;</a>
-        <a class="btn" href="/contribute">Contribute a GPU</a>
-        <button class="btn" id="home-copy-agent-prompt" type="button">Copy Prompt for My AI Agent</button>
-      </div>
-      <div class="stat-strip" aria-label="Live project telemetry">
-        <div>
-          <div class="stat-label">${tip("Published predictions", TIPS.IN_SILICO_RUN, true)}</div>
-          <div class="stat-val">${Number(telemetry.published_tasks || 0).toLocaleString("en-US")}</div>
-        </div>
-        <div>
-          <div class="stat-label">Fast screens live</div>
-          <div class="stat-val" id="home-stat-screens">&mdash;</div>
-        </div>
-        <div>
-          <div class="stat-label">Queued work</div>
-          <div class="stat-val">${Number(telemetry.queued_tasks || 0).toLocaleString("en-US")}</div>
-        </div>
-        <div>
-          <div class="stat-label">Volunteer nodes</div>
-          <div class="stat-val">${Number(telemetry.volunteers || 0).toLocaleString("en-US")}</div>
-        </div>
-        <div>
-          <div class="stat-label">Wet-lab guardrails</div>
-          <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
-        </div>
-      </div>
-    </section>
 
     <!-- 2. LIVE CAMPAIGNS: urgency + social proof -->
     <div class="section-title">
@@ -1418,7 +1384,7 @@ export function renderHomePage(
           <li><strong>Your GPU runs CellGemma locally</strong> and uploads compact receipts that publish live.</li>
         </ol>
         <div class="btn-row">
-          <button class="btn btn-primary" id="home-card-copy-agent-prompt" type="button">Copy agent prompt</button>
+          <button class="btn btn-primary" id="home-card-copy-agent-prompt" type="button">Copy Prompt for My AI Agent</button>
           <a class="btn" href="/run">Or request a specific run &rarr;</a>
         </div>
         <div class="section-kicker" style="margin-top:18px;">Or run the worker yourself</div>
@@ -1521,10 +1487,10 @@ export function renderHomePage(
         wireCopy("home-copy-site-link", SITE_URL, "Copy VirtualCellAtHome URL:");
 
         const STAT_DOCS = {
-          fast: ["Fast drug screens (Tier 1 Speedrun)", "Single-pass CellGemma logit scoring across 5 cancer lines (PANC-1, MIA PaCa-2, AsPC-1, A-427, A549) at 3 doses (0.05, 0.5, 5 \u00b5M) \u2014 ~200\u00d7 faster than full generation for rapidly ranking candidate hits."],
-          panels: ["Campaign panels completed", "Structured 448-compound disease cohorts (FDA-approved & PDAC panels) where every drug is screened on the exact same cell line \u00d7 dose grid so rankings are apples-to-apples."],
-          full8k: ["Full 8K decoder runs (Tier 2)", "Full-autoregressive CellGemma runs (up to 8,192 tokens) decoded through Google\u2019s official ExpressionDecoder MLP into exact log1p gene expression deltas on pinned per-line baselines."],
-          wetlab: ["Wet-lab guardrails (Tier 3)", "Published experimental perturbation datasets (Tahoe-100M, Replogle-Nadig, sci-Plex 3, Parse 10M) indexed under CC0-1.0 as ground-truth benchmarks and exclusion guards so volunteer GPUs never recompute already-measured science."],
+          fast: ["Quick AI drug tests (Tier 1 Speedrun)", "A fast 1-second scan per medicine that checks how CellGemma thinks 5 cancer cell lines react across 3 doses (0.05, 0.5, 5 \u00b5M) \u2014 about 200\u00d7 faster than a full run, built to spot promising leads quickly."],
+          panels: ["Full drug sets finished (448-compound cohorts)", "Complete sets of 448 approved medicines tested on the exact same cancer cell type and dose, so scientists can compare every drug side-by-side fairly."],
+          full8k: ["Deep AI simulations (Tier 2 \u00b7 Full 8K decoder)", "Detailed full-model CellGemma checkups (up to 8,192 tokens) run through Google\u2019s official ExpressionDecoder to estimate how strongly each individual gene turns up or down."],
+          wetlab: ["Real lab results linked (Tier 3 \u00b7 Wet-lab guardrails)", "Thousands of real laboratory experiments (Tahoe-100M, Replogle-Nadig, sci-Plex 3, Parse 10M) linked free under CC0-1.0 so we check AI predictions against reality and never waste volunteer GPUs re-running already-measured science."],
         };
         const statExp = document.getElementById("home-stat-explain");
         let lastStatKey = "";

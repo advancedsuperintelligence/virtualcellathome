@@ -186,25 +186,30 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         <h1>Mapping how drugs change human cells, together.</h1>
         <span class="disclaimer-inline">(Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation)</span>
       </div>
-      <p>VirtualCellAtHome pools volunteer GPUs running CellGemma to predict how human cells respond to drugs by cell type and dose — fast screens first, full-model checks on leads, and lab comparisons where available. Every published run adds to our <a href="/map">shared CC0-1.0 map</a>; inspect results, find a gap, or <a href="/contribute">contribute computing time</a>.</p>
+      <p>Testing every medicine on every kind of cancer cell in a real lab would take decades. Like Folding@home, volunteers share home graphics cards (GPUs) running <strong>CellGemma</strong> &mdash; Google&rsquo;s open AI simulator for human cells &mdash; to predict which drugs are worth testing in real labs first, publishing every result free for the world on our <a href="/map">shared public map</a>.</p>
       ${homeHeroExtrasHtml}
     </header>` : `<header class="lesson-intro"><div class="lesson-title-row"><h1>Cell Studio</h1><span class="disclaimer-inline">(Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation)</span></div><p>Choose a cell, compound and dose to explore a saved prediction.</p></header>`}
     <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
     <section class="card" id="studio-canvas-stage" style="margin-bottom:12px;padding:10px 14px;border-color:rgba(56,189,248,0.48);">
-      <div class="lesson-condition"><span id="lesson-condition">Loading saved prediction…</span> <a href="#cell-chooser">Change cell or compound</a></div>
+      <div class="lesson-condition">
+        <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          ${home ? '<span class="badge badge-consensus">LIVE EXAMPLE &middot; HOW CELLGEMMA WORKS</span>' : ''}
+          <span id="lesson-condition" class="muted" style="font-size:0.80rem;">Loading saved example…</span>
+        </span>
+        <a href="#cell-chooser" style="font-size:0.82rem;font-weight:600;">Try another medicine or cell &darr;</a>
+      </div>
       ${home ? `<div class="case-intro" id="guided-case">
-        <h2>Cell Studio · What might furosemide change in a pancreatic cancer cell?</h2>
-        <p>Furosemide is a “water pill” that helps the kidneys remove excess salt and water. Why study it here? A published fast screen ranked it first among three related drugs on a pancreatic cancer gene score. We used the full model to take a closer look.</p>
-        <p>This replay asks what might happen to gene activity if PANC-1 cells, a pancreatic cancer cell line grown in the lab, were exposed to 0.5 µM furosemide. A drug can change the activity of many genes at once. For some genes the cell may make more RNA, for others less, and for many the difference may be small. This pattern is called a change in gene expression.</p>
+        <h2>Example: What might a &ldquo;water pill&rdquo; (furosemide) change inside a pancreatic cancer cell?</h2>
+        <p>Here is one real saved example showing how CellGemma simulates a medicine hitting a living cell. Think of genes like <strong>dimmer switches</strong> inside a cell: <span style="color:#047857;font-weight:600;">green spikes</span> predict a switch turning <strong>UP</strong> (making more RNA), and <span style="color:#be123c;font-weight:600;">red spikes</span> predict it turning <strong>DOWN</strong>. Hover or tap the 6 numbered steps below to walk left-to-right &mdash; or swap in any other medicine and cell type underneath.</p>
       </div>` : ""}
       <figure class="cg-stage-figure">
         <nav class="cg-entity-bar" aria-label="Inspect each part of the cell diagram">
-          <button type="button" data-topic="drug">Molecule</button>
-          <button type="button" data-topic="cell">Starting cell</button>
-          <button type="button" data-topic="dose">Dose &middot; <span class="cg-pill-val" id="cg-dose-pill">0.5 &micro;M</span></button>
-          <button type="button" data-topic="model">CellGemma Model</button>
-          <button type="button" data-topic="evidence">Evidence &middot; <span class="cg-pill-val" id="cg-ev-pill">Full</span></button>
-          <button type="button" data-topic="genes">Gene response</button>
+          <button type="button" data-topic="drug">1. Medicine</button>
+          <button type="button" data-topic="cell">2. Starting cell</button>
+          <button type="button" data-topic="dose">3. Dose &middot; <span class="cg-pill-val" id="cg-dose-pill">0.5 &micro;M</span></button>
+          <button type="button" data-topic="model">4. CellGemma AI</button>
+          <button type="button" data-topic="evidence">5. Scan type &middot; <span class="cg-pill-val" id="cg-ev-pill">Full</span></button>
+          <button type="button" data-topic="genes">6. Gene response</button>
         </nav>
         <canvas id="scene" tabindex="0" aria-label="Cell and molecule schematic. Use arrow keys to rotate 3D molecules. Select a gene bar to read its value in the explanation panel. Gene buttons follow the diagram."></canvas>
         <div class="cg-inspector-box" aria-live="polite">
@@ -218,10 +223,11 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         </figcaption>
       </figure>
       ${home ? `<details id="case-comparison"><summary>Compare the fast prediction</summary><p>The published fast screen used bulk starting profiles and ranked furosemide first of three drugs on the 29-gene score. Averaged across three pancreatic cell lines, both full-model protocols ranked it third. The starting data and methods differ. Neither rank measures how well a drug treats cancer.</p><a href="/pdac">See all three drugs, both protocols and their receipts →</a></details>` : ""}
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <strong id="cg-heading" style="font-size:1.05rem;">Interactive CellGemma Canvas &middot; Baseline View</strong>
-          <span class="badge badge-consensus" id="cg-mode-badge">SAVED RECEIPT REPLAY &middot; 0 GPU</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong id="cg-heading" style="font-size:1.0rem;">Interactive CellGemma Canvas &middot; Baseline View</strong>
+          <span class="badge badge-consensus" id="cg-mode-badge">SAVED REPLAY &middot; 0 GPU</span>
+          <span class="muted" style="font-size:0.75rem;"><strong>Speedrun</strong> = fast 1-sec scan &middot; <strong>Full decoder</strong> = deep gene-by-gene check</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;max-width:100%;min-width:0;">
           <button type="button" class="btn btn-sm btn-primary" id="cg-play">Replay prediction</button>
@@ -255,11 +261,12 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
     </section>
 
     <!-- CONDITION SELECTOR BAR -->
-    <section id="cell-chooser" aria-label="Choose the cell and treatment" class="card" style="margin-bottom:16px;border-color:rgba(56,189,248,0.38);">
+    <section id="cell-chooser" aria-label="Choose the cell and treatment" class="card" style="margin-bottom:14px;border-color:rgba(56,189,248,0.38);">
+      ${home ? '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:8px;"><strong style="font-size:0.96rem;">Try a different saved example</strong><span class="muted" style="font-size:0.80rem;">Pick any cancer cell line, medicine, and dose &mdash; loads instantly from saved results (0 GPU needed).</span></div>' : ''}
       <div class="studio-controls">
         <div>
           <label for="st-cell">Cell line</label>
-          <p class="muted cell-help">A cell line is a group of cells grown in a lab. The name after the dash identifies the particular line.</p>
+          <p class="muted cell-help">A cell line is a type of human cell grown in a lab dish (the code after the dash is its exact name).</p>
           <select id="st-cell" style="min-width:175px;padding:7px 10px;font-size:0.86rem;">
             <optgroup label="Lines with a prepared starting profile">
               <option value="PANC-1">${lineDescriptions["PANC-1"]} — PANC-1</option>
@@ -277,13 +284,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           </details>
         </div>
         <div>
-          <label for="st-control">Starting profile</label>
-          <select id="st-control" style="min-width:210px;padding:7px 10px;font-size:0.84rem;">
-            <option value="tahoe-plate5-dmso-ach-000164-v2">Pooled PANC-1 Vehicle v2 (100 cells)</option>
-          </select>
-        </div>
-        <div>
-          <label for="st-drug">Compound</label>
+          <label for="st-drug">Medicine (Compound)</label>
           <input id="st-drug" type="text" value="${home ? "Furosemide" : "Caffeine"}" list="st-drug-list" placeholder="Search 448 compounds..." style="min-width:210px;padding:7px 10px;font-size:0.86rem;" />
           <datalist id="st-drug-list"></datalist>
         </div>
@@ -296,20 +297,30 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           </select>
         </div>
         <div>
-          <label for="st-compare-cell">Side-by-Side Compare Line</label>
-          <select id="st-compare-cell" style="min-width:165px;padding:7px 10px;font-size:0.86rem;">
-            <option value="">None (Single View)</option>
-            <option value="MIA PaCa-2">${lineDescriptions["MIA PaCa-2"]} — MIA PaCa-2</option>
-            <option value="AsPC-1">${lineDescriptions["AsPC-1"]} — AsPC-1</option>
-            <option value="PANC-1">${lineDescriptions["PANC-1"]} — PANC-1</option>
-            <option value="A549">${lineDescriptions["A549"]} — A549</option>
-          </select>
-        </div>
-        <div>
           <label>&nbsp;</label>
-          <button type="button" class="btn btn-primary" id="btn-studio-load">Inspect Saved Receipts</button>
+          <button type="button" class="btn btn-primary" id="btn-studio-load">${home ? "Load Example" : "Inspect Saved Receipts"}</button>
         </div>
       </div>
+      ${home ? `<details id="st-advanced-chooser" style="margin:2px 0 8px;">
+        <summary class="muted" style="cursor:pointer;font-size:0.80rem;font-weight:600;">Scientist options: starting baseline profile &amp; side-by-side cell line comparison</summary>
+        <div class="studio-controls" style="margin:8px 0 0;">` : '<div class="studio-controls" style="margin:0 0 8px;">'}
+          <div>
+            <label for="st-control">Starting profile</label>
+            <select id="st-control" style="min-width:210px;padding:7px 10px;font-size:0.84rem;">
+              <option value="tahoe-plate5-dmso-ach-000164-v2">Pooled PANC-1 Vehicle v2 (100 cells)</option>
+            </select>
+          </div>
+          <div>
+            <label for="st-compare-cell">Side-by-Side Compare Line</label>
+            <select id="st-compare-cell" style="min-width:165px;padding:7px 10px;font-size:0.86rem;">
+              <option value="">None (Single View)</option>
+              <option value="MIA PaCa-2">${lineDescriptions["MIA PaCa-2"]} — MIA PaCa-2</option>
+              <option value="AsPC-1">${lineDescriptions["AsPC-1"]} — AsPC-1</option>
+              <option value="PANC-1">${lineDescriptions["PANC-1"]} — PANC-1</option>
+              <option value="A549">${lineDescriptions["A549"]} — A549</option>
+            </select>
+          </div>
+      ${home ? '</div></details>' : '</div>'}
       <div id="st-status-bar" class="mono muted" style="font-size:0.78rem;">Loading the selected condition…</div>
     </section>
 
@@ -319,8 +330,8 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       <!-- LEFT: INTERACTIVE ILLUSTRATIVE CELL SCHEMATIC -->
       <section id="fast-pathways" class="card" style="padding:14px;scroll-margin-top:88px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-          <strong style="font-size:0.96rem;">Pathways in the fast screen</strong>
-          <span class="badge" style="border-color:rgba(148,163,184,0.45);color:#cbd5e1;font-size:0.68rem;">ILLUSTRATIVE SCHEMATIC &middot; NO SPATIAL MEASUREMENT</span>
+          <strong style="font-size:0.96rem;">What cell jobs changed? (12 pathways in the quick scan)</strong>
+          <span class="badge" style="border-color:rgba(148,163,184,0.45);color:var(--muted);font-size:0.68rem;">ILLUSTRATIVE SCHEMATIC &middot; CLICK ANY BOX</span>
         </div>
         <div class="studio-svg-wrap">
           <p id="pw-key">Each box groups genes involved in one cell process. The counts show how many saved gene scores point up or down in the fast model.</p>
@@ -355,7 +366,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
     <section class="card" id="st-compare-panel" style="display:none;margin-bottom:18px;border-color:rgba(56,189,248,0.42);"></section>
 
     <!-- 3-TIER EVIDENCE & SIGNATURE HONESTY TABS -->
-    <section class="card" style="margin-bottom:24px;">
+    ${home ? '<details class="card" id="home-evidence-details" style="margin-bottom:18px;padding:10px 14px;"><summary style="cursor:pointer;font-weight:600;font-size:0.88rem;">For scientists: raw receipts, 3-tier evidence tabs &amp; 29-gene PDAC coverage <span class="muted" style="font-weight:400;">(or open full <a href="/studio">Cell Studio &rarr;</a>)</span></summary><div style="margin-top:12px;">' : '<section class="card" style="margin-bottom:24px;">'}
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
         <div id="st-evidence-tabs" style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm studio-tab-active" data-etab="fast">Tier 1: Fast Speedrun Receipt</button>
@@ -366,7 +377,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         <span id="st-protocol-badge" class="mono muted" style="font-size:0.74rem;">Protocol: loading...</span>
       </div>
       <div id="st-evidence-body" style="font-size:0.84rem;">Loading saved evidence...</div>
-    </section>
+    ${home ? '</div></details>' : '</section>'}
 
     <footer class="muted" style="font-size:0.78rem;margin-bottom:20px;line-height:1.5;">
       <strong>Attribution &amp; License:</strong> Interactive cell membrane, nucleus, optical engine, 3D molecule, and gene-orb canvas routines adapted from
@@ -436,14 +447,14 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           if (changedTopic) { cgPulseTopic = key; cgPulseAt = performance.now(); }
           const name = el("st-cell").value, drug = el("st-drug").value.trim();
           const stories = {
-            cell: [name === "PANC-1" ? "Meet PANC-1" : "Starting cell",name === "PANC-1" && getActiveCanvasTier()==="full" && primaryState.cell===name && primaryState.full?.baseline_id==="tahoe-plate5-dmso-ach-000164-v2" ? "PANC-1 is a pancreatic cancer cell line grown in laboratories. This run starts with 100 vehicle-control cells combined in five groups of 20. The drawing represents their starting gene activity. Select a gene to inspect its predicted change." : cellStory(name),"Choose a cell line","#cell-chooser"],
-            control: ["Starting profile","This is the gene activity the prediction starts from. A549 uses a single untreated reference cell. The three pancreatic campaign profiles pool vehicle-treated cells.","Inspect the starting profile","#st-control"],
-            drug: drug.toLowerCase()==="furosemide" ? ["Furosemide","Furosemide is a diuretic used for fluid retention and high blood pressure. Here its chemical structure and concentration are inputs to CellGemma. The molecule drawing identifies the compound; the gene bars show the model’s predicted response. The replay cannot tell us whether the cells live or die.","Furosemide drug information · MedlinePlus","https://medlineplus.gov/druginfo/meds/a682858.html"] : ["Molecule",drug + " is the selected compound. The diagram shows a chemical structure. Its position next to the cell is illustrative.","Choose a compound","#st-drug"],
-            dose: ["Concentration","The selected dose is " + el("st-dose").value + " micromolar (micromoles of compound per liter). Changing it looks for evidence at that specific concentration in this cell line.","Choose a dose","#st-dose"],
-            model: ["CellGemma","The model reads a baseline, a chemical input and a concentration. Replaying loads stored predictions. A volunteer worker computes a new condition when a run is requested.","Read the model guide","/guide"],
-            genes: ["Gene response","Select a bar to see its gene and exact value. A longer bar means a larger magnitude on the current scale. Fast screens use ranking scores. Full decoder runs estimate expression changes.","Inspect recorded genes","#cg-gene-table-wrap"],
-            compare: ["Compare cell lines","Keep the compound and dose fixed and inspect a second line. Each cell line has its own starting profile.","Choose a comparison","#st-compare-cell"],
-            evidence: ["Evidence","Switch between model outputs and available measurements. The receipt records the inputs and the method behind each result.","Explore evidence","#st-evidence-tabs"]
+            cell: [name === "PANC-1" ? "2. Starting cell — PANC-1" : "2. Starting cell — " + name, name === "PANC-1" && getActiveCanvasTier()==="full" && primaryState.cell===name && primaryState.full?.baseline_id==="tahoe-plate5-dmso-ach-000164-v2" ? "PANC-1 is a pancreatic cancer cell line grown in labs. This simulation starts from 100 untreated cells so CellGemma has a clean 'before' snapshot of every gene switch before the medicine arrives." : cellStory(name),"Choose a different cell line","#cell-chooser"],
+            control: ["Starting profile","This is the cell's 'before' snapshot — the baseline gene activity before any medicine is added. A549 uses one reference cell; pancreatic lines pool untreated lab cells.","Inspect the starting profile","#st-control"],
+            drug: drug.toLowerCase()==="furosemide" ? ["1. Medicine — Furosemide","Furosemide is an everyday 'water pill' used for fluid retention and high blood pressure. Here we feed its 3D chemical shape into CellGemma as an example to see what genes might respond (this simulation alone cannot tell if cells live or die).","Furosemide drug info · MedlinePlus","https://medlineplus.gov/druginfo/meds/a682858.html"] : ["1. Medicine — " + drug, drug + " is the selected medicine. The 3D molecule drawing shows its chemical structure; drag or use arrow keys to spin it.","Pick a different medicine","#st-drug"],
+            dose: ["3. Dose — " + el("st-dose").value + " µM","A dose of " + el("st-dose").value + " micromolar (µM) is a tiny lab-dish concentration (millionths of a mole per liter). Higher and lower doses can flip completely different gene switches.","Change the dose","#st-dose"],
+            model: ["4. CellGemma AI","Google’s open virtual-cell AI reads the starting cell, the medicine’s chemical shape, and the dose, then predicts which genes turn up or down. Pressing Replay loads saved results instantly (0 GPU used).","Read the plain-English guide","/guide"],
+            genes: ["6. Gene response","Think of genes like dimmer switches inside the cell: green spikes predict a switch turning UP (more RNA), red spikes predict it turning DOWN, and longer spikes mean bigger predicted changes. Click any spike to inspect it.","Inspect all recorded genes","#cg-gene-table-wrap"],
+            compare: ["Compare two cell lines","Keep the same medicine and dose, and compare how two different cancer cell lines respond side-by-side.","Open line comparison","#st-compare-cell"],
+            evidence: ["5. Scan type — Speedrun vs Full","Speedrun is a fast 1-second scan across hundreds of drugs to spot leads. Full decoder is a deep gene-by-gene simulation on the most interesting hits. Real lab results (Tier 3) anchor both.","Open raw evidence tabs","#st-evidence-tabs"]
           };
           if(gene) stories.genes=[gene.gene,formatGeneDetail(gene),"Inspect all recorded genes","#cg-gene-table-wrap"];
           const row=stories[key];
@@ -479,7 +490,12 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           el("st-cell").focus({preventScroll:true});
           chooser.scrollIntoView({block:"start"});
         });
-        el("lesson-link").addEventListener("click",()=>{if(el("lesson-link").hash==="#cg-gene-table-wrap")el("cg-gene-table-wrap").open=true;});
+        el("lesson-link").addEventListener("click",()=>{
+          const h = el("lesson-link").hash;
+          if (h === "#cg-gene-table-wrap" && el("cg-gene-table-wrap")) el("cg-gene-table-wrap").open = true;
+          if ((h === "#st-control" || h === "#st-compare-cell") && el("st-advanced-chooser")) el("st-advanced-chooser").open = true;
+          if (h === "#st-evidence-tabs" && el("home-evidence-details")) el("home-evidence-details").open = true;
+        });
         function renderLineChoices() {
           const box=el("line-options");box.replaceChildren();
           const term=el("line-search").value.trim().toLowerCase();
