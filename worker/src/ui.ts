@@ -451,7 +451,7 @@ const BASE_CSS = `
   --shadow-2: 0 1px 0 var(--edge-hi) inset, 0 24px 60px -24px rgba(0, 0, 0, 0.75);
   --ring: 0 0 0 3px rgba(76, 196, 255, 0.35);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --maxw: 1200px;
+  --maxw: 100%;
 }
 
 * { box-sizing: border-box; }
@@ -617,7 +617,7 @@ img, svg, canvas { max-width: 100%; }
 .hero h1 em, .hero h1 .grad {
   font-style: italic; background: var(--accent-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.hero p.lead { color: var(--text-2); font-size: 1.08rem; line-height: 1.65; max-width: 68ch; margin: 0 0 24px; }
+.hero p.lead { color: var(--text-2); font-size: 1.02rem; line-height: 1.55; max-width: none; margin: 0 0 18px; }
 @media (max-width: 640px) { .hero { padding: 28px 20px; border-radius: var(--r-lg); } }
 
 .eyebrow {
@@ -845,7 +845,7 @@ label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 
 }
 .guide-toc a:hover { border-color: rgba(62, 224, 165, 0.5); color: var(--emerald); text-decoration: none; }
 .guide-section { scroll-margin-top: 88px; margin-bottom: 26px; }
-.guide-section p, .guide-section li { max-width: 78ch; }
+.guide-section p, .guide-section li { max-width: none; }
 .callout-box {
   border: 1px solid rgba(76, 196, 255, 0.2); border-left: 3px solid var(--cyan);
   background: rgba(76, 196, 255, 0.05); border-radius: 0 var(--r-md) var(--r-md) 0;
@@ -1185,7 +1185,7 @@ export function renderHomePage(
                 <span class="badge badge-consensus">How to contribute</span>
                 <strong style="font-size:0.96rem;">Donate idle GPU time in 10 seconds &mdash; or request a drug run</strong>
               </div>
-              <p class="muted" style="margin:0;font-size:0.84rem;max-width:74ch;">
+              <p class="muted" style="margin:0;font-size:0.84rem;">
                 <strong>1.</strong> Copy the agent prompt &rarr; <strong>2.</strong> Paste into Claude, Codex, Antigravity, or OpenClaw on any 16+ GB bf16 GPU &rarr; <strong>3.</strong> Your handle &amp; receipts publish live under CC0-1.0.
               </p>
             </div>
@@ -1285,7 +1285,7 @@ export function renderHomePage(
       <div style="flex:1;min-width:260px;">
         <span class="badge badge-baseline">What we learned &middot; live cohort finding</span>
         <h3 style="margin:10px 0 6px;">Cross-drug overlap across 2,016+ A549 pairs</h3>
-        <p class="muted" style="margin:0;font-size:0.9rem;max-width:80ch;">
+        <p class="muted" style="margin:0;font-size:0.9rem;">
           In 64 A549 5&nbsp;&micro;M runs, <strong>Memantine / Baclofen</strong> share 25/40 top signed residual genes before filtering, while structural analogs
           <strong>Oxcarbazepine / Carbamazepine</strong> rank #1 after removing &ge;50% panel background genes like <code>-FTH1</code> (60.9% of runs).
         </p>
