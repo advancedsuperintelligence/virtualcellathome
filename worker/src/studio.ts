@@ -775,28 +775,33 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             return;
           }
           const width = Math.max(300, cgScene.clientWidth || 960), mobile = width < 700;
-          const W = mobile ? 400 : 1120, H = mobile ? 570 : 380;
-          const scale = width / W, h = Math.round(scale * H), dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const W = mobile ? 400 : 1120, H = mobile ? 520 : 308;
+          const rawH = Math.round((width / W) * H);
+          const h = mobile ? rawH : Math.min(rawH, 324);
+          const scale = Math.min(width / W, h / H);
+          const offsetX = Math.max(0, (width - W * scale) / 2);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
           if (cgScene.width !== Math.round(width * dpr) || cgScene.height !== Math.round(h * dpr)) {
             cgScene.width = Math.round(width * dpr);
             cgScene.height = Math.round(h * dpr);
             cgScene.style.height = h + "px";
           }
-          cgCtx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-          cgCtx.clearRect(0, 0, W, H);
+          cgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          cgCtx.clearRect(0, 0, width, h);
           const pal = THEMES.dark;
-          drawAmbientGeodesicBackdrop(cgCtx, W, H, pal);
-          const x = mobile ? 230 : 235, y = mobile ? 110 : 174, r = mobile ? 64 : 89;
-          const outX = mobile ? 205 : 877, outY = mobile ? 431 : y;
+          drawAmbientGeodesicBackdrop(cgCtx, width, h, pal);
+          cgCtx.setTransform(scale * dpr, 0, 0, scale * dpr, offsetX * dpr, 0);
+          const x = mobile ? 230 : 235, y = mobile ? 102 : 146, r = mobile ? 60 : 80;
+          const outX = mobile ? 205 : 877, outY = mobile ? 392 : y;
           cgCellTargets = [{x:x,y:y,r:r,key:"cell"},{x:outX,y:outY,r:r,key:"genes"}];
           const phase = (cgReduced && cgReduced.matches) ? 0 : time * 0.0008;
           drawLivingCell(cgCtx, x, y, r, "untreated", phase, 1, pal);
           for (const p of BASELINE_PEARLS) {
             drawAtomSphere(cgCtx, x + Math.cos(p.a) * p.d * r, y + Math.sin(p.a) * p.d * r, 3.2, "#cbd5e1", "#64748b", "#1e293b");
           }
-          const mx = mobile ? 75 : 93, my = mobile ? 86 : 119, mr = mobile ? 50 : 57;
+          const mx = mobile ? 75 : 93, my = mobile ? 80 : 114, mr = mobile ? 46 : 52;
           cgCellTargets.push({x:mx,y:my,r:mr,key:"drug"});
-          cgMolBox = { x: mx, y: my, r: mr, scale: scale };
+          cgMolBox = { x: mx, y: my, r: mr, scale: scale, offsetX: offsetX };
           cgCtx.beginPath();
           cgCtx.arc(mx, my, mr, 0, Math.PI * 2);
           cgCtx.fillStyle = "#0c1c33";
@@ -819,10 +824,10 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             cgCtx.fillText("structure", mx, my + 12);
             cgCaption(mx, my + mr + 20, (primaryState.drug || "Compound").slice(0, 22), "#94a3b8");
           }
-          const midX = mobile ? 203 : 557, midY = mobile ? 263 : y;
-          cgCellTargets.push({x:midX,y:midY,r:mobile?60:76,key:"model"});
+          const midX = mobile ? 203 : 557, midY = mobile ? 242 : y;
+          cgCellTargets.push({x:midX,y:midY,r:mobile?56:72,key:"model"});
           const eng = getEngineBoxMetrics(W, H, midX, midY);
-          drawCellGemmaEngine(cgCtx, eng, midX, midY, mobile ? midX - 112 : x + r + 8, mobile ? midX + 115 : outX - r - 40, r, time, pal);
+          drawCellGemmaEngine(cgCtx, eng, midX, midY, mobile ? midX - 112 : x + r + 8, mobile ? midX + 115 : outX - r - 36, r, time, pal);
           const tier = getActiveCanvasTier();
           const after = window.appState.stageMode === "after" && Boolean(tier);
           cgBars = [];
@@ -830,7 +835,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             const reveal = (cgReduced && cgReduced.matches) ? 1 : Math.min(1, (time - cgStarted) / 450);
             drawLivingCell(cgCtx, outX, outY, r, "predicted", phase + 1.5, 1, pal);
             const gl = cgGeneList();
-            const span = (mobile ? 46 : 58) * reveal;
+            const span = (mobile ? 42 : 46) * reveal;
             cgBars = layoutSpokes(gl, { cx: outX, cy: outY, radius: r + 2, span: Math.max(8, span) });
             const activeSym = cgPinnedGene;
             cgBars.forEach(function (bar) {
@@ -859,15 +864,16 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             drawBlueprintPlaceholderCell(cgCtx, outX, outY, r, pal);
           }
           const ctrlInfo = RUNNABLE_CONTROLS[primaryState.cell] && RUNNABLE_CONTROLS[primaryState.cell][0];
-          cgCaption(x, y + r + 32, ctrlInfo ? ctrlInfo.short : (primaryState.cell + " (reference)"), "#f8c869");
-          cgCaption(outX, outY + r + 52, after ? ("Predicted (" + (tier === "fast" ? "Speedrun logits" : "Full log1p Δ") + ")") : (tier ? "Awaiting replay" : "No exact receipt"), "#71dfcc");
+          cgCaption(x, y + r + 24, ctrlInfo ? ctrlInfo.short : (primaryState.cell + " (reference)"), "#f8c869");
+          cgCaption(outX, outY + r + 40, after ? ("Predicted (" + (tier === "fast" ? "Speedrun logits" : "Full log1p Δ") + ")") : (tier ? "Awaiting replay" : "No exact receipt"), "#71dfcc");
           requestAnimationFrame(cgRender);
         }
         if (cgScene) {
           function cgCoords(e) {
             const b = cgScene.getBoundingClientRect();
             const sc = (cgMolBox && cgMolBox.scale) || 1;
-            return { x: (e.clientX - b.left) / sc, y: (e.clientY - b.top) / sc };
+            const ox = (cgMolBox && cgMolBox.offsetX) || 0;
+            return { x: (e.clientX - b.left - ox) / sc, y: (e.clientY - b.top) / sc };
           }
           function handleLessonPoint(e) {
             if (!cgMolBox || cgDrag) return;
