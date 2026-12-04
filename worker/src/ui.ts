@@ -525,15 +525,14 @@ hr { border: 0; height: 1px; background: var(--border); margin: 24px 0; }
 img, svg, canvas { max-width: 100%; }
 
 /* ---------- Research notice + header ---------- */
-.disclaimer-bar {
-  background: rgba(247, 194, 92, 0.06);
-  border-bottom: 1px solid rgba(247, 194, 92, 0.16);
-  color: #e9cf95;
+.disclaimer-inline {
+  color: #92400e;
   font-size: 0.74rem;
-  text-align: center;
-  padding: 5px 16px;
+  font-weight: 400;
   letter-spacing: 0.02em;
+  line-height: 1.35;
 }
+html[data-theme="dark"] .disclaimer-inline { color: #e9cf95; }
 .topbar {
   position: sticky; top: 0; z-index: 50;
   background: rgba(5, 7, 13, 0.72);
@@ -939,7 +938,6 @@ label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 
   font-size: 0.95rem; line-height: 1; cursor: pointer; transition: background 0.15s, border-color 0.15s;
 }
 .theme-toggle:hover { border-color: var(--cyan); background: var(--surface-3); }
-html:not([data-theme="dark"]) .disclaimer-bar { background: #fef3c7; border-bottom-color: #fde68a; color: #92400e; }
 html:not([data-theme="dark"]) .topbar { background: rgba(255, 255, 255, 0.88); }
 html:not([data-theme="dark"]) .brand:hover { color: #020617; }
 html:not([data-theme="dark"]) .arena-switcher { background: #f1f5f9; }
@@ -1084,9 +1082,6 @@ export function renderPage(opts: {
   ${opts.extraHead ?? ""}
 </head>
 <body>
-  <div class="disclaimer-bar">
-    Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation
-  </div>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-group">

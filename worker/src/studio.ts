@@ -171,7 +171,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
       html[data-theme="dark"] .cg-stage-caption{border-top-color:rgba(35,56,74,0.7);color:#94a3b8;background:rgba(6,15,26,0.75);}
       html[data-theme="dark"] #cg-genes button{background:#14283a;border-color:#42627a;color:#e5edf4;}
       html[data-theme="dark"] #cg-genes button[aria-pressed="true"]{background:#22566b;border-color:#7cc6df;color:#fff;}
-      .lesson-intro{padding:0 0 6px}.lesson-intro h1{margin:0;font-size:clamp(1.3rem,1.9vw,1.85rem);letter-spacing:-.025em;line-height:1.15;max-width:none}.lesson-intro p{color:var(--muted);margin:.25em 0;font-size:0.88rem;line-height:1.42;max-width:none}
+      .lesson-intro{padding:0 0 6px}.lesson-title-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}.lesson-intro h1{margin:0;font-size:clamp(1.3rem,1.9vw,1.85rem);letter-spacing:-.025em;line-height:1.15;max-width:none}.lesson-intro p{color:var(--muted);margin:.25em 0;font-size:0.88rem;line-height:1.42;max-width:none}
       .lesson-condition{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 6px}.line-options{display:grid;max-height:170px;overflow:auto}.line-options button{text-align:left;padding:6px 10px;background:transparent;color:inherit;border:1px solid var(--border)}
       .lesson-links{display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin:10px 0}.lesson-links button{font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:7px;padding:.4em .7em;cursor:pointer}
       .case-intro{border-left:3px solid #80dad0;padding-left:.85rem;margin:.2rem 0 .6rem}.project-intro h1{max-width:none}.project-intro a{text-underline-offset:.18em}.case-intro h2{margin:0 0 .25rem;font-size:clamp(1.05rem,1.5vw,1.32rem);line-height:1.2}.case-intro p{max-width:none;font-size:0.86rem;line-height:1.42;margin:.18rem 0;color:inherit}.case-intro strong{color:#80dad0}#lesson-cell-description{max-width:none;font-size:.86rem;margin:.25em 0 .45em;line-height:1.45}.studio-controls{align-items:flex-start}#cell-chooser{scroll-margin-top:var(--studio-anchor-offset,88px)}
@@ -179,10 +179,13 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
     </style>
 
     ${home ? `<header class="lesson-intro project-intro">
-      <h1>Mapping how drugs change human cells, together.</h1>
+      <div class="lesson-title-row">
+        <h1>Mapping how drugs change human cells, together.</h1>
+        <span class="disclaimer-inline">(Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation)</span>
+      </div>
       <p>VirtualCellAtHome pools volunteer GPUs running CellGemma to predict how human cells respond to drugs by cell type and dose — fast screens first, full-model checks on leads, and lab comparisons where available. Every published run adds to our <a href="/map">shared CC0-1.0 map</a>; inspect results, find a gap, or <a href="/contribute">contribute computing time</a>.</p>
       ${homeHeroExtrasHtml}
-    </header>` : `<header class="lesson-intro"><h1>Cell Studio</h1><p>Choose a cell, compound and dose to explore a saved prediction.</p></header>`}
+    </header>` : `<header class="lesson-intro"><div class="lesson-title-row"><h1>Cell Studio</h1><span class="disclaimer-inline">(Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation)</span></div><p>Choose a cell, compound and dose to explore a saved prediction.</p></header>`}
     <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->
     <section class="card" id="studio-canvas-stage" style="margin-bottom:12px;padding:10px 14px;border-color:rgba(56,189,248,0.48);">
       <div class="lesson-condition"><span id="lesson-condition">Loading saved prediction…</span> <a href="#cell-chooser">Change cell or compound</a></div>
