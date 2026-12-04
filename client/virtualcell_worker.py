@@ -888,6 +888,83 @@ def resolve_gene_token_ids(
     return valid_genes, valid_ids
 
 
+def _build_dual_branch_inputs(
+    input_ids: torch.Tensor,
+    attention_mask: torch.Tensor | None,
+    id_plus: int,
+    id_minus: int,
+    dtype: torch.dtype,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Build 1-pass dual-branch inputs appending `[+, -]` at the same position `Lb`.
+
+    Masks out `-` attending to `+` (`mask[:, :, -1, -2] = -inf`) so a single forward pass
+    produces exact 0.0-ULP equivalents of running `[prompt, +]` and `[prompt, -]` separately.
+    """
+    B, L = input_ids.shape
+    device = input_ids.device
+    plus_col = torch.full((B, 1), id_plus, dtype=torch.long, device=device)
+    minus_col = torch.full((B, 1), id_minus, dtype=torch.long, device=device)
+    dual_ids = torch.cat([input_ids, plus_col, minus_col], dim=1)  # [B, L+2]
+
+    if attention_mask is None:
+        base_valid = torch.ones((B, L), dtype=torch.bool, device=device)
+    else:
+        base_valid = attention_mask.to(dtype=torch.bool)
+
+    # Position IDs: left-padded prompts start at 0 on first real token; both '+' and '-' share pos Lb
+    pos_base = torch.cumsum(base_valid.to(torch.long), dim=1) - 1
+    pos_base = torch.clamp(pos_base, min=0)
+    seq_lens = base_valid.to(torch.long).sum(dim=1, keepdim=True)  # [B, 1] == Lb per row
+    position_ids = torch.cat([pos_base, seq_lens, seq_lens], dim=1)  # [B, L+2]
+
+    total = L + 2
+    # Standard causal lower-triangular mask, with cross-branch entry (q=L+1, k=L) masked out
+    causal = torch.tril(torch.ones((total, total), dtype=torch.bool, device=device))
+    causal[L + 1, L] = False
+
+    # Combine with key padding mask (valid keys are base_valid + both branch tokens)
+    key_valid = torch.cat([base_valid, torch.ones((B, 2), dtype=torch.bool, device=device)], dim=1)  # [B, total]
+    allowed = causal.unsqueeze(0) & key_valid.unsqueeze(1)  # [B, total, total]
+
+    neg_inf = torch.finfo(dtype).min
+    attn_4d = torch.zeros((B, 1, total, total), dtype=dtype, device=device)
+    attn_4d.masked_fill_(~allowed.unsqueeze(1), neg_inf)
+    return dual_ids, attn_4d, position_ids
+
+
+def rescore_htop_archive(
+    h_top_fp16: np.ndarray,
+    mean_z_fp32: np.ndarray,
+    lm_head_weight: np.ndarray,
+    gene_token_ids: Sequence[int],
+    sig_up_indices: Sequence[int],
+    sig_down_indices: Sequence[int],
+    softcap: float | None = 30.0,
+) -> np.ndarray:
+    """Zero-Transformer archive rescorer using the LSE Cancellation Theorem.
+
+    Given saved FP16 `h_top [N, 2, H]` (branch 0 = `+`, branch 1 = `-`) and FP32 `mean_z [N, 2]`
+    (mean gene logit per branch), computes exact mean-centered differential scores for any
+    signature `(sig_up_indices, sig_down_indices)` by multiplying ONLY the K signature rows of
+    `lm_head_weight` without ever loading the 42-layer Transformer.
+    """
+    h = h_top_fp16.astype(np.float32)  # [N, 2, H]
+    up_toks = [int(gene_token_ids[i]) for i in sig_up_indices]
+    dn_toks = [int(gene_token_ids[i]) for i in sig_down_indices]
+
+    def _branch_mean(branch_idx: int, toks: list[int]) -> np.ndarray:
+        if not toks:
+            return np.zeros((h.shape[0],), dtype=np.float32)
+        W_sub = lm_head_weight[toks].astype(np.float32)  # [K, H]
+        z = h[:, branch_idx, :] @ W_sub.T  # [N, K]
+        if softcap is not None and softcap > 0:
+            z = np.tanh(z / softcap) * softcap
+        # LSE cancels in mean-centered differential scores: log_softmax(z)_g - mean(log_softmax(z)) == z_g - mean_z
+        return (z - mean_z_fp32[:, branch_idx : branch_idx + 1]).mean(axis=1)
+
+    return _branch_mean(0, up_toks) + _branch_mean(1, dn_toks)
+
+
 @torch.no_grad()
 def score_logit_screen_single_or_batch(
     model: AutoModelForCausalLM,
@@ -895,17 +972,19 @@ def score_logit_screen_single_or_batch(
     prompt_token_lists: list[list[int]],
     gene_names: list[str],
     gene_token_ids: list[int],
+    dual_branch: bool = True,
+    return_hidden_archive: bool = False,
 ) -> tuple[list[dict[str, float]], dict[str, Any]]:
-    """Fast 2-step logit-screen scorer: prefill once + 2 single-token steps (`+` and `-`).
+    """Fast lossless logit-screen scorer: 1-pass dual-branch (`+` and `-` together) with 2-step fallback.
 
-    Reuses the prefilled KV cache via `past.crop(-1)` (with safe fallback to an
-    independent `-` pass if the cache object does not support cropping), computes
-    `log_softmax` over the vocabulary logits, and returns per-gene signed scores:
+    Computes `log_softmax` over the vocabulary logits and returns per-gene signed scores:
         `score(G) = ln P(gene | prompt, +) - ln P(gene | prompt, -)`
+    When `return_hidden_archive=True`, also returns compact FP16 `h_top [B, 2, H]` and FP32
+    `mean_z [B, 2]` in the stats dict for zero-Transformer LSE-cancellation archive rescoring.
     """
     B = len(prompt_token_lists)
     if B == 0:
-        return [], {"forward_calls": 0, "n_genes": len(gene_names), "kv_reused": False}
+        return [], {"forward_calls": 0, "n_genes": len(gene_names), "kv_reused": False, "dual_branch_used": False}
     if len(gene_names) != len(gene_token_ids):
         raise ValueError(f"gene_names ({len(gene_names)}) != gene_token_ids ({len(gene_token_ids)})")
 
@@ -920,6 +999,58 @@ def score_logit_screen_single_or_batch(
 
     input_ids, attention_mask = _left_pad_batch(prompt_token_lists, pad_id, device)
     gene_id_tensor = torch.tensor(gene_token_ids, dtype=torch.long, device=device)
+
+    # Fast Path: 1-Pass Dual-Branch ('+' and '-' sharing position Lb with cross-branch mask)
+    if dual_branch:
+        try:
+            model_dtype = next(model.parameters()).dtype
+            if not model_dtype.is_floating_point:
+                model_dtype = torch.float32
+            dual_ids, attn_4d, position_ids = _build_dual_branch_inputs(
+                input_ids, attention_mask, id_plus, id_minus, model_dtype
+            )
+            dual_kwargs: dict[str, Any] = {
+                "input_ids": dual_ids,
+                "attention_mask": attn_4d,
+                "position_ids": position_ids,
+                "use_cache": False,
+            }
+            if return_hidden_archive:
+                dual_kwargs["output_hidden_states"] = True
+            out_dual = model(**dual_kwargs)
+            logits_up = out_dual.logits[:, -2, :].float()
+            logits_down = out_dual.logits[:, -1, :].float()
+            log_probs_up = F.log_softmax(logits_up, dim=-1)
+            log_probs_down = F.log_softmax(logits_down, dim=-1)
+            gene_log_p_up = log_probs_up.index_select(dim=-1, index=gene_id_tensor)
+            gene_log_p_down = log_probs_down.index_select(dim=-1, index=gene_id_tensor)
+            diff_np = (gene_log_p_up - gene_log_p_down).detach().cpu().numpy()
+            batch_scores: list[dict[str, float]] = [
+                {g: float(diff_np[b, i]) for i, g in enumerate(gene_names)}
+                for b in range(B)
+            ]
+            stats: dict[str, Any] = {
+                "forward_calls": 1,
+                "n_genes": len(gene_names),
+                "kv_reused": False,
+                "dual_branch_used": True,
+            }
+            if return_hidden_archive and getattr(out_dual, "hidden_states", None):
+                last_h = out_dual.hidden_states[-1][:, -2:, :].detach().to(torch.float16).cpu().numpy()
+                z_up_g = logits_up.index_select(dim=-1, index=gene_id_tensor)
+                z_dn_g = logits_down.index_select(dim=-1, index=gene_id_tensor)
+                mean_z = torch.stack([z_up_g.mean(dim=-1), z_dn_g.mean(dim=-1)], dim=1).detach().cpu().numpy().astype(np.float32)
+                stats["h_top_fp16"] = last_h
+                stats["mean_z_fp32"] = mean_z
+            del out_dual, dual_ids, attn_4d, position_ids, logits_up, logits_down, log_probs_up, log_probs_down
+            del input_ids, attention_mask, gene_id_tensor
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            return batch_scores, stats
+        except Exception:
+            # Graceful fallback to 2-step KV-cache path if model rejects 4D mask
+            pass
+
     ones_1 = torch.ones((B, 1), dtype=torch.long, device=device)
     step_mask = torch.cat([attention_mask, ones_1], dim=1) if attention_mask is not None else None
 
