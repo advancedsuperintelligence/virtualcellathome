@@ -1068,8 +1068,10 @@ async function runTests() {
     "pytorch-bf16",
     "mlx-8bit-ple-safe",
     "llamacpp-q8-bf16ffn",
+    "hosted-zerogpu-1024tok",
     "other-unbenchmarked",
   ]);
+  assert.equal(normalizeRuntimePrecision("hosted-zerogpu-1024tok"), "hosted-zerogpu-1024tok");
   assert.equal(normalizeRuntimePrecision(undefined), "pytorch-bf16");
   assert.equal(normalizeRuntimePrecision(null), "pytorch-bf16");
   assert.equal(normalizeRuntimePrecision(""), "pytorch-bf16");

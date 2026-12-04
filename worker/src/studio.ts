@@ -1276,6 +1276,11 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
                   }).join("") +
                   '</ul></div>'
               : '';
+            const isHostedEligible = String(primaryState.cell || "").toUpperCase() === "A549" && Number(primaryState.dose) >= 0.001 && Number(primaryState.dose) <= 100;
+            const hostedBtns = isHostedEligible
+              ? '<button type="button" class="btn btn-sm" id="btn-st-hosted-run" title="Runs on Google ZeroGPU Space (A549 Cell #0, <= 512 tokens) and updates this view immediately">Run via Google Space (No GPU &middot; &le;512 tok)</button>' +
+                '<a class="btn btn-sm" href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener">Open Google Demo &#8599;</a>'
+              : '';
             gapBox.style.display = "block";
             gapBox.innerHTML =
               '<div class="card" style="border-color:rgba(251,191,36,0.55);background:rgba(251,191,36,0.08);padding:12px;">' +
@@ -1284,6 +1289,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
                 '<p class="muted" style="font-size:0.82rem;margin:0 0 10px;">No exact saved Fast, Full, or Wet-Lab receipt exists yet for <strong>' + esc(primaryState.drug) + '</strong> in <strong>' + esc(primaryState.cell) + '</strong> at <strong>' + esc(primaryState.dose) + ' &mu;M</strong>. Selecting or sharing saved data uses 0 GPU time; click below only if you want to submit work:</p>' +
                 '<div style="display:flex;gap:8px;flex-wrap:wrap;" id="st-gap-actions">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-st-request-speedrun">Request Speedrun on Website Queue</button>' +
+                  hostedBtns +
                   '<a class="btn btn-sm" href="' + contribUrl + '">Run this on my GPU &rarr;</a>' +
                 '</div>' +
                 '<div id="st-req-live-status" class="mono muted" style="font-size:0.76rem;margin-top:8px;"></div>' +
@@ -1292,6 +1298,33 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
             const reqBtn = el("btn-st-request-speedrun");
             if (reqBtn) {
               reqBtn.addEventListener("click", submitStudioSpeedrunRequest);
+            }
+            const hBtn = el("btn-st-hosted-run");
+            if (hBtn) {
+              hBtn.addEventListener("click", async function () {
+                const st = el("st-req-live-status");
+                hBtn.disabled = true;
+                if (st) st.textContent = "Calling Google CellGemma Space (A549 Cell #0, <=512 tok, ~10–25s)…";
+                try {
+                  const r = await fetch("/api/hosted-run", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ cell_context: "A549", drug: primaryState.drug, dose: primaryState.dose, max_new_tokens: 512, temperature: 0.0 }),
+                  });
+                  const d = await r.json().catch(function () { return {}; });
+                  if (!r.ok || !d.ok) {
+                    if (st) st.innerHTML = esc(d.error || ("HTTP " + r.status)) + ' <a href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener">Open Google Demo &#8599;</a>';
+                  } else {
+                    if (st) st.textContent = "Saved hosted receipt (" + (d.n_up || 0) + " up / " + (d.n_down || 0) + " down) — refreshing Studio…";
+                    canvasTierPref = "full";
+                    await loadStudio();
+                  }
+                } catch (err) {
+                  if (st) st.textContent = "Hosted Space error: " + String(err);
+                } finally {
+                  hBtn.disabled = false;
+                }
+              });
             }
           } else {
             gapBox.style.display = "none";

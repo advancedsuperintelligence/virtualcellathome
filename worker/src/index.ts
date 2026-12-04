@@ -103,6 +103,7 @@ export const ALLOWED_RUNTIME_PRECISIONS = [
   "pytorch-bf16",
   "mlx-8bit-ple-safe",
   "llamacpp-q8-bf16ffn",
+  "hosted-zerogpu-1024tok",
   "other-unbenchmarked",
 ] as const;
 
@@ -1558,6 +1559,352 @@ const SPEEDRUN_BASELINE_FILES: Readonly<Record<string, string | undefined>> = {
   "tahoe-plate5-dmso-ach-000601-v2": "29e296902e49878533e893966049775492e5733f29027aafbe2078c4bbfd0cb1",
   "tahoe-plate5-dmso-ach-000757-v2": "503323e5c2b833b202e51bdff69f92c6d3fc429f8fc442cf9775dfde0fc3bb26",
 };
+
+const GOOGLE_HF_SPACE_BASE = "https://google-cellgemma.hf.space";
+const GOOGLE_DEMO_URL = "https://gemma.ai/models/cellgemma/demo/";
+
+function parseHostedRawGenes(rawText: string): Stage1GeneEntry[] {
+  const seen = new Set<string>();
+  const out: Stage1GeneEntry[] = [];
+  let upRank = 0;
+  let dnRank = 0;
+  const re = /([+-])([A-Za-z0-9][A-Za-z0-9._-]{0,24})/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(rawText)) !== null) {
+    const dir: "up" | "down" = m[1] === "+" ? "up" : "down";
+    const gene = m[2].toUpperCase();
+    const k = `${dir}:${gene}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const rank = dir === "up" ? ++upRank : ++dnRank;
+    const mag = Number(Math.max(0.25, 2.5 / Math.sqrt(rank)).toFixed(3));
+    out.push({
+      gene,
+      direction: dir,
+      score: dir === "up" ? mag : -mag,
+      ctrl_expr: 1.0,
+    });
+  }
+  return out;
+}
+
+async function handleHostedSpaceRun(
+  env: Env,
+  origin: string,
+  request: Request,
+  body: Record<string, unknown>,
+  cache: Cache | null,
+  ctx: ExecutionContext
+): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const cellRaw = typeof body.cell_context === "string" && body.cell_context.trim() ? body.cell_context.trim() : "A549";
+  if (cellRaw.toUpperCase() !== "A549" && cellRaw.toUpperCase() !== "ACH-000681") {
+    return {
+      status: 422,
+      payload: {
+        error: `Google's hosted CellGemma Space only supports upstream A549 (Cell #0) up to 1,024 tokens. For ${cellRaw} (custom per-line baseline) or full 8,192-token / Speedrun runs, queue a volunteer GPU at /run.`,
+        eligible: false,
+        fallback_run_url: `/run?cell=${encodeURIComponent(cellRaw)}`,
+        demo_url: GOOGLE_DEMO_URL,
+      },
+    };
+  }
+
+  const rawDrug = typeof body.drug === "string" ? body.drug.trim().slice(0, 80) : "";
+  if (!rawDrug) {
+    return { status: 400, payload: { error: "Please enter a drug name (e.g. Panobinostat, Caffeine, Furosemide)." } };
+  }
+
+  const doseNum = Number(String(body.dose ?? "0.5").replace(/[^\d.eE+-]/g, ""));
+  if (!Number.isFinite(doseNum) || doseNum < 0.001 || doseNum > 100) {
+    return { status: 400, payload: { error: "Dose must be between 0.001 and 100 uM for Google's hosted Space." } };
+  }
+  const doseStr = `${doseNum} uM`;
+  const maxTokens = Math.max(128, Math.min(1024, Math.round(Number(body.max_new_tokens ?? 512) || 512)));
+  const temp = Math.max(0, Math.min(1.5, Number(body.temperature ?? 0.0) || 0.0));
+  const requestedBy = typeof body.requested_by === "string" ? body.requested_by.trim().slice(0, 39) : "web-visitor";
+
+  const resolved = await resolveCanonicalDrug(rawDrug, { cache, ctx });
+  if (!resolved.ok || !resolved.canonical_name || !resolved.canonical_smiles) {
+    return {
+      status: 400,
+      payload: { error: resolved.error || `Unrecognized drug '${rawDrug}'. Check spelling or pick from the verified catalog.` },
+    };
+  }
+  const drug = resolved.canonical_name;
+  const smiles = resolved.canonical_smiles;
+  const taskId = `hosted-hf-tahoe-a549-${slugifyPart(drug)}-${slugifyPart(doseStr)}-t${maxTokens}`;
+  const studioUrl = `/studio?cell=A549&drug=${encodeURIComponent(drug)}&dose=${encodeURIComponent(String(doseNum))}&tier=full`;
+  const atlasUrl = `/atlas?task=${encodeURIComponent(taskId)}`;
+
+  // 1. Return existing published hosted receipt immediately (0 Space compute)
+  const existing = await env.DB.prepare("SELECT id, status, consensus_at FROM tasks WHERE id = ? LIMIT 1")
+    .bind(taskId)
+    .first<{ id: string; status: string; consensus_at: string | null }>();
+  if (existing && isPublishedStatus(existing.status)) {
+    return {
+      status: 200,
+      payload: {
+        ok: true,
+        cached: true,
+        task_id: taskId,
+        drug,
+        cell_context: "A549",
+        dose_um: doseNum,
+        max_new_tokens: maxTokens,
+        runtime_precision: "hosted-zerogpu-1024tok",
+        atlas_url: atlasUrl,
+        studio_url: studioUrl,
+        demo_url: GOOGLE_DEMO_URL,
+        message: "Loaded existing saved hosted Space receipt (0 GPU calls).",
+      },
+    };
+  }
+
+  // 2. Call Google's public CellGemma Space Gradio /predict endpoint
+  const reqPayload = {
+    dataset: "tahoe",
+    cell_idx: 0,
+    kind: "drug",
+    drug_name: drug,
+    smiles,
+    concentration_um: doseNum,
+    gene: "",
+    max_new_tokens: maxTokens,
+    temperature: temp,
+  };
+
+  let eventId = "";
+  try {
+    const initRes = await fetch(`${GOOGLE_HF_SPACE_BASE}/gradio_api/call/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "VirtualCellAtHome-HostedBridge/1.0" },
+      body: JSON.stringify({ data: [JSON.stringify(reqPayload)] }),
+    });
+    if (!initRes.ok) {
+      return {
+        status: 503,
+        payload: {
+          error: `Google CellGemma Space returned HTTP ${initRes.status} (ZeroGPU may be busy). Open the standalone demo or queue on volunteer GPUs instead.`,
+          demo_url: GOOGLE_DEMO_URL,
+          fallback_run_url: `/run?cell=A549&q=${encodeURIComponent(drug)}`,
+        },
+      };
+    }
+    const initJson = (await initRes.json()) as { event_id?: string };
+    eventId = String(initJson.event_id || "").trim();
+    if (!eventId) throw new Error("Missing event_id from Gradio Space");
+  } catch (err) {
+    return {
+      status: 503,
+      payload: {
+        error: `Could not reach Google's CellGemma Space (${String(err).slice(0, 120)}). Try the standalone demo or queue on volunteer GPUs.`,
+        demo_url: GOOGLE_DEMO_URL,
+        fallback_run_url: `/run?cell=A549&q=${encodeURIComponent(drug)}`,
+      },
+    };
+  }
+
+  let completeEvt: Record<string, unknown> | null = null;
+  let spaceErr = "";
+  try {
+    const sseRes = await fetch(`${GOOGLE_HF_SPACE_BASE}/gradio_api/call/predict/${encodeURIComponent(eventId)}`, {
+      headers: { Accept: "text/event-stream", "User-Agent": "VirtualCellAtHome-HostedBridge/1.0" },
+    });
+    if (!sseRes.ok || !sseRes.body) {
+      throw new Error(`SSE stream HTTP ${sseRes.status}`);
+    }
+    const text = await sseRes.text();
+    let curEvent = "";
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (line.startsWith("event:")) {
+        curEvent = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        const dataStr = line.slice(5).trim();
+        if (curEvent === "error") {
+          spaceErr = dataStr.slice(0, 220);
+        } else if (curEvent === "complete") {
+          const parsedArr = JSON.parse(dataStr);
+          const inner = Array.isArray(parsedArr) && typeof parsedArr[0] === "string" ? JSON.parse(parsedArr[0]) : parsedArr;
+          if (inner && typeof inner === "object") {
+            completeEvt = inner as Record<string, unknown>;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    return {
+      status: 504,
+      payload: {
+        error: `Hosted Space stream interrupted (${String(err).slice(0, 120)}). Try Google's standalone demo or queue on volunteer GPUs.`,
+        demo_url: GOOGLE_DEMO_URL,
+        fallback_run_url: `/run?cell=A549&q=${encodeURIComponent(drug)}`,
+      },
+    };
+  }
+
+  if (!completeEvt || completeEvt.type === "error" || spaceErr) {
+    return {
+      status: 503,
+      payload: {
+        error: String(completeEvt?.message || spaceErr || "Google's ZeroGPU Space did not return a completed prediction (quota may be busy)."),
+        demo_url: GOOGLE_DEMO_URL,
+        fallback_run_url: `/run?cell=A549&q=${encodeURIComponent(drug)}`,
+      },
+    };
+  }
+
+  const rawText = String(completeEvt.raw_text || "");
+  const entries = parseHostedRawGenes(rawText);
+  if (entries.length === 0) {
+    return {
+      status: 502,
+      payload: {
+        error: "Hosted Space returned zero parseable +/- gene tokens.",
+        demo_url: GOOGLE_DEMO_URL,
+      },
+    };
+  }
+
+  const stage1B64 = packStage1Base64(entries);
+  const nUp = entries.filter((e) => e.direction === "up").length;
+  const nDown = entries.filter((e) => e.direction === "down").length;
+  const packedBytes = Math.ceil((stage1B64.length * 3) / 4);
+  const nowIso = new Date().toISOString();
+  const handle = "google-hf-space";
+  const runtimePrecision = "hosted-zerogpu-1024tok";
+  const stateObj = (completeEvt.state && typeof completeEvt.state === "object") ? (completeEvt.state as Record<string, unknown>) : {};
+  const isTruncated = Boolean(stateObj.is_truncated);
+  const elapsedS = Number(completeEvt.elapsed_s ?? 0);
+
+  const pertObj = {
+    source: "google-cellgemma-hf-space",
+    hosted_space: "google/cellgemma",
+    label: `${drug} (${doseStr} · Hosted ≤${maxTokens} tok)`,
+    drug,
+    drugs: [drug],
+    dose: doseStr,
+    doses: [doseStr],
+    smiles,
+    pubchem_cid: resolved.cid ?? null,
+    depmap_id: "ACH-000681",
+    cellosaur_id: "CVCL_0023",
+    baseline_id: "tahoe-default-a549-v1",
+    baseline_asset: "/assets/data/tahoe_baseline_0.json",
+    baseline_file_sha256: "f464ac8b20936bbfa2eb69bc99cfc00c2fa6740f756052a51f649169db259382",
+    max_new_tokens: maxTokens,
+    temperature: temp,
+    is_truncated: isTruncated,
+    elapsed_s: elapsedS,
+    requested_by: requestedBy,
+  };
+
+  const evaluation = evaluateSingleRunPublish(
+    { worker_handle: handle, gpu_model: String(completeEvt.device || "Google HF ZeroGPU"), model_sha: "google/cellgemma-space", entries },
+    taskId
+  );
+  const attemptId = `hf_${slugifyPart(eventId).slice(0, 24)}`;
+  const ipHash = await hashRequestIp(request);
+  const promptSha256 = await sha256Hex(String(completeEvt.prompt || JSON.stringify(reqPayload)));
+  const publishedR2Key = `published/tahoe/${taskId}.vcah`;
+  const r2Key = `receipts/${taskId}/${handle}.vcah.b64`;
+
+  // Ensure hosted campaign & contributor rows exist (separate from volunteer personal handles)
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO campaigns
+       (id, slug, title, subtitle, description, dataset, perturbation_type, target_tasks, priority, status, created_at)
+       VALUES ('hosted-google-space', 'hosted-google-space', 'Hosted Google CellGemma Space',
+               'No-GPU upstream A549 runs via google-cellgemma.hf.space (<=1,024 tokens)',
+               'On-demand upstream CellGemma A549 predictions fetched from Google''s public ZeroGPU Space and saved under explicit hosted provenance.',
+               'tahoe', 'drug', 500, 40, 'active', ?)`
+    ).bind(nowIso),
+    env.DB.prepare(
+      `INSERT INTO contributors (handle, gpu_model, tasks_submitted, consensus_matches, points, medallion_tier, last_seen_at)
+       VALUES (?, 'Google HF ZeroGPU Space', 0, 0, 0, 'Bronze', ?)
+       ON CONFLICT(handle) DO UPDATE SET last_seen_at = excluded.last_seen_at`
+    ).bind(handle, nowIso),
+  ]);
+
+  const buildHostedBatch = (targetStatus: "published" | "consensus_3"): D1PreparedStatement[] => [
+    env.DB.prepare(
+      `INSERT OR REPLACE INTO tasks
+       (id, campaign_id, status, dataset, cell_context, perturbation_type, perturbation_json, prompt_sha256,
+        r2_consensus_key, top_up_preview, top_down_preview, consensus_stage1_b64, consensus_at, runtime_precision, created_at, updated_at)
+       VALUES (?, 'hosted-google-space', ?, 'tahoe', 'A549', 'drug', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      taskId,
+      targetStatus,
+      JSON.stringify(pertObj),
+      promptSha256,
+      publishedR2Key,
+      JSON.stringify(evaluation.decoded_preview_up),
+      JSON.stringify(evaluation.decoded_preview_down),
+      stage1B64,
+      nowIso,
+      runtimePrecision,
+      nowIso,
+      nowIso
+    ),
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO submissions
+       (task_id, worker_handle, gpu_model, model_sha, r2_receipt_key, n_up, n_down, packed_bytes, stage1_b64, ip_hash, runtime_precision, attempt_id, created_at)
+       VALUES (?, ?, ?, 'google/cellgemma-space', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      taskId,
+      handle,
+      String(completeEvt.device || "Google HF ZeroGPU"),
+      r2Key,
+      nUp,
+      nDown,
+      packedBytes,
+      stage1B64,
+      ipHash,
+      runtimePrecision,
+      attemptId,
+      nowIso
+    ),
+  ];
+
+  try {
+    await env.DB.batch(buildHostedBatch("published"));
+  } catch (err) {
+    if (String(err).includes("CHECK constraint")) {
+      await env.DB.batch(buildHostedBatch("consensus_3"));
+    } else {
+      throw err;
+    }
+  }
+
+  try {
+    const decodedForIndex = decodeStage1Entries(entries);
+    const postings = extractGenePostingsFromDecoded(taskId, decodedForIndex, 200);
+    await upsertGenePostings(env.DB, postings);
+  } catch {
+    // Non-fatal
+  }
+
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      cached: false,
+      task_id: taskId,
+      drug,
+      cell_context: "A549",
+      dose_um: doseNum,
+      max_new_tokens: maxTokens,
+      is_truncated: isTruncated,
+      elapsed_s: elapsedS,
+      n_up: nUp,
+      n_down: nDown,
+      runtime_precision: runtimePrecision,
+      atlas_url: atlasUrl,
+      studio_url: studioUrl,
+      demo_url: GOOGLE_DEMO_URL,
+    },
+  };
+}
 
 async function handleCustomTask(
   env: Env,
@@ -4604,6 +4951,10 @@ export default {
       } else if (method === "POST" && path === "/api/custom-task") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
         const res = await handleCustomTask(env, url.origin, body, cache, ctx);
+        response = jsonResponse(res.payload, res.status);
+      } else if (method === "POST" && path === "/api/hosted-run") {
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const res = await handleHostedSpaceRun(env, url.origin, request, body, cache, ctx);
         response = jsonResponse(res.payload, res.status);
       } else if (method === "POST" && path === "/api/feedback") {
         const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;

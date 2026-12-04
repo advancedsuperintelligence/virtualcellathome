@@ -1276,7 +1276,21 @@ export function renderHomePage(
               <button class="btn btn-primary btn-sm" id="home-hero-copy-prompt" type="button">Copy 10-Sec Agent Prompt</button>
               <a class="btn btn-sm" href="/contribute">GPU Setup &rarr;</a>
               <a class="btn btn-sm" href="/run">Request a Run</a>
+              <button class="btn btn-sm" id="home-hosted-toggle" type="button" aria-expanded="false" aria-controls="home-hosted-drawer" title="Run eligible A549 drugs on Google's public ZeroGPU Space without a local GPU">No GPU? Google Space &#9662;</button>
               <a class="btn btn-sm" href="/map">Live Map</a>
+            </div>
+          </div>
+          <div id="home-hosted-drawer" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:0.82rem;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="muted"><strong>Eligible for instant hosted run:</strong> <code>A549 (Cell #0)</code> &middot; verified drug &amp; dose (<code>0.05&ndash;100 &micro;M</code>) &middot; <code>&le; 1,024 tokens</code> on Google ZeroGPU. <em>(PDAC / A-427 lines or 8K / Speedrun panels use volunteer GPUs.)</em></span>
+              <a href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener" style="font-weight:600;white-space:nowrap;">Open Google&rsquo;s Demo &#8599;</a>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;">
+              <input id="home-hosted-drug" type="text" value="Panobinostat" placeholder="Drug name (e.g. Caffeine, Vorinostat)" style="width:min(100%,210px);min-height:32px;padding:4px 9px;font-size:0.82rem;" />
+              <input id="home-hosted-dose" type="number" step="0.05" min="0.01" max="100" value="0.5" style="width:82px;min-height:32px;padding:4px 8px;font-size:0.82rem;" aria-label="Dose in micromolar" />
+              <span class="mono muted" style="font-size:0.76rem;">&micro;M &middot; A549 Cell #0</span>
+              <button class="btn btn-primary btn-sm" id="home-hosted-run-btn" type="button">Run on Google Space &amp; Save Instantly</button>
+              <span id="home-hosted-status" class="mono muted" style="font-size:0.76rem;"></span>
             </div>
           </div>
         </div>
@@ -1489,6 +1503,44 @@ export function renderHomePage(
         wireCopy("home-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-card-copy-agent-prompt", AGENT_PROMPT, "Copy this prompt for your AI agent:");
         wireCopy("home-copy-site-link", SITE_URL, "Copy VirtualCellAtHome URL:");
+
+        const hostedToggle = document.getElementById("home-hosted-toggle");
+        const hostedDrawer = document.getElementById("home-hosted-drawer");
+        if (hostedToggle && hostedDrawer) {
+          hostedToggle.addEventListener("click", () => {
+            const open = hostedDrawer.style.display === "none";
+            hostedDrawer.style.display = open ? "block" : "none";
+            hostedToggle.setAttribute("aria-expanded", String(open));
+          });
+        }
+        const hostedRunBtn = document.getElementById("home-hosted-run-btn");
+        if (hostedRunBtn) {
+          hostedRunBtn.addEventListener("click", async () => {
+            const drug = (document.getElementById("home-hosted-drug")?.value || "").trim();
+            const dose = Number(document.getElementById("home-hosted-dose")?.value || 0.5);
+            const st = document.getElementById("home-hosted-status");
+            if (!drug) { if (st) st.textContent = "Enter a drug name first."; return; }
+            hostedRunBtn.disabled = true;
+            if (st) st.textContent = "Calling Google CellGemma Space (~10–25s)…";
+            try {
+              const r = await fetch("/api/hosted-run", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ cell_context: "A549", drug, dose, max_new_tokens: 512, temperature: 0.0 }),
+              });
+              const d = await r.json().catch(() => ({}));
+              if (!r.ok || !d.ok) {
+                if (st) st.innerHTML = esc(d.error || ("HTTP " + r.status)) + ' <a href="https://gemma.ai/models/cellgemma/demo/" target="_blank" rel="noopener">Open Google Demo &#8599;</a>';
+              } else {
+                if (st) st.innerHTML = (d.cached ? "Loaded saved hosted receipt" : ("Saved! " + (d.n_up || 0) + " up / " + (d.n_down || 0) + " down in " + (d.elapsed_s || "?") + "s")) + ' &rarr; <a href="' + esc(d.studio_url) + '"><strong>Open in Studio</strong></a> &middot; <a href="' + esc(d.atlas_url) + '">Atlas Receipt</a>';
+              }
+            } catch (err) {
+              if (st) st.textContent = "Network error: " + String(err);
+            } finally {
+              hostedRunBtn.disabled = false;
+            }
+          });
+        }
 
         const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
         fetch("/api/blocks").then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -2295,6 +2347,7 @@ export function renderAtlasPage(
         const key = String(rp || "pytorch-bf16").trim().toLowerCase();
         if (key === "mlx-8bit-ple-safe") return "MLX-8bit PLE-safe";
         if (key === "llamacpp-q8-bf16ffn") return "llama.cpp Q8+bf16";
+        if (key === "hosted-zerogpu-1024tok") return "Google Space (≤1K tok)";
         if (key === "other-unbenchmarked") return "unbenchmarked";
         return "bf16";
       }
