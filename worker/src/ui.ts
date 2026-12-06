@@ -1830,42 +1830,86 @@ export function renderAtlasPage(
     </div>
 
     <!-- Side-by-Side Compare Two Runs Panel -->
-    <div id="compare-panel" class="card" style="display:none;margin-bottom:18px;border-color:rgba(56,189,248,0.42);background:linear-gradient(155deg,rgba(8,18,36,0.96),rgba(6,11,24,0.96));">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+    <div id="compare-panel" class="card" style="display:none;margin-bottom:18px;border-color:rgba(2,132,199,0.45);background:var(--surface-1);">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
         <div>
-          <span class="badge badge-wetlab" style="margin-bottom:6px;">Side-by-Side Compare Two Runs</span>
-          <h2 id="cmp-title" style="margin:0 0 6px;font-size:1.15rem;">Run A vs. Run B</h2>
-          <div id="cmp-subtitle" class="mono muted" style="font-size:0.78rem;"></div>
+          <span class="badge badge-wetlab" style="margin-bottom:6px;">Side-by-Side Gene &amp; Pathway Comparison</span>
+          <h2 id="cmp-title" style="margin:0 0 6px;font-size:1.18rem;">Comparison</h2>
+          <div id="cmp-subtitle" class="muted" style="font-size:0.84rem;line-height:1.45;"></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <span id="cmp-cosine-badge" class="badge" style="font-size:0.84rem;padding:5px 12px;">Pathway Cosine: —</span>
-          <button type="button" class="btn btn-sm" id="btn-cmp-swap">Swap A &harr; B</button>
+          <button type="button" class="btn btn-sm" id="btn-cmp-swap">Swap Left &harr; Right</button>
           <button type="button" class="btn btn-sm btn-primary" id="btn-cmp-export-ipynb">Export Matched Pair (.ipynb)</button>
           <button type="button" class="btn btn-sm" id="btn-cmp-close">Close Compare &times;</button>
         </div>
       </div>
+
+      <!-- Crystal-Clear Identity Cards: Which side is Real Wet Lab vs. AI Prediction -->
+      <div class="grid grid-2" style="gap:10px;margin-bottom:14px;">
+        <div id="cmp-card-a" class="card" style="padding:11px 14px;background:var(--surface-2);border-left:4px solid var(--cyan);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span id="cmp-badge-a" class="badge badge-consensus">SIDE A</span>
+            <span class="mono muted" style="font-size:0.72rem;">Blue bars &middot; Left column</span>
+          </div>
+          <div id="cmp-card-a-title" style="font-weight:700;font-size:0.96rem;margin-top:5px;">&mdash;</div>
+          <div id="cmp-card-a-desc" class="muted" style="font-size:0.79rem;margin-top:2px;">&mdash;</div>
+        </div>
+        <div id="cmp-card-b" class="card" style="padding:11px 14px;background:var(--surface-2);border-left:4px solid var(--amber);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span id="cmp-badge-b" class="badge badge-wetlab">SIDE B</span>
+            <span class="mono muted" style="font-size:0.72rem;">Amber bars &middot; Right column</span>
+          </div>
+          <div id="cmp-card-b-title" style="font-weight:700;font-size:0.96rem;margin-top:5px;">&mdash;</div>
+          <div id="cmp-card-b-desc" class="muted" style="font-size:0.79rem;margin-top:2px;">&mdash;</div>
+        </div>
+      </div>
+
+      <div id="cmp-plain-verdict" class="callout-box" style="margin:0 0 14px;font-size:0.84rem;"></div>
+
       <div style="overflow-x:auto;margin-bottom:16px;">
         <table>
           <thead>
             <tr>
               <th>12-Gauge Biological Pathway</th>
-              <th style="text-align:right;color:var(--cyan);" id="cmp-col-a">Run A</th>
-              <th style="text-align:right;color:var(--amber);" id="cmp-col-b">Run B</th>
-              <th style="text-align:right;">Delta (B &minus; A)</th>
-              <th style="min-width:170px;">Dual Bar Overlay (<span style="color:#38bdf8;">A</span> / <span style="color:#fbbf24;">B</span>)</th>
+              <th style="text-align:right;color:var(--cyan);" id="cmp-col-a">Side A</th>
+              <th style="text-align:right;color:var(--amber);" id="cmp-col-b">Side B</th>
+              <th style="text-align:right;" id="cmp-col-delta">Difference</th>
+              <th style="min-width:170px;" id="cmp-col-bars">Side-by-Side Bars</th>
             </tr>
           </thead>
           <tbody id="cmp-pathway-tbody"></tbody>
         </table>
       </div>
-      <div class="grid grid-2">
-        <div class="card" style="background:rgba(4,8,18,0.72);border-color:rgba(52,211,153,0.28);">
-          <h3 style="margin:0 0 8px;font-size:0.95rem;color:var(--emerald);">Shared Movers (Same Direction in A &amp; B)</h3>
+      <div class="grid grid-2" style="margin-bottom:14px;">
+        <div class="card" style="background:var(--surface-2);border-color:rgba(5,150,105,0.35);">
+          <h3 id="cmp-shared-heading" style="margin:0 0 8px;font-size:0.95rem;color:var(--emerald);">Shared Movers &mdash; Genes Agreeing (Same Direction)</h3>
           <div id="cmp-shared-movers" class="mover-list"></div>
         </div>
-        <div class="card" style="background:rgba(4,8,18,0.72);border-color:rgba(251,191,36,0.32);">
-          <h3 style="margin:0 0 8px;font-size:0.95rem;color:var(--amber);">Opposite Movers (Divergent Direction in A vs. B)</h3>
+        <div class="card" style="background:var(--surface-2);border-color:rgba(217,119,6,0.38);">
+          <h3 id="cmp-opposite-heading" style="margin:0 0 8px;font-size:0.95rem;color:var(--amber);">Opposite Movers &mdash; Genes Disagreeing (Opposite Direction)</h3>
           <div id="cmp-opposite-movers" class="mover-list"></div>
+        </div>
+      </div>
+
+      <!-- Direct Gene-by-Gene Comparison Scorecard -->
+      <div class="card" style="background:var(--surface-2);padding:12px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h3 style="margin:0;font-size:0.95rem;">Gene-by-Gene Comparison Table (Top Overlapping Genes)</h3>
+          <span class="mono muted" style="font-size:0.74rem;">Click any gene to open its NIH/NCBI plain-English summary</span>
+        </div>
+        <div style="overflow-x:auto;max-height:320px;overflow-y:auto;">
+          <table style="margin:0;font-size:0.82rem;">
+            <thead>
+              <tr>
+                <th>Gene</th>
+                <th style="text-align:right;color:var(--cyan);" id="cmp-gene-col-a">Side A</th>
+                <th style="text-align:right;color:var(--amber);" id="cmp-gene-col-b">Side B</th>
+                <th>Agreement</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-gene-tbody"></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -1909,19 +1953,19 @@ export function renderAtlasPage(
       </div>
 
       <!-- 12-Gauge Biological Pathway Fingerprint Dashboard -->
-      <div class="card" style="background:rgba(4,8,18,0.68);margin-bottom:18px;border-color:rgba(56,189,248,0.22);">
+      <div class="card" style="background:var(--surface-2);margin-bottom:18px;border-color:rgba(2,132,199,0.25);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <h3 style="margin:0;font-size:1.05rem;">12-Gauge Biological Pathway Fingerprint</h3>
           <span class="mono muted" style="font-size:0.76rem;">-100 (Suppressed) &larr; 0 &rarr; +100 (Activated) &middot; Click any gene for NIH summary</span>
         </div>
-        <p id="pathway-summary" style="margin:0 0 14px;color:#e2e8f0;font-size:0.92rem;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.25);padding:9px 12px;border-radius:9px;">
+        <p id="pathway-summary" style="margin:0 0 14px;color:var(--text);font-size:0.92rem;background:rgba(16,185,129,0.10);border:1px solid rgba(5,150,105,0.28);padding:9px 12px;border-radius:9px;">
           Select a perturbation to compute its 12-gauge biological fingerprint.
         </p>
         <div id="pathway-gauges" class="gauge-grid"></div>
       </div>
 
       <!-- Closest Drug Twins (Cosine Similarity) -->
-      <div id="drug-twins-section" class="card" style="background:rgba(4,8,18,0.68);margin-bottom:18px;">
+      <div id="drug-twins-section" class="card" style="background:var(--surface-2);margin-bottom:18px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <h3 style="margin:0;font-size:1rem;">Closest Drug Twins (12-Gauge Cosine Similarity)</h3>
           <span class="mono muted" style="font-size:0.75rem;">Cross-atlas similarity across both Wet-Lab Ground Truth &amp; In Silico predictions</span>
@@ -1939,16 +1983,16 @@ export function renderAtlasPage(
           </div>
           <button type="button" class="btn btn-sm" id="ge-close">Close &times;</button>
         </div>
-        <p id="ge-summary" style="margin:8px 0 12px;color:#cbd5e1;font-size:0.88rem;"></p>
+        <p id="ge-summary" style="margin:8px 0 12px;color:var(--text-2);font-size:0.88rem;"></p>
         <div id="ge-links" class="btn-row"></div>
       </div>
 
       <div class="grid grid-2" style="margin-bottom:18px;">
-        <div class="card" style="background:rgba(4,8,18,0.7);">
+        <div class="card" style="background:var(--surface-2);">
           <h3 style="font-size:1rem;color:var(--emerald);">Top Upregulated Genes (<span id="chart-up-metric">${tip("Predicted LFC", TIPS.LFC, true)}</span>)</h3>
           <div id="chart-up"></div>
         </div>
-        <div class="card" style="background:rgba(4,8,18,0.7);">
+        <div class="card" style="background:var(--surface-2);">
           <h3 style="font-size:1rem;color:var(--rose);">Top Downregulated Genes (<span id="chart-down-metric">${tip("Predicted LFC", TIPS.LFC, true)}</span>)</h3>
           <div id="chart-down"></div>
         </div>
@@ -2811,19 +2855,59 @@ export function renderAtlasPage(
         }
 
         panel.style.display = "block";
-        const tierLabel = (t) =>
-          t.source_tier === "wet_lab_ground_truth"
-            ? "Wet-Lab Ground Truth"
-            : (t.source_tier === "fast_logit_screen" ? "Fast Logit Screen · 2-Step" : "Full Stage 1+2 CellGemma");
+        const describeRole = (t) => {
+          if (t.source_tier === "wet_lab_ground_truth") {
+            return {
+              short: "Real Lab",
+              badge: "REAL WET-LAB DATA (Measured in Living Cells)",
+              badgeCls: "badge-wetlab",
+              desc: "Physically measured laboratory gene-expression experiment (" + (t.source_paper || "Tahoe-100M") + ") in " + t.cell_context + ".",
+              units: "Measured LFC",
+            };
+          }
+          if (t.source_tier === "fast_logit_screen") {
+            return {
+              short: "Quick AI",
+              badge: "AI PREDICTION (Quick 2-Step Speedrun)",
+              badgeCls: "badge-baseline",
+              desc: "In-silico 2-step CellGemma logit prediction in " + t.cell_context + " (fast screening score, not lab measurement).",
+              units: "AI Logit Score",
+            };
+          }
+          return {
+            short: "Deep AI",
+            badge: "AI PREDICTION (Deep 8,192-Token Checkup)",
+            badgeCls: "badge-consensus",
+            desc: "In-silico full CellGemma prediction decoded through Google\u2019s ExpressionDecoder in " + t.cell_context + ".",
+            units: "AI Predicted LFC",
+          };
+        };
+        const roleA = describeRole(currentTask);
+        const roleB = describeRole(taskB);
+        const tagA = roleA.short === roleB.short ? (roleA.short + " A") : roleA.short;
+        const tagB = roleA.short === roleB.short ? (roleB.short + " B") : roleB.short;
+
         el("cmp-title").innerHTML =
-          '<span style="color:var(--cyan);">A: ' + esc(currentTask.label) + '</span>' +
+          '<span style="color:var(--cyan);">' + esc(tagA) + ': ' + esc(currentTask.label) + '</span>' +
           ' <span class="muted" style="font-weight:400;">vs.</span> ' +
-          '<span style="color:var(--amber);">B: ' + esc(taskB.label) + '</span>';
+          '<span style="color:var(--amber);">' + esc(tagB) + ': ' + esc(taskB.label) + '</span>';
         el("cmp-subtitle").textContent =
-          "Run A [" + tierLabel(currentTask) + " · " + currentTask.dataset + "/" + currentTask.cell_context + "]  vs.  " +
-          "Run B [" + tierLabel(taskB) + " · " + taskB.dataset + "/" + taskB.cell_context + "]";
-        el("cmp-col-a").textContent = "Run A (" + currentTask.cell_context + ")";
-        el("cmp-col-b").textContent = "Run B (" + taskB.cell_context + ")";
+          "Compare left (" + tagA + " · " + currentTask.cell_context + ") directly against right (" + tagB + " · " + taskB.cell_context + ") across 12 biological pathways and individual overlapping genes.";
+
+        if (el("cmp-badge-a")) { el("cmp-badge-a").className = "badge " + roleA.badgeCls; el("cmp-badge-a").textContent = roleA.badge; }
+        if (el("cmp-card-a-title")) el("cmp-card-a-title").textContent = currentTask.label + " (" + currentTask.cell_context + ")";
+        if (el("cmp-card-a-desc")) el("cmp-card-a-desc").textContent = roleA.desc;
+
+        if (el("cmp-badge-b")) { el("cmp-badge-b").className = "badge " + roleB.badgeCls; el("cmp-badge-b").textContent = roleB.badge; }
+        if (el("cmp-card-b-title")) el("cmp-card-b-title").textContent = taskB.label + " (" + taskB.cell_context + ")";
+        if (el("cmp-card-b-desc")) el("cmp-card-b-desc").textContent = roleB.desc;
+
+        el("cmp-col-a").textContent = tagA + " (" + currentTask.cell_context + ")";
+        el("cmp-col-b").textContent = tagB + " (" + taskB.cell_context + ")";
+        if (el("cmp-col-delta")) el("cmp-col-delta").textContent = "Diff (" + tagB + " \u2212 " + tagA + ")";
+        if (el("cmp-col-bars")) el("cmp-col-bars").innerHTML = 'Bars (<span style="color:var(--cyan);font-weight:700;">Top = ' + esc(tagA) + '</span> &middot; <span style="color:var(--amber);font-weight:700;">Bottom = ' + esc(tagB) + '</span>)';
+        if (el("cmp-gene-col-a")) el("cmp-gene-col-a").textContent = tagA + " (" + roleA.units + ")";
+        if (el("cmp-gene-col-b")) el("cmp-gene-col-b").textContent = tagB + " (" + roleB.units + ")";
 
         const [resA, resB] = await Promise.all([ensureTaskDecoded(currentTask), ensureTaskDecoded(taskB)]);
         const fpA = fingerprintCache.get(currentTask.id);
@@ -2838,7 +2922,7 @@ export function renderAtlasPage(
           const badge = el("cmp-cosine-badge");
           badge.style.color = cosColor;
           badge.style.borderColor = cosColor;
-          badge.textContent = "Pathway Cosine Similarity: " + pct + "% match (cos " + cos.toFixed(2) + ")";
+          badge.textContent = "Pathway Agreement: " + pct + "% (cos " + cos.toFixed(2) + ")";
 
           el("cmp-pathway-tbody").innerHTML = fpA.gauges.map((gA, idx) => {
             const gB = fpB.gauges[idx];
@@ -2856,21 +2940,21 @@ export function renderAtlasPage(
             const dColor = Math.abs(delta) < 5 ? "var(--muted)" : (delta > 0 ? "var(--emerald)" : "var(--rose)");
             return '<tr>' +
               '<td><span class="tip" tabindex="0" data-tip="' + esc(gA.description) + '"><strong>' + esc(gA.name) + '</strong></span></td>' +
-              '<td class="mono" style="text-align:right;color:var(--cyan);">' + (sA > 0 ? "+" : "") + sA.toFixed(1) + '</td>' +
-              '<td class="mono" style="text-align:right;color:var(--amber);">' + (sB > 0 ? "+" : "") + sB.toFixed(1) + '</td>' +
+              '<td class="mono" style="text-align:right;color:var(--cyan);font-weight:600;">' + (sA > 0 ? "+" : "") + sA.toFixed(1) + '</td>' +
+              '<td class="mono" style="text-align:right;color:var(--amber);font-weight:600;">' + (sB > 0 ? "+" : "") + sB.toFixed(1) + '</td>' +
               '<td class="mono" style="text-align:right;font-weight:700;color:' + dColor + ';">' + (delta > 0 ? "+" : "") + delta.toFixed(1) + '</td>' +
               '<td><div class="cmp-dual-wrap">' +
-                '<div class="cmp-dual-track" title="Run A: ' + sA.toFixed(1) + '"><div class="gauge-center"></div>' + barA + '</div>' +
-                '<div class="cmp-dual-track" title="Run B: ' + sB.toFixed(1) + '"><div class="gauge-center"></div>' + barB + '</div>' +
+                '<div class="cmp-dual-track" title="' + esc(tagA) + ': ' + sA.toFixed(1) + '"><div class="gauge-center"></div>' + barA + '</div>' +
+                '<div class="cmp-dual-track" title="' + esc(tagB) + ': ' + sB.toFixed(1) + '"><div class="gauge-center"></div>' + barB + '</div>' +
               '</div></td>' +
             '</tr>';
           }).join("");
         } else {
-          el("cmp-cosine-badge").textContent = "Pathway Cosine: N/A";
+          el("cmp-cosine-badge").textContent = "Pathway Agreement: N/A";
           el("cmp-pathway-tbody").innerHTML = '<tr><td colspan="5" class="muted">Pathway scores unavailable for one of the selected runs.</td></tr>';
         }
 
-        // Compute Shared vs. Opposite Movers across all available genes in Run A & Run B (last-write-wins)
+        // Compute Shared vs. Opposite Movers across all available genes in Side A & Side B (last-write-wins)
         const mapA = new Map();
         for (const r of (resA.all_rows || resA.rows || [])) {
           if (!r || !r.gene) continue;
@@ -2890,13 +2974,29 @@ export function renderAtlasPage(
           if (!a) continue;
           const lfcB = b.lfc;
           if (a.lfc * lfcB > 0) {
-            shared.push({ gene: a.gene, lfcA: a.lfc, lfcB, rankScore: Math.abs(a.lfc) + Math.abs(lfcB) });
+            shared.push({ gene: a.gene, lfcA: a.lfc, lfcB, same: true, rankScore: Math.abs(a.lfc) + Math.abs(lfcB) });
           } else if (a.lfc * lfcB < 0) {
-            opposite.push({ gene: a.gene, lfcA: a.lfc, lfcB, rankScore: Math.abs(lfcB - a.lfc) });
+            opposite.push({ gene: a.gene, lfcA: a.lfc, lfcB, same: false, rankScore: Math.abs(lfcB - a.lfc) });
           }
         }
         shared.sort((x, y) => y.rankScore - x.rankScore);
         opposite.sort((x, y) => y.rankScore - x.rankScore);
+
+        if (el("cmp-shared-heading")) el("cmp-shared-heading").textContent = "Genes Agreeing (" + shared.length + " moving the SAME way in " + tagA + " & " + tagB + ")";
+        if (el("cmp-opposite-heading")) el("cmp-opposite-heading").textContent = "Genes Disagreeing (" + opposite.length + " moving OPPOSITE ways in " + tagA + " vs. " + tagB + ")";
+
+        if (el("cmp-plain-verdict")) {
+          const overlapTotal = shared.length + opposite.length;
+          const agreePct = overlapTotal > 0 ? Math.round((100 * shared.length) / overlapTotal) : null;
+          el("cmp-plain-verdict").innerHTML =
+            '<strong>Plain-English Summary:</strong> Across <strong>' + overlapTotal + '</strong> overlapping genes reported in both ' +
+            '<strong style="color:var(--cyan);">' + esc(tagA) + '</strong> (' + esc(currentTask.label) + ') and ' +
+            '<strong style="color:var(--amber);">' + esc(tagB) + '</strong> (' + esc(taskB.label) + '), ' +
+            '<strong>' + shared.length + '</strong> moved in the <strong style="color:var(--emerald);">same direction</strong> and ' +
+            '<strong>' + opposite.length + '</strong> moved in <strong style="color:var(--rose);">opposite directions</strong>' +
+            (agreePct !== null ? (' (' + agreePct + '% directional agreement). ') : '. ') +
+            'Note: pay attention to dose differences (e.g., 5 &micro;M vs. 0.05 &micro;M) when comparing AI predictions to real wet-lab profiles.';
+        }
 
         const fmtLfc = (v) => (v >= 0 ? "+" : "") + v.toFixed(2);
         const renderMovers = (list, cls, emptyMsg) => {
@@ -2904,8 +3004,8 @@ export function renderAtlasPage(
           return list.slice(0, 12).map(m =>
             '<button type="button" class="mover-chip ' + cls + '" data-gene="' + esc(m.gene) + '">' +
               '<strong>' + esc(m.gene) + '</strong>' +
-              '<span style="color:var(--cyan);">A:' + fmtLfc(m.lfcA) + '</span>' +
-              '<span style="color:var(--amber);">B:' + fmtLfc(m.lfcB) + '</span>' +
+              '<span style="color:var(--cyan);">' + esc(tagA) + ':' + fmtLfc(m.lfcA) + '</span>' +
+              '<span style="color:var(--amber);">' + esc(tagB) + ':' + fmtLfc(m.lfcB) + '</span>' +
             '</button>'
           ).join("");
         };
@@ -2920,6 +3020,29 @@ export function renderAtlasPage(
           "mover-opposite",
           "No overlapping genes moving in opposite directions across these two profiles."
         );
+
+        const geneTbody = el("cmp-gene-tbody");
+        if (geneTbody) {
+          const mergedGenes = [...shared, ...opposite].sort((x, y) => y.rankScore - x.rankScore).slice(0, 40);
+          if (!mergedGenes.length) {
+            geneTbody.innerHTML = '<tr><td colspan="4" class="muted" style="text-align:center;padding:14px;">No overlapping genes appeared in both top-gene lists.</td></tr>';
+          } else {
+            geneTbody.innerHTML = mergedGenes.map(m =>
+              '<tr class="clickable-row" data-gene="' + esc(m.gene) + '" style="cursor:pointer;">' +
+                '<td><strong>' + esc(m.gene) + '</strong></td>' +
+                '<td class="mono" style="text-align:right;color:var(--cyan);font-weight:600;">' + fmtLfc(m.lfcA) + '</td>' +
+                '<td class="mono" style="text-align:right;color:var(--amber);font-weight:600;">' + fmtLfc(m.lfcB) + '</td>' +
+                '<td>' + (m.same
+                  ? '<span class="badge badge-consensus" style="font-size:0.72rem;">&#10003; Same direction (' + (m.lfcA > 0 ? 'Both UP' : 'Both DOWN') + ')</span>'
+                  : '<span class="badge badge-baseline" style="font-size:0.72rem;">&#10007; Opposite (' + esc(tagA) + ' ' + (m.lfcA > 0 ? 'UP' : 'DOWN') + ' vs ' + esc(tagB) + ' ' + (m.lfcB > 0 ? 'UP' : 'DOWN') + ')</span>') +
+                '</td>' +
+              '</tr>'
+            ).join("");
+            geneTbody.querySelectorAll("tr[data-gene]").forEach(tr => {
+              tr.addEventListener("click", () => openGeneExplainer(tr.getAttribute("data-gene")));
+            });
+          }
+        }
         lastComparePair = {
           taskA: currentTask,
           taskB,
