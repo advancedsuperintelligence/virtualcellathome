@@ -13,6 +13,7 @@ import { renderCoopMapContent } from "./map";
 import { renderDiOmicsBenchmarkContent } from "./di_omics";
 import { renderStudioContent } from "./studio";
 import { renderDeskContent } from "./desk";
+import { renderResultsContent } from "./results";
 
 export interface CampaignRow {
   id: string;
@@ -894,7 +895,7 @@ label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 
 
 /* ---------- New homepage primitives ---------- */
 .stat-strip {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden;
   background: rgba(10, 14, 24, 0.6); margin-top: 10px;
 }
@@ -1078,7 +1079,7 @@ export function buildDefaultAgentPrompt(apiUrl = PUBLIC_API_URL): string {
 export function renderPage(opts: {
   title: string;
   exactTitle?: boolean;
-  activeNav: "home" | "desk" | "map" | "studio" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
+  activeNav: "home" | "results" | "desk" | "map" | "studio" | "run" | "atlas" | "findings" | "coverage" | "gene" | "drug" | "bounties" | "contribute" | "guide" | "profile" | "feedback";
   openboundsUrl?: string;
   bodyHtml: string;
   extraHead?: string;
@@ -1112,16 +1113,17 @@ export function renderPage(opts: {
       </div>
       <details class="nav-toggle"><summary aria-label="Toggle navigation">Menu</summary></details>
       <nav class="nav" aria-label="Primary">
+        ${navItem("/results", "All Results", "results")}
         ${navItem("/desk", "Problem Desk", "desk")}
         ${navItem("/map", "Co-op Map", "map")}
         ${navItem("/studio", "Cell Studio", "studio")}
         ${navItem("/atlas", "Atlas", "atlas")}
         ${navItem("/findings", "Findings", "findings")}
-        ${navItem("/guide", "Guide", "guide")}
         <details class="nav-more">
           <summary>More</summary>
           <div class="nav-menu">
             <div class="nav-menu-label">Explore data</div>
+            ${navItem("/guide", "How it works (Guide)", "guide")}
             ${navItem("/coverage", "Coverage &amp; gaps", "coverage")}
             ${navItem("/gene", "Gene search", "gene")}
             ${navItem("/pdac", "PDAC benchmark panel", "findings")}
@@ -1155,6 +1157,7 @@ export function renderPage(opts: {
       <div>
         <h4>Explore</h4>
         <ul>
+          <li><a href="/results">All Results Explorer</a></li>
           <li><a href="/map">Co-op Map</a></li>
           <li><a href="/studio">Cell Studio</a></li>
           <li><a href="/atlas">Atlas</a></li>
@@ -1278,6 +1281,11 @@ export function renderHomePage(
               <div class="stat-val" id="home-hero-screens">&mdash;</div>
               <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">5 cancer types &middot; 3 doses</div>
             </div>
+            <div class="hero-stat-tile" tabindex="0" data-stat-key="scores">
+              <div class="stat-label">Gene-drug scores</div>
+              <div class="stat-val" id="home-hero-gene-evals">&mdash;</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">19,881 genes per Speedrun</div>
+            </div>
             <div class="hero-stat-tile" tabindex="0" data-stat-key="panels">
               <div class="stat-label">Full drug sets finished</div>
               <div class="stat-val" id="home-hero-panels">&mdash;</div>
@@ -1300,7 +1308,7 @@ export function renderHomePage(
             </div>
           </div>
           <div class="hero-stat-explain" id="home-stat-explain" role="status" aria-live="polite">
-            <span class="stat-exp-body">Hover or focus any number above to see how our quick scans, deep AI checks, real lab results, and FDA safety profiles fit together.</span>
+            <span class="stat-exp-body">Hover any number above to see what it measures &mdash; or <a href="/results"><strong>search &amp; filter all 10,900+ results by certainty &rarr;</strong></a></span>
           </div>
         </div>
         <div class="card" style="padding:7px 13px;border-color:rgba(14,165,233,0.28);background:var(--surface-1);">
@@ -1310,9 +1318,10 @@ export function renderHomePage(
               <span class="muted">Have a gaming PC or AI agent? Donate idle graphics-card time in 10 seconds &mdash; or try Google&rsquo;s free cloud GPU with no hardware.</span>
             </div>
             <div class="btn-row" style="margin:0;">
-              <button class="btn btn-primary btn-sm" id="home-hero-copy-prompt" type="button">Copy 10-Sec Agent Prompt</button>
+              <a class="btn btn-primary btn-sm" href="/results">Search All Results &rarr;</a>
+              <button class="btn btn-sm" id="home-hero-copy-prompt" type="button">Copy 10-Sec Agent Prompt</button>
               <a class="btn btn-sm" href="/desk">Problem Desk</a>
-              <a class="btn btn-sm" href="/contribute">GPU Setup &rarr;</a>
+              <a class="btn btn-sm" href="/contribute">GPU Setup</a>
               <a class="btn btn-sm" href="/run">Request a Run</a>
               <button class="btn btn-sm" id="home-hosted-toggle" type="button" aria-expanded="false" aria-controls="home-hosted-drawer" title="Run eligible A549 drugs on Google's public ZeroGPU Space without a local GPU">No GPU? Google Space &#9662;</button>
               <a class="btn btn-sm" href="/map">Live Map</a>
@@ -1517,6 +1526,7 @@ export function renderHomePage(
 
         const STAT_DOCS = {
           fast: ["Quick AI drug tests (Tier 1 Speedrun)", "A fast 1-second scan per medicine that checks how CellGemma thinks 5 cancer cell lines react across 3 doses (0.05, 0.5, 5 \u00b5M) \u2014 about 200\u00d7 faster than a full run, built to spot promising leads quickly."],
+          scores: ["Gene-drug scores evaluated (Speedrun scale)", "Every 2-step Speedrun scores all 19,881 human genes in one forward pass (live total = Quick AI drug tests \u00d7 19,881, over 112M evaluations so far), saving the Top 50 UP, Top 50 DOWN, and key pathway marker scores (~846,000+ stored scores) in our searchable database."],
           panels: ["Full drug sets finished (448-compound cohorts)", "Complete sets of 448 approved medicines tested on the exact same cancer cell type and dose, so scientists can compare every drug side-by-side fairly."],
           full8k: ["Deep AI simulations (Tier 2 \u00b7 Full 8K decoder)", "Detailed full-model CellGemma checkups (up to 8,192 tokens) run through Google\u2019s official ExpressionDecoder to estimate how strongly each individual gene turns up or down."],
           wetlab: ["Real lab results linked (Tier 3 \u00b7 Wet-lab guardrails)", "2,679 unique wet-lab perturbations across 5 public atlases (Tahoe-100M, Replogle-Nadig, sci-Plex 3, Parse 10M, Dong) linked free under CC0-1.0 so we check AI predictions against reality and never waste volunteer GPUs re-running already-measured science."],
@@ -1582,9 +1592,15 @@ export function renderHomePage(
         const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
         fetch("/api/blocks").then((r) => (r.ok ? r.json() : null)).then((d) => {
           if (d && d.summary) {
-            const totalStr = Number(d.summary.total_screen_entries || 0).toLocaleString("en-US");
+            const rawCount = Number(d.summary.total_screen_entries || 0);
+            const totalStr = rawCount.toLocaleString("en-US");
             if (document.getElementById("home-stat-screens")) document.getElementById("home-stat-screens").textContent = totalStr;
             if (document.getElementById("home-hero-screens")) document.getElementById("home-hero-screens").textContent = totalStr;
+            const geneEl = document.getElementById("home-hero-gene-evals");
+            if (geneEl) {
+              const totalGenes = rawCount * 19881;
+              geneEl.textContent = totalGenes >= 1e6 ? ((totalGenes / 1e6).toFixed(1) + "M") : totalGenes.toLocaleString("en-US");
+            }
           }
         }).catch(() => {});
         fetch("/api/bounties").then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -1617,34 +1633,75 @@ export function renderHomePage(
           const box = document.getElementById("home-campaigns");
           if (box) box.innerHTML = '<div class="muted" style="padding:16px 0;">Campaign feed unavailable &mdash; <a href="/map">open the map</a>.</div>';
         });
-        fetch("/api/screens?limit=15").then((r) => (r.ok ? r.json() : null)).then((d) => {
+        Promise.all([
+          fetch("/api/atlas?limit=15").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch("/api/screens?limit=15").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]).then(([atlasRes, scrRes]) => {
           const tbody = document.getElementById("home-latest-activity");
           if (!tbody) return;
-          const items = (d && (d.entries || d.screens)) || [];
-          if (!items.length) {
-            tbody.innerHTML = '<tr><td colspan="5" class="muted">No recent volunteer screens recorded yet &mdash; <a href="/contribute">be the first to contribute</a>.</td></tr>';
-            return;
-          }
-          tbody.innerHTML = items.map((e) => {
+          const combined = [];
+          ((atlasRes && atlasRes.tasks) || []).forEach((t) => {
+            const pert = t.perturbation || {};
+            const drugs = Array.isArray(pert.drugs) ? pert.drugs : (pert.drug ? [pert.drug] : []);
+            const drugName = drugs.length ? drugs.join(" + ") : (t.label || t.id);
+            const cell = String(t.cell_context || t.dataset || "A549");
+            const dose = Array.isArray(pert.doses) && pert.doses.length ? pert.doses.join(" + ") : (pert.dose || pert.concentration || "");
+            const isHosted = t.runtime_precision === "hosted-zerogpu-1024tok";
+            const handle = isHosted ? "google-space" : String(t.worker_handle || "volunteer");
+            combined.push({
+              tsRaw: String(t.consensus_at || t.created_at || ""),
+              handle,
+              isHosted,
+              badgeHtml: isHosted
+                ? '<span class="badge badge-wetlab">Cloud Space</span>'
+                : '<span class="badge badge-consensus">Deep AI 8K</span>',
+              drugName,
+              cell,
+              dose,
+              recUrl: "/atlas?task=" + encodeURIComponent(t.id),
+              studioUrl: drugs.length ? ("/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drugs[0]) + "&tier=full") : "",
+            });
+          });
+          ((scrRes && (scrRes.entries || scrRes.screens)) || []).forEach((e) => {
             const handle = String(e.worker_handle || "volunteer");
-            const drug = String(e.drug_name || e.pubchem_cid || "Compound");
+            const drugName = String(e.drug_name || e.pubchem_cid || "Compound");
             const cell = String(e.cell_name || e.cell_depmap_id || "Cell");
             const dose = e.dose_um != null ? (String(e.dose_um) + " \u00b5M") : "";
             const key = String(e.exp_key || "");
-            const recUrl = key ? ("/screen/" + encodeURIComponent(key)) : "/map";
-            const studioUrl = "/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drug) + (e.dose_um != null ? ("&dose=" + encodeURIComponent(e.dose_um)) : "");
-            const ts = e.created_at ? String(e.created_at).replace("T", " ").slice(0, 16) + " UTC" : "—";
+            combined.push({
+              tsRaw: String(e.created_at || ""),
+              handle,
+              isHosted: false,
+              badgeHtml: '<span class="badge badge-baseline">Speedrun</span>',
+              drugName,
+              cell,
+              dose,
+              recUrl: key ? ("/screen/" + encodeURIComponent(key)) : "/map",
+              studioUrl: "/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drugName) + (e.dose_um != null ? ("&dose=" + encodeURIComponent(e.dose_um)) : ""),
+            });
+          });
+          combined.sort((a, b) => b.tsRaw.localeCompare(a.tsRaw));
+          const items = combined.slice(0, 15);
+          if (!items.length) {
+            tbody.innerHTML = '<tr><td colspan="5" class="muted">No recent volunteer runs recorded yet &mdash; <a href="/contribute">be the first to contribute</a>.</td></tr>';
+            return;
+          }
+          tbody.innerHTML = items.map((e) => {
+            const ts = e.tsRaw ? e.tsRaw.replace("T", " ").slice(0, 16) + " UTC" : "—";
+            const who = e.isHosted
+              ? '<span class="mono muted">@google-space</span>'
+              : '<a class="mono" href="/a/' + encodeURIComponent(e.handle) + '">@' + esc(e.handle) + '</a>';
             return '<tr>' +
-              '<td><a class="mono" href="/a/' + encodeURIComponent(handle) + '">@' + esc(handle) + '</a></td>' +
-              '<td><span class="badge badge-baseline">Speedrun</span></td>' +
-              '<td><a href="' + recUrl + '"><strong>' + esc(drug) + '</strong></a> &middot; <a href="' + studioUrl + '" style="font-size:0.78rem;">Studio</a></td>' +
-              '<td class="mono">' + esc(cell) + (dose ? (' &middot; ' + esc(dose)) : '') + '</td>' +
+              '<td>' + who + '</td>' +
+              '<td>' + e.badgeHtml + '</td>' +
+              '<td><a href="' + e.recUrl + '"><strong>' + esc(e.drugName) + '</strong></a>' + (e.studioUrl ? (' &middot; <a href="' + e.studioUrl + '" style="font-size:0.78rem;">Studio</a>') : '') + '</td>' +
+              '<td class="mono">' + esc(e.cell) + (e.dose ? (' &middot; ' + esc(e.dose)) : '') + '</td>' +
               '<td class="mono muted" style="font-size:0.78rem;">' + esc(ts) + '</td>' +
             '</tr>';
           }).join("");
         }).catch(() => {
           const tbody = document.getElementById("home-latest-activity");
-          if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="muted">Live activity feed unavailable &mdash; <a href="/atlas">open the Atlas</a>.</td></tr>';
+          if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="muted">Live activity feed unavailable &mdash; <a href="/results">open All Results</a>.</td></tr>';
         });
       })();
     </script>
@@ -6062,4 +6119,8 @@ export function renderStudioPage(openboundsUrl = ""): string {
 
 export function renderDeskPage(openboundsUrl = "", apiUrl = PUBLIC_API_URL): string {
   return renderPage({ title: "Open Biology Problem Desk", activeNav: "desk", openboundsUrl, bodyHtml: renderDeskContent(apiUrl) });
+}
+
+export function renderResultsPage(openboundsUrl = ""): string {
+  return renderPage({ title: "All Results — Search by Certainty", activeNav: "results", openboundsUrl, bodyHtml: renderResultsContent() });
 }

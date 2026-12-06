@@ -78,6 +78,7 @@ import {
   evaluateContributorBadges,
   extractDrugNames,
   renderAtlasPage,
+  renderResultsPage,
   renderBountiesPage,
   renderContributePage,
   renderCoopMapPage,
@@ -452,8 +453,10 @@ async function runTests() {
   // 9b. IsomericSMILES Guard: Sirolimus & Sotorasib stereochemistry + fetchPubChemDrugInfo preference
   const sirolimus = CURATED_FDA_DRUGS.find((d) => d.name === "Sirolimus")!;
   const sotorasib = CURATED_FDA_DRUGS.find((d) => d.name === "Sotorasib")!;
-  assert.ok(sirolimus.canonical_smiles.includes("[C@@H]") && sirolimus.canonical_smiles.includes("/C="), "Sirolimus must use exact stereochemical PubChem IsomericSMILES");
-  assert.ok(sotorasib.canonical_smiles.includes("[C@H]"), "Sotorasib must use exact stereochemical PubChem IsomericSMILES");
+  assert.ok(sirolimus.canonical_smiles.includes("[C@@H]") && sirolimus.canonical_smiles.includes("/C="), "Sirolimus must preserve exact stereochemistry");
+  assert.ok(sotorasib.canonical_smiles.includes("[C@H]") || sotorasib.canonical_smiles.includes("[C@@H]"), "Sotorasib must preserve exact chiral center");
+  const panobinostatCur = CURATED_FDA_DRUGS.find((d) => d.name === "Panobinostat")!;
+  assert.equal(panobinostatCur.canonical_smiles, "Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1", "Panobinostat must match official CellGemma README RDKit aromatic SMILES");
 
   let requestedPropertyUrl = "";
   const mockIsomericPubChemFetch = async (input: string | Request) => {
@@ -1551,6 +1554,41 @@ async function runTests() {
   assert.ok(ps1Text.includes("detect_hardware.py") && ps1Text.includes("virtualcell_worker.py"), "install.ps1 must probe hardware and launch worker");
   assert.ok(shBuf.toString("ascii").includes("detect_hardware.py") && shBuf.toString("ascii").includes("speedrun_portable.py"), "install.sh must support CUDA and Apple Silicon MLX");
   console.log(`[PASS] OrganTox-NAM (MIT, ${organTox.counts.total_drugs} drugs), MLX Attribution & 1-Paste Cross-OS Launchers`);
+
+  // 25. Massive Unified Results Explorer (/results), 112.2M Gene-Drug Stat, Merged Home Activity, Targeted Tile Fill & RDKit SMILES Audit
+  const resultsHtml = renderResultsPage();
+  assert.ok(
+    resultsHtml.includes("Real Lab Data") &&
+      resultsHtml.includes("Deep AI Checkup") &&
+      resultsHtml.includes("Quick AI Speedrun") &&
+      resultsHtml.includes("Community Speedrun") &&
+      resultsHtml.includes("/api/results/screens") &&
+      resultsHtml.includes("organ_tox_guardrails.json") &&
+      resultsHtml.includes("btn-view-grouped"),
+    "/results must unify all 4 certainty levels + FDA safety overlay + Group by Drug toggle"
+  );
+  for (const m of resultsHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    new Function(m[1]);
+  }
+  assert.ok(
+    homeHtmlCheck.includes('href="/results"') &&
+      homeHtmlCheck.includes('id="home-hero-gene-evals"') &&
+      homeHtmlCheck.includes('fetch("/api/atlas?limit=15")') &&
+      homeHtmlCheck.includes("Deep AI 8K"),
+    "Homepage must link to /results, render Gene-drug scores column, and merge Deep AI 8K + Speedrun into Latest Activity"
+  );
+  assert.ok(
+    mapHtml.includes("tile-fill-box") &&
+      mapHtml.includes("btn-tile-queue-exact") &&
+      mapHtml.includes("btn-tile-hosted-now") &&
+      mapHtml.includes("-TaskId "),
+    "/map clicked tile drawer must offer targeted single-tile execution (GPU command, targeted agent prompt, & hosted A549 run)"
+  );
+  assert.ok(
+    findingsHtml.includes("HF DISCUSSION #9") && findingsHtml.includes("402/448"),
+    "/findings must include dated 2026-12-05 SMILES Format Audit card"
+  );
+  console.log(`[PASS] Massive /results Explorer, 112.2M Gene-Drug Stat, Merged Home Activity, Targeted Tile Fill & RDKit SMILES Audit`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

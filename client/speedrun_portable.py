@@ -63,7 +63,7 @@ CANARY_GENE_SYMBOLS: tuple[str, ...] = ("MYC", "TP53", "CDKN1A", "HSPA5", "ALAS2
 
 CANARY_DRUG: dict[str, Any] = {
     "drug_name": "Panobinostat",
-    "smiles": "CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO",
+    "smiles": "Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1",
     "pubchem_cid": 6918837,
     "dose_um": 0.5,
     "dose": "0.5 uM",
@@ -82,13 +82,29 @@ PREAMBLE = (
 )
 
 COMMON_FDA_SMILES: dict[str, str] = {
-    "panobinostat": "CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO",
-    "lbh589": "CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO",
-    "trametinib": "CC1=C2C(=C(N(C1=O)C)NC3=C(C=C(C=C3)I)F)C(=O)N(C(=O)N2C4=CC=CC(=C4)NC(=O)C)C5CC5",
+    "panobinostat": "Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1",
+    "lbh589": "Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1",
+    "trametinib": "CC(=O)Nc1cccc(-n2c(=O)n(C3CC3)c(=O)c3c(Nc4ccc(I)cc4F)n(C)c(=O)c(C)c32)c1",
     "metformin": "CN(C)C(=N)NC(=N)N",
     "vorinostat": "O=C(CCCCCCC(=O)Nc1ccccc1)NO",
-    "dmso": "CS(=O)C",
+    "dmso": "CS(C)=O",
 }
+
+
+def canonicalize_smiles_rdkit(smiles: str) -> str:
+    """Convert PubChem Kekule SMILES to RDKit canonical isomeric aromatic SMILES when rdkit is available."""
+    raw = str(smiles or "").strip()
+    if not raw:
+        return ""
+    try:
+        from rdkit import Chem, RDLogger  # type: ignore
+        RDLogger.DisableLog("rdApp.*")
+        mol = Chem.MolFromSmiles(raw)
+        if mol is not None:
+            return str(Chem.MolToSmiles(mol, isomericSmiles=True, canonical=True))
+    except Exception:
+        pass
+    return raw
 
 
 # ---------------------------------------------------------------------------
@@ -210,7 +226,7 @@ def wrap_gemma4_turn(prompt: str) -> str:
 
 def format_drug_perturbation_text(drug_name: str, smiles: str, dose: str) -> str:
     clean_name = drug_name.strip()
-    clean_smiles = smiles.strip() or COMMON_FDA_SMILES.get(clean_name.lower(), "")
+    clean_smiles = canonicalize_smiles_rdkit(smiles.strip() or COMMON_FDA_SMILES.get(clean_name.lower(), ""))
     if not clean_smiles:
         raise ValueError(f"Missing SMILES for drug '{clean_name}'")
     clean_dose = dose.strip() or "0.5 uM"

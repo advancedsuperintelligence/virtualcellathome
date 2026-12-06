@@ -87,6 +87,7 @@ import {
   renderHomePage,
   renderPdacPanelPage,
   renderProfilePage,
+  renderResultsPage,
   renderRunPage,
   renderStudioPage,
 } from "./ui";
@@ -4041,6 +4042,52 @@ async function handleMapPanel(db: D1Database, url: URL): Promise<Response> {
   return jsonResponse({ rows, next_cursor: results.length > pageSize ? page[pageSize - 1].id : null }, 200, { "Cache-Control": "public, max-age=8" });
 }
 
+async function handleGetResultsScreens(db: D1Database): Promise<Response> {
+  // Compact positional array feed of all live Tier 1 Speedruns (<5 ms Worker CPU, edge-cached 60s)
+  const rows = (
+    await db
+      .prepare(
+        `SELECT exp_key, drug_name, cell_name, dose_um, pathway_12_json,
+                worker_handle, source_credit, source_license, created_at
+         FROM screen_entries
+         ORDER BY created_at DESC
+         LIMIT 10000`
+      )
+      .all<{
+        exp_key: string;
+        drug_name: string;
+        cell_name: string;
+        dose_um: number | null;
+        pathway_12_json: string | null;
+        worker_handle: string | null;
+        source_credit: string | null;
+        source_license: string | null;
+        created_at: string | null;
+      }>()
+  ).results ?? [];
+
+  return jsonResponse(
+    {
+      ok: true,
+      total: rows.length,
+      fields: ["exp_key", "drug_name", "cell_name", "dose_um", "pathway_12_json", "worker_handle", "source_credit", "source_license", "created_at"],
+      rows: rows.map((r) => [
+        r.exp_key,
+        r.drug_name,
+        r.cell_name,
+        r.dose_um,
+        r.pathway_12_json,
+        r.worker_handle,
+        r.source_credit,
+        r.source_license,
+        r.created_at,
+      ]),
+    },
+    200,
+    { "Cache-Control": "public, max-age=60" }
+  );
+}
+
 async function handleGetScreens(db: D1Database, url: URL): Promise<Response> {
   const cellFilter = (url.searchParams.get("cell") || "").trim();
   const drugFilter = (url.searchParams.get("drug") || "").trim();
@@ -4980,6 +5027,10 @@ export default {
         response = jsonResponse(res.payload, res.status);
       } else if (method === "GET" && path === "/api/map/panel") {
         response = await handleMapPanel(env.DB, url);
+      } else if (method === "GET" && path === "/api/results/screens") {
+        response = await handleGetResultsScreens(env.DB);
+      } else if (method === "GET" && path === "/results") {
+        response = htmlResponse(renderResultsPage(openboundsUrl), 200, "public, max-age=60");
       } else if (method === "GET" && path === "/api/screens") {
         response = await handleGetScreens(env.DB, url);
       } else if (method === "GET" && path.startsWith("/api/screens/")) {
@@ -5074,10 +5125,11 @@ export default {
         }
         const sql = `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type,
                             perturbation_json, mean_rbo, mean_pearson_r, top_up_preview, top_down_preview,
-                            r2_consensus_key, consensus_at, runtime_precision
+                            r2_consensus_key, consensus_at, runtime_precision,
+                            (SELECT worker_handle FROM submissions s WHERE s.task_id = tasks.id ORDER BY s.created_at DESC LIMIT 1) AS worker_handle
                      FROM tasks WHERE ${clauses.join(" AND ")}
-                     ORDER BY consensus_at DESC LIMIT 200`;
-        const rows = (await env.DB.prepare(sql).bind(...binds).all<TaskRow>()).results ?? [];
+                     ORDER BY consensus_at DESC LIMIT 500`;
+        const rows = (await env.DB.prepare(sql).bind(...binds).all<TaskRow & { worker_handle?: string | null }>()).results ?? [];
         response = jsonResponse(
           {
             count: rows.length,
@@ -5090,6 +5142,7 @@ export default {
               cell_context: t.cell_context,
               perturbation_type: t.perturbation_type,
               runtime_precision: normalizeRuntimePrecision(t.runtime_precision),
+              worker_handle: t.worker_handle || null,
               label: perturbationLabel(t.perturbation_json, t.id),
               perturbation: JSON.parse(t.perturbation_json),
               mean_rbo: t.mean_rbo,

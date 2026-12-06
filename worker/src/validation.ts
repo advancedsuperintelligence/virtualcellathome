@@ -29,7 +29,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 3440,
     molecular_formula: "C12H11ClN2O5S",
     molecular_weight: "330.74",
-    canonical_smiles: "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl",
+    canonical_smiles: "NS(=O)(=O)c1cc(C(=O)O)c(NCc2ccco2)cc1Cl",
     drug_class: "Loop diuretic / NKCC1-NKCC2 inhibitor (FDA-approved, off-patent)",
     description:
       "Furosemide is a sulfonamide loop diuretic inhibiting Na+-K+-2Cl- cotransporters (SLC12A1/SLC12A2); included in the pre-registered ADULT_PDAC 3-drug loop-diuretic panel.",
@@ -40,7 +40,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 4849,
     molecular_formula: "C17H18N2O5S",
     molecular_weight: "362.4",
-    canonical_smiles: "C1CCN(C1)C2=C(C(=CC(=C2)C(=O)O)S(=O)(=O)N)OC3=CC=CC=C3",
+    canonical_smiles: "NS(=O)(=O)c1cc(C(=O)O)cc(N2CCCC2)c1Oc1ccccc1",
     drug_class: "Loop diuretic / NKCC1-NKCC2 inhibitor (off-patent)",
     description:
       "Piretanide is a phenoxybenzoic acid sulfonamide loop diuretic structurally related to furosemide and bumetanide; included in the pre-registered ADULT_PDAC 3-drug panel.",
@@ -51,7 +51,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 2471,
     molecular_formula: "C17H20N2O5S",
     molecular_weight: "364.4",
-    canonical_smiles: "CCCCNC1=C(C(=CC(=C1)C(=O)O)S(=O)(=O)N)OC2=CC=CC=C2",
+    canonical_smiles: "CCCCNc1cc(C(=O)O)cc(S(N)(=O)=O)c1Oc1ccccc1",
     drug_class: "Loop diuretic / NKCC1-NKCC2 inhibitor (FDA-approved, off-patent)",
     description:
       "Bumetanide is a potent sulfonamide loop diuretic inhibiting NKCC1/NKCC2; serves as the negative-scoring structural comparator in the pre-registered ADULT_PDAC 3-drug panel.",
@@ -62,7 +62,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 679,
     molecular_formula: "C2H6OS",
     molecular_weight: "78.14",
-    canonical_smiles: "CS(=O)C",
+    canonical_smiles: "CS(C)=O",
     drug_class: "Vehicle control solvent",
     description:
       "Dimethyl sulfoxide (DMSO) 0.0 uM matched vehicle control used to anchor control-subtracted model predictions per cell line.",
@@ -73,7 +73,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 6918837,
     molecular_formula: "C21H23N3O2",
     molecular_weight: "349.4",
-    canonical_smiles: "CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO",
+    canonical_smiles: "Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1",
     drug_class: "Pan-HDAC inhibitor (FDA-approved)",
     description:
       "Panobinostat is an orally bioavailable pan-histone deacetylase (HDAC) inhibitor that blocks Class I, II, and IV HDAC enzymes, increasing histone acetylation, activating cell-cycle brakes (e.g., CDKN1A/p21), and suppressing oncogenic MYC/proliferation programs.",
@@ -84,7 +84,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 11707110,
     molecular_formula: "C26H23FIN5O4",
     molecular_weight: "615.4",
-    canonical_smiles: "CC1=C2C(=C(N(C1=O)C)NC3=C(C=C(C=C3)I)F)C(=O)N(C(=O)N2C4=CC=CC(=C4)NC(=O)C)C5CC5",
+    canonical_smiles: "CC(=O)Nc1cccc(-n2c(=O)n(C3CC3)c(=O)c3c(Nc4ccc(I)cc4F)n(C)c(=O)c(C)c32)c1",
     drug_class: "MEK1/MEK2 kinase inhibitor (FDA-approved)",
     description:
       "Trametinib is a selective, reversible allosteric inhibitor of MEK1 and MEK2 kinases in the RAS/RAF/MEK/ERK (MAPK) signaling cascade, strongly suppressing DUSP6, ETV4/5, and downstream proliferative signaling.",
@@ -107,7 +107,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     molecular_formula: "C51H79NO13",
     molecular_weight: "914.2",
     canonical_smiles:
-      "C[C@@H]1CC[C@H]2C[C@@H](/C(=C/C=C/C=C/[C@H](C[C@H](C(=O)[C@@H]([C@@H](/C(=C/[C@H](C(=O)C[C@H](OC(=O)[C@@H]3CCCCN3C(=O)C(=O)[C@@]1(O2)O)[C@H](C)C[C@@H]4CC[C@H]([C@@H](C4)OC)O)C)/C)O)OC)C)C)/C)OC",
+      "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](O)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C",
     drug_class: "mTORC1 inhibitor (FDA-approved, off-patent)",
     description:
       "Sirolimus (rapamycin) is a macrolide allosteric inhibitor of mTORC1 that dampens cap-dependent translation, induces autophagy, and modulates cellular senescence and immune signaling.",
@@ -129,7 +129,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 4477,
     molecular_formula: "C13H8Cl2N2O4",
     molecular_weight: "327.12",
-    canonical_smiles: "O=[N+]([O-])c1ccc(NC(=O)c2cc(Cl)ccc2O)c(Cl)c1",
+    canonical_smiles: "O=C(Nc1ccc([N+](=O)[O-])cc1Cl)c1cc(Cl)ccc1O",
     drug_class: "STAT3 / Wnt / mitochondrial uncoupler (FDA-approved, off-patent)",
     description:
       "Niclosamide is an oral salicylanilide anthelmintic that uncouples mitochondrial oxidative phosphorylation and inhibits STAT3, Wnt/beta-catenin, and mTORC1 signaling.",
@@ -163,7 +163,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 71496458,
     molecular_formula: "C28H33N7O2",
     molecular_weight: "499.6",
-    canonical_smiles: "COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc1nccc(-c2cn(C)c3ccccc23)n1",
+    canonical_smiles: "C=CC(=O)Nc1cc(Nc2nccc(-c3cn(C)c4ccccc34)n2)c(OC)cc1N(C)CCN(C)C",
     drug_class: "3rd-gen EGFR T790M inhibitor (FDA-approved)",
     description:
       "Osimertinib is a third-generation irreversible EGFR tyrosine kinase inhibitor targeting both EGFR-sensitizing and T790M resistance mutations.",
@@ -218,7 +218,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 137278711,
     molecular_formula: "C30H30F2N6O3",
     molecular_weight: "560.6",
-    canonical_smiles: "C[C@H]1CN(CCN1C2=NC(=O)N(C3=NC(=C(C=C32)F)C4=C(C=CC=C4F)O)C5=C(C=CN=C5C(C)C)C)C(=O)C=C",
+    canonical_smiles: "C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@@H](C)C1",
     drug_class: "KRAS G12C covalent inhibitor (FDA-approved)",
     description:
       "Sotorasib (AMG 510) is a first-in-class covalent small-molecule inhibitor that locks mutant KRAS G12C in its inactive GDP-bound state, shutting down downstream MAPK/ERK signaling.",
@@ -229,7 +229,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 387447,
     molecular_formula: "C19H25BN4O4",
     molecular_weight: "384.2",
-    canonical_smiles: "B(C(CC(C)C)NC(=O)C(CC1=CC=CC=C1)NC(=O)C2=NC=CN=C2)(O)O",
+    canonical_smiles: "CC(C)CC(NC(=O)C(Cc1ccccc1)NC(=O)c1cnccn1)B(O)O",
     drug_class: "26S proteasome inhibitor (FDA-approved)",
     description:
       "Bortezomib is a reversible 26S proteasome inhibitor that induces unfolded protein / ER stress (UPR), blocks NF-kB activation, and triggers apoptosis in rapidly dividing plasma and tumor cells.",
@@ -240,7 +240,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 23725625,
     molecular_formula: "C24H23FN4O3",
     molecular_weight: "434.5",
-    canonical_smiles: "C1CC1C(=O)N2CCN(CC2)C(=O)C3=C(C=CC(=C3)CC4=NNC(=O)C5=CC=CC=C54)F",
+    canonical_smiles: "O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1",
     drug_class: "PARP1/2 inhibitor (FDA-approved)",
     description:
       "Olaparib is an oral poly(ADP-ribose) polymerase (PARP1/2) inhibitor that traps PARP on DNA single-strand breaks, creating synthetic lethality in BRCA1/2-deficient homologous recombination cells.",
@@ -251,7 +251,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 5291,
     molecular_formula: "C29H31N7O",
     molecular_weight: "493.6",
-    canonical_smiles: "CC1=C(C=C(C=C1)NC(=O)C2=CC=C(C=C2)CN3CCN(CC3)C)NC4=NC=CC(=N4)C5=CN=CC=C5",
+    canonical_smiles: "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
     drug_class: "BCR-ABL / KIT / PDGFR tyrosine kinase inhibitor (FDA-approved)",
     description:
       "Imatinib is a targeted tyrosine kinase inhibitor of BCR-ABL, c-KIT, and PDGFR used in chronic myeloid leukemia and gastrointestinal stromal tumors.",
@@ -262,7 +262,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 176870,
     molecular_formula: "C22H23N3O4",
     molecular_weight: "393.4",
-    canonical_smiles: "COCCOC1=C(C=C2C(=C1)C(=NC=N2)NC3=CC=CC(=C3)C#C)OCCOC",
+    canonical_smiles: "C#Cc1cccc(Nc2ncnc3cc(OCCOC)c(OCCOC)cc23)c1",
     drug_class: "1st-gen EGFR tyrosine kinase inhibitor (FDA-approved)",
     description:
       "Erlotinib is a reversible ATP-competitive inhibitor of the epidermal growth factor receptor (EGFR) tyrosine kinase.",
@@ -273,7 +273,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 123631,
     molecular_formula: "C22H24ClFN4O3",
     molecular_weight: "446.9",
-    canonical_smiles: "COC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)OCCCN4CCOCC4",
+    canonical_smiles: "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",
     drug_class: "1st-gen EGFR tyrosine kinase inhibitor (FDA-approved)",
     description:
       "Gefitinib is a selective EGFR tyrosine kinase inhibitor that blocks EGFR autophosphorylation and downstream MAPK/PI3K survival signaling.",
@@ -284,7 +284,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 2733526,
     molecular_formula: "C26H29NO",
     molecular_weight: "371.5",
-    canonical_smiles: "CCC(=C(C1=CC=CC=C1)C2=CC=C(C=C2)OCCN(C)C)C3=CC=CC=C3",
+    canonical_smiles: "CCC(=C(c1ccccc1)c1ccc(OCCN(C)C)cc1)c1ccccc1",
     drug_class: "Selective estrogen receptor modulator (FDA-approved, off-patent)",
     description:
       "Tamoxifen is a selective estrogen receptor modulator (SERM) that competitively blocks estrogen receptor transcriptional programs in breast tissue.",
@@ -295,7 +295,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 2244,
     molecular_formula: "C9H8O4",
     molecular_weight: "180.16",
-    canonical_smiles: "CC(=O)OC1=CC=CC=C1C(=O)O",
+    canonical_smiles: "CC(=O)Oc1ccccc1C(=O)O",
     drug_class: "COX-1/COX-2 inhibitor (FDA-approved, off-patent)",
     description:
       "Aspirin (acetylsalicylic acid) irreversibly acetylates cyclooxygenase enzymes (COX-1/COX-2), suppressing prostaglandin synthesis and NF-kB inflammatory cascades.",
@@ -306,7 +306,7 @@ export const CURATED_FDA_DRUGS: readonly CuratedDrug[] = [
     cid: 3672,
     molecular_formula: "C13H18O2",
     molecular_weight: "206.28",
-    canonical_smiles: "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O",
+    canonical_smiles: "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
     drug_class: "Non-selective COX inhibitor (FDA-approved, off-patent)",
     description:
       "Ibuprofen is a propionic acid nonsteroidal anti-inflammatory drug that reversibly inhibits COX-1 and COX-2.",

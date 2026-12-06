@@ -31,6 +31,28 @@ export function renderFindingsContent(): string {
     </div>
 
     <section style="display:grid;gap:14px;margin-bottom:22px;">
+      <!-- 2026-12-05: SMILES Format Audit (PubChem Kekule vs RDKit Aromatic) + Stage-2 Sign Inversion -->
+      <article class="card" style="border-color:rgba(217,119,6,0.48);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-baseline mono">2026-12-05</span>
+            <span class="badge badge-wetlab">PROMPT &amp; DECODER HYGIENE AUDIT &middot; HF DISCUSSION #9</span>
+          </div>
+          <span class="mono muted" style="font-size:0.74rem;">Audit of 448-drug manifest + 26 curated FDA drugs vs. official CellGemma README</span>
+        </div>
+        <h2 style="margin:0 0 8px;font-size:1.14rem;">
+          402/448 compounds in our first Tahoe-derived Speedrun wave used uppercase PubChem Kekul&eacute; SMILES &mdash; upgraded our catalog &amp; clients to RDKit canonical aromatic SMILES.
+        </h2>
+        <p class="muted" style="margin:0 0 10px;font-size:0.85rem;">
+          Independent 900-run <code>bf16</code> calibration by <a href="https://huggingface.co/google/cellgemma-e4b/discussions/9" target="_blank" rel="noopener">Apparro (<code>dsugurtuna/cellgemma-chemistry-bench</code>, HF #9 &#8599;)</a> &mdash; acknowledged directly by Google&rsquo;s model maintainers &mdash; showed that feeding uppercase PubChem / EmeraldBay Kekul&eacute; SMILES (<code>C1=CC=CC=C1</code>) instead of lowercase RDKit canonical aromatic SMILES (<code>c1ccccc1</code>, matching Google&rsquo;s official <code>README.md</code> Panobinostat example) drops cross-format cosine from <strong>+0.726</strong> to <strong>+0.276</strong> (<code>p = 0.0078</code>; e.g., <code>Panobinostat +0.297</code>, <code>Sotorasib +0.065</code>). Auditing our own manifests confirmed that <strong>402/448 (89.7%)</strong> of our initial Tahoe-metadata panel carried uppercase Kekul&eacute; SMILES (and <strong>98/448</strong> carried multi-fragment salt strings), whereas our bundled <code>@TheMemeticist</code> CC BY 4.0 cohort used RDKit aromatic SMILES (<code>2,237</code> aromatic compounds).
+        </p>
+        <ul style="margin:0;padding-left:18px;font-size:0.83rem;line-height:1.5;color:var(--text-2);">
+          <li><strong>Fixed going forward:</strong> Upgraded all <code>CURATED_FDA_DRUGS</code> in <code>worker/src/validation.ts</code> and <code>COMMON_FDA_SMILES</code> / canary prompts in <code>client/virtualcell_worker.py</code> &amp; <code>client/speedrun_portable.py</code> to exact RDKit canonical isomeric aromatic SMILES, and added automatic <code>canonicalize_smiles_rdkit()</code> normalization + <code>rdkit</code> in <code>client/requirements.txt</code>.</li>
+          <li><strong>Honest provenance on Wave 1:</strong> Existing Wave 1 Speedrun receipts remain intact and transparent; planned Wave 2 re-scoring with salt-stripped RDKit aromatic SMILES will measure the exact PRISM correlation lift cleanly.</li>
+          <li><strong>Stage-2 Decoder note:</strong> Both HF #9 and independent Apache-2.0 audit <a href="https://github.com/antoine-olivier/cellgemma-xray" target="_blank" rel="noopener"><code>antoine-olivier/cellgemma-xray</code> &#8599;</a> also documented tail sign inversion across all 12 single-cell Stage-2 <code>ExpressionDecoder</code>s (<code>50.8%</code> of tail <code>+GENE</code> tokens decode <code>&lt; 0</code>). VirtualCellAtHome preserves official README parity by default and surfaces raw Stage-1 direction cleanly alongside decoded shifts.</li>
+        </ul>
+      </article>
+
       <!-- 2026-12-05: DepMap PRISM 19Q4 Wet-Lab Viability Cross-Check + MCF-7 HLTH-20515 Benchmark -->
       <article class="card" style="border-color:rgba(5,150,105,0.45);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">

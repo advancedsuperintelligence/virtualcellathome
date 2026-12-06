@@ -61,42 +61,77 @@ PREAMBLE = (
     "to the true final expression."
 )
 
-# Canonical SMILES fallback for common FDA-approved drugs & aliases (matches worker/src/validation.ts)
+# RDKit canonical isomeric aromatic SMILES fallback (matches worker/src/validation.ts & official CellGemma README).
+# Per HF google/cellgemma-e4b Discussion #9 (Apparro, p = 0.0078), feeding uppercase PubChem Kekule SMILES
+# degrades aromatic drug predictions; always canonicalize to lowercase RDKit aromatic SMILES.
 COMMON_FDA_SMILES: dict[str, str] = {
-    "panobinostat": "CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO",
-    "lbh589": "CC1=C(C2=CC=CC=C2N1)CCNCC3=CC=C(C=C3)C=CC(=O)NO",
-    "trametinib": "CC1=C2C(=C(N(C1=O)C)NC3=C(C=C(C=C3)I)F)C(=O)N(C(=O)N2C4=CC=CC(=C4)NC(=O)C)C5CC5",
+    "panobinostat": "Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1",
+    "lbh589": "Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1",
+    "trametinib": "CC(=O)Nc1cccc(-n2c(=O)n(C3CC3)c(=O)c3c(Nc4ccc(I)cc4F)n(C)c(=O)c(C)c32)c1",
     "metformin": "CN(C)C(=N)NC(=N)N",
-    "sirolimus": "CC1CCC2CC(C(=CC=CC=CC(CC(C(=O)C(C(C(=CC(C(=O)CC(OC(=O)C3CCCCN3C(=O)C(=O)C1(O2)O)C(C)CC4CCC(C(C4)OC)O)C)C)O)OC)C)C)C)OC",
-    "rapamycin": "CC1CCC2CC(C(=CC=CC=CC(CC(C(=O)C(C(C(=CC(C(=O)CC(OC(=O)C3CCCCN3C(=O)C(=O)C1(O2)O)C(C)CC4CCC(C(C4)OC)O)C)C)O)OC)C)C)C)OC",
+    "sirolimus": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](O)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C",
+    "rapamycin": "CO[C@H]1C[C@@H]2CC[C@@H](C)[C@@](O)(O2)C(=O)C(=O)N2CCCC[C@H]2C(=O)O[C@H]([C@H](C)C[C@@H]2CC[C@@H](O)[C@H](OC)C2)CC(=O)[C@H](C)/C=C(\\C)[C@@H](O)[C@@H](OC)C(=O)[C@H](C)C[C@H](C)/C=C/C=C/C=C/1C",
     "disulfiram": "CCN(CC)C(=S)SSC(=S)N(CC)CC",
-    "niclosamide": "O=[N+]([O-])c1ccc(NC(=O)c2cc(Cl)ccc2O)c(Cl)c1",
+    "niclosamide": "O=C(Nc1ccc([N+](=O)[O-])cc1Cl)c1cc(Cl)ccc1O",
     "vorinostat": "O=C(CCCCCCC(=O)Nc1ccccc1)NO",
     "saha": "O=C(CCCCCCC(=O)Nc1ccccc1)NO",
     "venetoclax": "CC1(C)CCC(CN2CCN(c3ccc(C(=O)NS(=O)(=O)c4ccc(NCC5CCOCC5)c([N+](=O)[O-])c4)c(Oc4cnc5[nH]ccc5c4)c3)CC2)=C(c2ccc(Cl)cc2)C1",
     "abt-199": "CC1(C)CCC(CN2CCN(c3ccc(C(=O)NS(=O)(=O)c4ccc(NCC5CCOCC5)c([N+](=O)[O-])c4)c(Oc4cnc5[nH]ccc5c4)c3)CC2)=C(c2ccc(Cl)cc2)C1",
-    "osimertinib": "COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc1nccc(-c2cn(C)c3ccccc23)n1",
+    "osimertinib": "C=CC(=O)Nc1cc(Nc2nccc(-c3cn(C)c4ccccc34)n2)c(OC)cc1N(C)CCN(C)C",
     "ruxolitinib": "N#CC[C@H](C1CCCC1)n1cc(-c2ncnc3[nH]ccc23)cn1",
     "celecoxib": "Cc1ccc(-c2cc(C(F)(F)F)nn2-c2ccc(S(N)(=O)=O)cc2)cc1",
     "atorvastatin": "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O",
     "valproic acid": "CCCC(CCC)C(=O)O",
     "valproate": "CCCC(CCC)C(=O)O",
-    "sotorasib": "C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@H](C)C1",
-    "amg 510": "C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@H](C)C1",
-    "bortezomib": "B(C(CC(C)C)NC(=O)C(CC1=CC=CC=C1)NC(=O)C2=NC=CN=C2)(O)O",
-    "olaparib": "C1CC1C(=O)N2CCN(CC2)C(=O)C3=C(C=CC(=C3)CC4=NNC(=O)C5=CC=CC=C54)F",
-    "imatinib": "CC1=C(C=C(C=C1)NC(=O)C2=CC=C(C=C2)CN3CCN(CC3)C)NC4=NC=CC(=N4)C5=CN=CC=C5",
-    "erlotinib": "COCCOC1=C(C=C2C(=C1)C(=NC=N2)NC3=CC=CC(=C3)C#C)OCCOC",
-    "gefitinib": "COC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)OCCCN4CCOCC4",
-    "tamoxifen": "CCC(=C(C1=CC=CC=C1)C2=CC=C(C=C2)OCCN(C)C)C3=CC=CC=C3",
-    "aspirin": "CC(=O)OC1=CC=CC=C1C(=O)O",
-    "acetylsalicylic acid": "CC(=O)OC1=CC=CC=C1C(=O)O",
-    "furosemide": "C1=COC(=C1)CNC2=CC(=C(C=C2C(=O)O)S(=O)(=O)N)Cl",
-    "piretanide": "C1CCN(C1)C2=C(C(=CC(=C2)C(=O)O)S(=O)(=O)N)OC3=CC=CC=C3",
-    "bumetanide": "CCCCNC1=C(C(=CC(=C1)C(=O)O)S(=O)(=O)N)OC2=CC=CC=C2",
-    "dmso": "CS(=O)C",
-    "dmso_tf": "CS(=O)C",
+    "sotorasib": "C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@@H](C)C1",
+    "amg 510": "C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@@H](C)C1",
+    "bortezomib": "CC(C)CC(NC(=O)C(Cc1ccccc1)NC(=O)c1cnccn1)B(O)O",
+    "olaparib": "O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1",
+    "imatinib": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
+    "erlotinib": "C#Cc1cccc(Nc2ncnc3cc(OCCOC)c(OCCOC)cc23)c1",
+    "gefitinib": "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",
+    "tamoxifen": "CCC(=C(c1ccccc1)c1ccc(OCCN(C)C)cc1)c1ccccc1",
+    "aspirin": "CC(=O)Oc1ccccc1C(=O)O",
+    "acetylsalicylic acid": "CC(=O)Oc1ccccc1C(=O)O",
+    "furosemide": "NS(=O)(=O)c1cc(C(=O)O)c(NCc2ccco2)cc1Cl",
+    "piretanide": "NS(=O)(=O)c1cc(C(=O)O)cc(N2CCCC2)c1Oc1ccccc1",
+    "bumetanide": "CCCCNc1cc(C(=O)O)cc(S(N)(=O)=O)c1Oc1ccccc1",
+    "dmso": "CS(C)=O",
+    "dmso_tf": "CS(C)=O",
 }
+
+_RDKIT_MISSING_WARNED = False
+
+
+def canonicalize_smiles_rdkit(smiles: str) -> str:
+    """Convert any valid SMILES (including PubChem Kekule) to RDKit canonical isomeric aromatic SMILES.
+
+    CellGemma was trained on RDKit canonical aromatic SMILES (e.g. `c1ccccc1`); passing
+    uppercase PubChem Kekule SMILES (`C1=CC=CC=C1`) degrades prediction fidelity (HF Discussion #9).
+    Gracefully returns the original SMILES (with a one-time warning) if rdkit is not installed.
+    """
+    global _RDKIT_MISSING_WARNED
+    raw = str(smiles or "").strip()
+    if not raw:
+        return ""
+    try:
+        from rdkit import Chem, RDLogger  # type: ignore
+        RDLogger.DisableLog("rdApp.*")
+        mol = Chem.MolFromSmiles(raw)
+        if mol is not None:
+            return str(Chem.MolToSmiles(mol, isomericSmiles=True, canonical=True))
+    except ImportError:
+        if not _RDKIT_MISSING_WARNED:
+            _RDKIT_MISSING_WARNED = True
+            print(
+                "[warn] rdkit not installed — cannot auto-canonicalize Kekule PubChem SMILES to RDKit aromatic format "
+                "(pip install rdkit recommended per CellGemma HF Discussion #9).",
+                file=sys.stderr,
+                flush=True,
+            )
+    except Exception:
+        pass
+    return raw
 
 DATASET_DEFAULT_CONTEXTS: dict[str, str] = {
     "tahoe": "A549",
@@ -448,6 +483,7 @@ class DatasetAssetCache:
                     raise MissingSmilesError(
                         f"Missing SMILES for drug '{name}' in task {task_id} (not in payload or COMMON_FDA_SMILES)"
                     )
+                smiles = canonicalize_smiles_rdkit(smiles)
                 lines.append(f"Drug name: {name}")
                 lines.append(f"Drug SMILES: {smiles}")
                 lines.append(f"Concentration: {conc}")
@@ -471,6 +507,7 @@ class DatasetAssetCache:
                 raise MissingSmilesError(
                     f"Missing SMILES for drug '{name}' in task {task_id} (not in payload or COMMON_FDA_SMILES)"
                 )
+            smiles = canonicalize_smiles_rdkit(smiles)
             conc = str(pert.get("concentration") or pert.get("dose") or "0.5 uM").strip()
             lines.append(f"Drug name: {name}")
             lines.append(f"Drug SMILES: {smiles}")

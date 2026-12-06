@@ -284,9 +284,12 @@ export function renderCoopMapContent(): string {
 
     <section class="card" id="claim-batch-box" style="margin-bottom:24px;border-color:rgba(52,211,153,0.42);">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <span class="badge badge-consensus">CLAIM NEXT SPEEDRUN OR FULL VERIFICATION BATCH</span>
+        <span class="badge badge-consensus">GENERAL QUEUE &middot; CLAIM NEXT UNFINISHED BATCH AUTOMATICALLY</span>
         <span id="map-block-telemetry" class="mono muted" style="font-size:0.76rem;">Loading block telemetry...</span>
       </div>
+      <p class="muted" style="font-size:0.80rem;margin:0 0 10px;">
+        Want to fill one <em>specific</em> tile (like <strong>Piretanide in A549</strong>)? Click that tile above and use <strong>Fill THIS Exact Tile</strong> inside its drawer. Use the buttons below to pull the next unfinished drugs automatically from the shared queue.
+      </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;" id="batch-preset-btns">
         <button type="button" class="btn btn-sm map-tab-active" data-mode="logit-screen" data-dur="10m">Speedrun &middot; 10m (1 block)</button>
         <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="1h">Speedrun &middot; 1h (8 blocks)</button>
@@ -607,10 +610,11 @@ export function renderCoopMapContent(): string {
             '</div>' +
           '</div>';
 
+          const isA549 = cell.toUpperCase() === "A549";
           if (!fullList.length && !fastList.length && !wetList.length) {
-            html += '<div class="muted" style="font-size:0.86rem;">No exact-condition receipts yet for <strong>' + esc(drug) + '</strong> in <strong>' + esc(cell) + '</strong>. Click the button above to queue it with <code>' + esc(cell) + '</code> pre-selected.</div>';
+            html += '<div class="muted" style="font-size:0.85rem;margin-bottom:10px;">No exact-condition receipts yet for <strong>' + esc(drug) + '</strong> in <strong>' + esc(cell) + '</strong>. Fill <strong>this exact tile</strong> below (runs only <code>' + esc(drug) + '</code> in <code>' + esc(cell) + '</code> &mdash; will not pull unrelated queue drugs):</div>';
           } else {
-            html += '<div style="display:grid;gap:8px;font-size:0.82rem;">';
+            html += '<div style="display:grid;gap:8px;font-size:0.82rem;margin-bottom:10px;">';
             fullList.forEach(function (t) {
               html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.35);">' +
                 '<div><span class="badge badge-consensus">Tier 2 · Full</span> <strong>' + esc(t.label) + '</strong> <span class="mono muted" style="font-size:0.74rem;">' + esc(t.id) + '</span></div>' +
@@ -632,6 +636,27 @@ export function renderCoopMapContent(): string {
             });
             html += '</div>';
           }
+
+          html +=
+            '<div id="tile-fill-box" style="margin-top:8px;padding:12px 14px;border-radius:10px;border:1px solid rgba(2,132,199,0.35);background:var(--surface-2);">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+                '<strong style="font-size:0.88rem;">Fill THIS Exact Tile: ' + esc(drug) + ' in ' + esc(cell) + '</strong>' +
+                '<div style="display:flex;align-items:center;gap:6px;">' +
+                  '<label for="tile-fill-dose" class="mono muted" style="font-size:0.74rem;margin:0;">Dose:</label>' +
+                  '<select id="tile-fill-dose" style="width:auto;padding:3px 8px;font-size:0.78rem;">' +
+                    '<option value="0.05">0.05 &micro;M</option>' +
+                    '<option value="0.5" selected>0.5 &micro;M</option>' +
+                    '<option value="5">5 &micro;M</option>' +
+                  '</select>' +
+                '</div>' +
+              '</div>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-sm btn-primary" id="btn-tile-queue-exact">1. Queue &amp; Get Command for ONLY ' + esc(drug) + ' (' + esc(cell) + ') &rarr;</button>' +
+                (isA549 ? '<button type="button" class="btn btn-sm" id="btn-tile-hosted-now" style="border-color:var(--emerald);color:var(--emerald);">Run Now on Free Google Cloud GPU (~15s)</button>' : '') +
+              '</div>' +
+              '<div id="tile-fill-output" style="display:none;margin-top:10px;"></div>' +
+            '</div>';
+
           const drawer = el("condition-drawer");
           drawer.innerHTML = html;
           drawer.style.display = "block";
@@ -639,6 +664,95 @@ export function renderCoopMapContent(): string {
           if (replayBtn) {
             replayBtn.addEventListener("click", function () {
               openReplayDrawer(cell, drug, fastList, fullList);
+            });
+          }
+
+          const queueExactBtn = el("btn-tile-queue-exact");
+          if (queueExactBtn) {
+            queueExactBtn.addEventListener("click", function () {
+              const doseNum = (el("tile-fill-dose") && el("tile-fill-dose").value) || "0.5";
+              const out = el("tile-fill-output");
+              queueExactBtn.disabled = true;
+              out.style.display = "block";
+              out.innerHTML = '<span class="mono muted" style="font-size:0.78rem;">Queueing exact task for ' + esc(drug) + ' (' + esc(doseNum) + ' uM) in ' + esc(cell) + '...</span>';
+              fetch("/api/custom-task", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ dataset: ds, cell_context: cell, mode: "single_drug", drug: drug, dose: doseNum + " uM" }),
+              }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+                .then(function (res) {
+                  queueExactBtn.disabled = false;
+                  const d = res.data || {};
+                  if (!res.ok || !d.task_id) {
+                    out.innerHTML = '<span style="color:var(--rose);font-size:0.80rem;">' + esc(d.error || ("Could not queue task (HTTP " + res.status + ")")) + '</span>';
+                    return;
+                  }
+                  if (d.already_published && d.atlas_url) {
+                    out.innerHTML = '<span style="color:var(--emerald);font-size:0.82rem;"><strong>Already published!</strong> <a href="' + esc(d.atlas_url) + '">Open ' + esc(d.task_id) + ' in Atlas &rarr;</a></span>';
+                    return;
+                  }
+                  const tid = String(d.task_id);
+                  const isUnix = typeof navigator !== "undefined" && /Mac|Linux|X11/i.test(navigator.userAgent || "") && !/Win/i.test(navigator.userAgent || "");
+                  const termCmd = isUnix
+                    ? "curl -fsSL " + SITE_ORIGIN + "/install.sh | bash -s -- --mode full --task-id " + tid + " --batch-size 1"
+                    : 'powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm ' + SITE_ORIGIN + '/install.ps1))) -Mode full -TaskId ' + tid + ' -BatchSize 1"';
+                  const agentCmd =
+                    "Run ONLY VirtualCellAtHome task_id " + tid + " (" + drug + " " + doseNum + " uM in " + cell + "). " +
+                    "Do NOT lease general Frontier Queue tasks. In virtualcellathome, run: " +
+                    "python client/virtualcell_worker.py --api-url " + SITE_ORIGIN + " --mode full --task-id " + tid + " --batch-size 1 --max-batches 1 --handle anonymous " +
+                    "(or paste the 1-line installer with -Mode full -TaskId " + tid + " -BatchSize 1) and send back the published /atlas URL.";
+                  out.innerHTML =
+                    '<div class="mono" style="font-size:0.76rem;color:var(--emerald);margin-bottom:6px;">Queued exact task ID: <strong>' + esc(tid) + '</strong> (locked to this single tile &mdash; stops automatically after finishing it)</div>' +
+                    '<pre class="code-block" style="margin:0 0 8px;padding:10px 12px;font-size:0.76rem;white-space:pre-wrap;word-break:break-all;"><code>' + esc(termCmd) + '</code></pre>' +
+                    '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                      '<button type="button" class="btn btn-sm btn-primary" id="btn-tile-copy-term">Copy 1-Paste Terminal Command (This Tile Only)</button>' +
+                      '<button type="button" class="btn btn-sm" id="btn-tile-copy-agent">Copy Targeted AI Agent Prompt (This Tile Only)</button>' +
+                    '</div>';
+                  el("btn-tile-copy-term").addEventListener("click", function () {
+                    navigator.clipboard && navigator.clipboard.writeText(termCmd);
+                    el("btn-tile-copy-term").textContent = "Copied Terminal Command!";
+                    setTimeout(function () { if (el("btn-tile-copy-term")) el("btn-tile-copy-term").textContent = "Copy 1-Paste Terminal Command (This Tile Only)"; }, 1600);
+                  });
+                  el("btn-tile-copy-agent").addEventListener("click", function () {
+                    navigator.clipboard && navigator.clipboard.writeText(agentCmd);
+                    el("btn-tile-copy-agent").textContent = "Copied Targeted Agent Prompt!";
+                    setTimeout(function () { if (el("btn-tile-copy-agent")) el("btn-tile-copy-agent").textContent = "Copy Targeted AI Agent Prompt (This Tile Only)"; }, 1600);
+                  });
+                })
+                .catch(function (err) {
+                  queueExactBtn.disabled = false;
+                  out.innerHTML = '<span style="color:var(--rose);font-size:0.80rem;">Network error: ' + esc(String(err)) + '</span>';
+                });
+            });
+          }
+
+          const hostedNowBtn = el("btn-tile-hosted-now");
+          if (hostedNowBtn) {
+            hostedNowBtn.addEventListener("click", function () {
+              const doseNum = Number((el("tile-fill-dose") && el("tile-fill-dose").value) || 0.5);
+              const out = el("tile-fill-output");
+              hostedNowBtn.disabled = true;
+              out.style.display = "block";
+              out.innerHTML = '<span class="mono" style="font-size:0.78rem;color:var(--cyan);">Calling Google CellGemma Space for ' + esc(drug) + ' (' + esc(doseNum) + ' uM) in A549 (~10-25s)...</span>';
+              fetch("/api/hosted-run", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ cell_context: "A549", drug: drug, dose: doseNum, max_new_tokens: 512, temperature: 0.0 }),
+              }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+                .then(function (res) {
+                  hostedNowBtn.disabled = false;
+                  const d = res.data || {};
+                  if (!res.ok || !d.ok) {
+                    out.innerHTML = '<span style="color:var(--rose);font-size:0.80rem;">' + esc(d.error || ("HTTP " + res.status)) + '</span>';
+                    return;
+                  }
+                  out.innerHTML = '<span style="color:var(--emerald);font-size:0.82rem;"><strong>Done! Tile filled in ' + esc(d.elapsed_s || "?") + 's</strong> (' + esc(d.n_up || 0) + ' up / ' + esc(d.n_down || 0) + ' down) &rarr; <a href="' + esc(d.studio_url) + '"><strong>Open in Studio</strong></a> &middot; <a href="' + esc(d.atlas_url) + '">Atlas Receipt</a></span>';
+                  refreshLiveState().then(function () { renderCampaign(); });
+                })
+                .catch(function (err) {
+                  hostedNowBtn.disabled = false;
+                  out.innerHTML = '<span style="color:var(--rose);font-size:0.80rem;">Network error: ' + esc(String(err)) + '</span>';
+                });
             });
           }
         }
