@@ -232,8 +232,9 @@ export function renderResultsContent(): string {
 
       <div class="res-preset-row">
         <span class="mono muted" style="font-size:0.72rem;margin-right:2px;">Quick views:</span>
+        <button type="button" class="res-chip" data-preset="lab_vs_ai" style="border-color:var(--emerald);color:var(--emerald);font-weight:650;">Compare Real Lab vs. AI (Gene-by-Gene)</button>
         <button type="button" class="res-chip" data-preset="pdac_top">Top PDAC Growth-Stoppers</button>
-        <button type="button" class="res-chip" data-preset="high_cert">Real Lab + Deep AI Only</button>
+        <button type="button" class="res-chip" data-preset="high_cert">Real Lab OR Deep AI</button>
         <button type="button" class="res-chip" data-preset="clean_safety">Hide Boxed &amp; Withdrawn</button>
         <button type="button" class="res-chip" data-preset="flagged_safety">Withdrawn / Boxed Drugs</button>
         <button type="button" class="res-chip" data-preset="drug_trametinib">Trametinib (All Tiers)</button>
@@ -241,6 +242,7 @@ export function renderResultsContent(): string {
         <button type="button" class="res-chip" data-preset="drug_furosemide">Furosemide (All Tiers)</button>
         <button type="button" class="res-chip" data-preset="reset" style="margin-left:auto;">Reset Filters</button>
       </div>
+      <div id="res-compare-banner" class="callout-box callout-emerald" style="display:none;margin:0 0 10px;font-size:0.81rem;"></div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -303,7 +305,10 @@ export function renderResultsContent(): string {
       (function () {
         const el = (id) => document.getElementById(id);
         const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-        const normKey = (s) => String(s || "").toLowerCase().replace(/\\([^)]*\\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+        const normKey = (s) => String(s || "").toLowerCase()
+          .replace(/\\([^)]*\\)/g, " ")
+          .replace(/\\s+(hydrochloride|mesylate|maleate|chloride|sodium|sulfate|citrate|hydrate|trihydrate|tartrate|fumarate|phosphate|acetate|besylate|tosylate|calcium|potassium|bromide|dihydrate|monohydrate|hemifumarate|succinate|ditosylate|hcl)\\b.*$/, "")
+          .replace(/[^a-z0-9]+/g, " ").trim();
 
         const TIER_META = {
           wetlab:    { rank: 1, label: "Real Lab Data",      short: "1 · Real Lab",     cls: "badge-wetlab" },
@@ -314,6 +319,7 @@ export function renderResultsContent(): string {
 
         let allRows = [];
         let organToxMap = {};
+        let wetlabProfileByKey = {};
         let activeTier = "all";
         let viewMode = "flat"; // "flat" | "grouped"
         let page = 1;
@@ -386,7 +392,9 @@ export function renderResultsContent(): string {
 
           const filtered = [];
           for (const r of allRows) {
-            if (activeTier === "high_cert") {
+            if (activeTier === "lab_vs_ai") {
+              if (!r.compareUrl) continue;
+            } else if (activeTier === "high_cert") {
               if (r.tier !== "wetlab" && r.tier !== "deep_ai") continue;
             } else if (activeTier !== "all" && r.tier !== activeTier) {
               continue;
@@ -401,7 +409,15 @@ export function renderResultsContent(): string {
             filtered.push(r);
           }
 
-          if (sortBy === "certainty") {
+          if (activeTier === "lab_vs_ai" && sortBy === "certainty") {
+            // Put Deep AI <-> Lab first, then exact same-cell A549 Speedrun <-> Lab, then cross-cell matches
+            filtered.sort((a, b) =>
+              (a.tierRank - b.tierRank) ||
+              ((b.sameCellLabCompare ? 1 : 0) - (a.sameCellLabCompare ? 1 : 0)) ||
+              (b.growthStop - a.growthStop) ||
+              a.name.localeCompare(b.name)
+            );
+          } else if (sortBy === "certainty") {
             filtered.sort((a, b) => (a.tierRank - b.tierRank) || (b.growthStop - a.growthStop) || a.name.localeCompare(b.name));
           } else if (sortBy === "growth_stop") {
             filtered.sort((a, b) => (b.growthStop - a.growthStop) || (a.tierRank - b.tierRank));
@@ -411,6 +427,22 @@ export function renderResultsContent(): string {
             filtered.sort((a, b) => a.name.localeCompare(b.name) || (a.tierRank - b.tierRank));
           } else if (sortBy === "newest") {
             filtered.sort((a, b) => (b.ts || "").localeCompare(a.ts || "") || (a.tierRank - b.tierRank));
+          }
+
+          const cmpBanner = el("res-compare-banner");
+          if (cmpBanner) {
+            if (activeTier === "lab_vs_ai") {
+              const nDeepCmp = filtered.filter((x) => x.tier === "deep_ai").length;
+              const nSameCell = filtered.filter((x) => x.sameCellLabCompare).length;
+              cmpBanner.style.display = "block";
+              cmpBanner.innerHTML =
+                '<strong>Matched Real Lab &harr; AI Pairs (Gene-by-Gene):</strong> Showing <strong>' + filtered.length + '</strong> AI runs whose drug also has a viewable <strong>Real Lab (Tahoe-100M A549)</strong> gene profile (' +
+                nDeepCmp + ' Deep AI 8K match + ' + nSameCell + ' exact same-cell A549 matches). Click <strong>Compare Lab vs. AI (Genes) &rarr;</strong> on any row to open shared &amp; opposite genes side-by-side in <code>/atlas</code>. ' +
+                '<span class="muted">(Because our Zero-Wasted-Compute rule skips already-measured Tahoe A549 drugs in Tier 2 Deep AI, most matched pairs compare Real Lab against our Quick AI Speedruns.)</span>';
+            } else {
+              cmpBanner.style.display = "none";
+              cmpBanner.innerHTML = "";
+            }
           }
 
           lastFiltered = filtered;
@@ -431,6 +463,8 @@ export function renderResultsContent(): string {
                   bestBrakesUp: -9999,
                   tox: r.tox,
                   sampleStudioUrl: r.studioUrl || "",
+                  bestCompareUrl: r.compareUrl || "",
+                  bestCompareRank: r.compareUrl ? (r.tierRank * 10 - (r.sameCellLabCompare ? 5 : 0)) : 999,
                   total: 0,
                 };
                 byName.set(k, g);
@@ -443,6 +477,13 @@ export function renderResultsContent(): string {
               if (r.brakesUp > g.bestBrakesUp) g.bestBrakesUp = r.brakesUp;
               if (!g.tox && r.tox) g.tox = r.tox;
               if (!g.sampleStudioUrl && r.studioUrl) g.sampleStudioUrl = r.studioUrl;
+              if (r.compareUrl) {
+                const cr = r.tierRank * 10 - (r.sameCellLabCompare ? 5 : 0);
+                if (cr < g.bestCompareRank) {
+                  g.bestCompareRank = cr;
+                  g.bestCompareUrl = r.compareUrl;
+                }
+              }
             }
             const groups = Array.from(byName.values());
             if (sortBy === "growth_stop") groups.sort((a, b) => (b.bestGrowthStop - a.bestGrowthStop) || (b.total - a.total));
@@ -495,6 +536,7 @@ export function renderResultsContent(): string {
                 '<td>' + sigStr + '</td>' +
                 '<td>' + safetyHtml(g.tox) + '</td>' +
                 '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                  (g.bestCompareUrl ? '<a class="btn btn-sm" style="border-color:var(--emerald);color:var(--emerald);font-weight:650;" href="' + esc(g.bestCompareUrl) + '">Compare Lab vs. AI &rarr;</a>' : '') +
                   '<button type="button" class="btn btn-sm btn-primary" data-drill-name="' + esc(g.name) + '">Drill Down (' + g.total + ')</button>' +
                   (g.sampleStudioUrl ? '<a class="btn btn-sm" href="' + esc(g.sampleStudioUrl) + '">Studio</a>' : '') +
                 '</div></td>' +
@@ -518,6 +560,7 @@ export function renderResultsContent(): string {
           el("res-tbody").innerHTML = slice.map((r) => {
             const tm = TIER_META[r.tier] || TIER_META.speedrun;
             const actions = [];
+            if (r.compareUrl) actions.push('<a class="btn btn-sm" style="border-color:var(--emerald);color:var(--emerald);font-weight:650;" href="' + esc(r.compareUrl) + '">Compare Lab vs. AI (Genes) &rarr;</a>');
             if (r.studioUrl) actions.push('<a class="btn btn-sm btn-primary" href="' + esc(r.studioUrl) + '">Studio</a>');
             if (r.receiptUrl) actions.push('<a class="btn btn-sm" href="' + esc(r.receiptUrl) + '">' + esc(r.receiptLabel || "Receipt") + '</a>');
             if (r.drugUrl) actions.push('<a class="btn btn-sm" href="' + esc(r.drugUrl) + '">Info</a>');
@@ -576,7 +619,13 @@ export function renderResultsContent(): string {
             el("res-sort").value = "certainty";
             setTier("all");
             setViewMode("flat");
-            if (p === "pdac_top") {
+            if (p === "lab_vs_ai") {
+              activeTier = "lab_vs_ai";
+              document.querySelectorAll("#res-certainty-cards button").forEach((b) => {
+                const dt = b.getAttribute("data-tier");
+                b.classList.toggle("res-tier-active", dt === "wetlab" || dt === "deep_ai" || dt === "speedrun");
+              });
+            } else if (p === "pdac_top") {
               setTier("speedrun");
               if (Array.from(el("res-cell").options).some(o => o.value === "PANC-1")) el("res-cell").value = "PANC-1";
               el("res-sort").value = "growth_stop";
@@ -636,15 +685,25 @@ export function renderResultsContent(): string {
           if (sp.get("view") === "grouped") setViewMode("grouped");
         } catch (_) {}
 
-        // Load all 5 datasets in parallel (edge-cached JSONs + lightweight live APIs)
+        // Load all 6 datasets in parallel (edge-cached JSONs + lightweight live APIs)
         Promise.all([
           fetch("/assets/data/organ_tox_guardrails.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
           fetch("/assets/data/wetlab_catalog.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch("/assets/data/wetlab_profiles.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
           fetch("/api/atlas?limit=500").then((r) => (r.ok ? r.json() : null)).catch(() => null),
           fetch("/api/results/screens").then((r) => (r.ok ? r.json() : null)).catch(() => null),
           fetch("/assets/data/external_memeticist_v1.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        ]).then(([toxData, wetData, atlasData, scrData, extData]) => {
+        ]).then(([toxData, wetData, wetProfilesData, atlasData, scrData, extData]) => {
           organToxMap = (toxData && toxData.drugs) || {};
+          wetlabProfileByKey = {};
+          const wpList = (wetProfilesData && (wetProfilesData.profiles || wetProfilesData)) || [];
+          if (Array.isArray(wpList)) {
+            wpList.forEach((p) => {
+              const nm = p && (p.drug || p.label || "");
+              const k = normKey(nm);
+              if (k && p.id && !wetlabProfileByKey[k]) wetlabProfileByKey[k] = p;
+            });
+          }
           const rows = [];
           let cWet = 0, cDeep = 0, cSpd = 0, cComm = 0;
 
@@ -763,10 +822,12 @@ export function renderResultsContent(): string {
               const topDn = (t.top_down_preview || []).slice(0, 2).map((g) => "-" + g.gene).join(" ");
               const cell = t.cell_context || t.dataset || "A549";
               const sigPlain = [topUp, topDn].filter(Boolean).join(" | ") || "Full 8K decoded";
+              const wlMatch = drugList.length === 1 ? wetlabProfileByKey[normKey(drugList[0])] : null;
+              const cmpUrl = wlMatch ? ("/atlas?task=" + encodeURIComponent(t.id) + "&compare=" + encodeURIComponent(wlMatch.id)) : "";
               rows.push({
                 tier: "deep_ai", tierRank: 2,
                 name: primaryName,
-                sub: (t.runtime_precision || "pytorch-bf16") + " · " + (t.dataset || "tahoe"),
+                sub: (t.runtime_precision || "pytorch-bf16") + " · " + (t.dataset || "tahoe") + (wlMatch ? " · Matches Real Lab A549!" : ""),
                 cell,
                 dose: String(doseStr),
                 doseBucket: parseDoseBucket(doseStr, null),
@@ -774,10 +835,12 @@ export function renderResultsContent(): string {
                 signalHtml: '<span class="mono" style="font-size:0.74rem;"><span class="res-score-pos">' + esc(topUp) + '</span> <span class="res-score-neg">' + esc(topDn) + '</span></span>',
                 signalPlain: sigPlain,
                 tox, ts: t.consensus_at || "",
+                compareUrl: cmpUrl,
+                sameCellLabCompare: Boolean(wlMatch && String(cell).toUpperCase() === "A549"),
                 studioUrl: drugList.length ? ("/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(drugList[0]) + "&tier=full") : "",
                 receiptUrl: "/atlas?task=" + encodeURIComponent(t.id), receiptLabel: "Full Receipt",
                 drugUrl: drugList.length ? ("/drug/" + encodeURIComponent(drugList[0])) : "",
-                searchBlob: (primaryName + " " + t.id + " " + cell + " " + doseStr + " deep ai full 8k " + sigPlain + " " + safetyPlain(tox)).toLowerCase(),
+                searchBlob: (primaryName + " " + t.id + " " + cell + " " + doseStr + " deep ai full 8k " + sigPlain + " " + safetyPlain(tox) + (wlMatch ? " lab compare matched" : "")).toLowerCase(),
               });
             });
           }
@@ -809,10 +872,13 @@ export function renderResultsContent(): string {
               const mCls = mapk <= -15 ? "res-score-pos" : (mapk >= 15 ? "res-score-neg" : "muted");
               const sigHtml = '<span class="mono" style="font-size:0.75rem;">Growth <span class="' + gCls + '">' + (growth > 0 ? "+" : "") + growth.toFixed(1) + '</span> &middot; MAPK <span class="' + mCls + '">' + (mapk > 0 ? "+" : "") + mapk.toFixed(1) + '</span></span>';
               const sigPlain = "Growth " + growth.toFixed(1) + " | MAPK " + mapk.toFixed(1) + " | Brakes " + brakes.toFixed(1);
+              const wlMatch = wetlabProfileByKey[normKey(name)] || null;
+              const cmpUrl = wlMatch && expKey ? ("/atlas?task=" + encodeURIComponent("screen:" + expKey) + "&compare=" + encodeURIComponent(wlMatch.id)) : "";
+              const sameCellLab = Boolean(wlMatch && String(cell).toUpperCase() === "A549");
               rows.push({
                 tier: "speedrun", tierRank: 3,
                 name,
-                sub: "Tier 1 Speedrun · @" + worker,
+                sub: "Tier 1 Speedrun · @" + worker + (sameCellLab ? " · Exact A549 Lab Match!" : (wlMatch ? " · Lab A549 Ref Available" : "")),
                 cell,
                 dose: doseStr,
                 doseBucket: parseDoseBucket(doseStr, doseNum),
@@ -820,10 +886,12 @@ export function renderResultsContent(): string {
                 signalHtml: sigHtml,
                 signalPlain: sigPlain,
                 tox, ts: createdAt,
+                compareUrl: cmpUrl,
+                sameCellLabCompare: sameCellLab,
                 studioUrl: "/studio?cell=" + encodeURIComponent(cell) + "&drug=" + encodeURIComponent(name) + (doseNum != null ? ("&dose=" + encodeURIComponent(doseNum)) : ""),
                 receiptUrl: "/screen/" + encodeURIComponent(expKey), receiptLabel: "Screen",
                 drugUrl: "/drug/" + encodeURIComponent(name),
-                searchBlob: (name + " " + cell + " " + doseStr + " speedrun " + worker + " " + safetyPlain(tox)).toLowerCase(),
+                searchBlob: (name + " " + cell + " " + doseStr + " speedrun " + worker + " " + safetyPlain(tox) + (wlMatch ? " lab compare matched" : "")).toLowerCase(),
               });
             });
           }

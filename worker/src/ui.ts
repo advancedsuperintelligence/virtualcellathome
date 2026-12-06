@@ -2235,6 +2235,25 @@ export function renderAtlasPage(
           if (!resp.ok) return 0;
           const data = await resp.json();
           const entries = Array.isArray(data && data.entries) ? data.entries : [];
+          // Also fetch any explicitly requested screen:<exp_key> in ?task= or ?compare= even if outside newest 100
+          const wantedKeys = [REQUESTED_TASK_ID, INITIAL_COMPARE_ID]
+            .filter(x => typeof x === "string" && x.startsWith("screen:"))
+            .map(x => x.slice("screen:".length));
+          const loadedKeys = new Set(entries.map(e => e && e.exp_key).filter(Boolean));
+          for (const wk of wantedKeys) {
+            if (!wk || loadedKeys.has(wk)) continue;
+            try {
+              const singleResp = await fetch("/api/screens/" + encodeURIComponent(wk));
+              if (singleResp.ok) {
+                const sd = await singleResp.json();
+                const ent = (sd && (sd.entry || sd.screen)) || sd;
+                if (ent && ent.exp_key) {
+                  entries.push(ent);
+                  loadedKeys.add(ent.exp_key);
+                }
+              }
+            } catch (_) {}
+          }
           const existingIds = new Set(ATLAS_TASKS.map(t => t.id));
           let added = 0;
           for (const e of entries) {
@@ -3455,7 +3474,10 @@ export function renderAtlasPage(
           populateCompareSelect(el("compare-select").value || INITIAL_COMPARE_ID);
         }
         if (el("compare-select").value) {
-          renderComparisonPanel();
+          await renderComparisonPanel();
+          if (INITIAL_COMPARE_ID && el("compare-panel")) {
+            el("compare-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+          }
         }
       })();
     </script>

@@ -1564,8 +1564,11 @@ async function runTests() {
       resultsHtml.includes("Community Speedrun") &&
       resultsHtml.includes("/api/results/screens") &&
       resultsHtml.includes("organ_tox_guardrails.json") &&
+      resultsHtml.includes("wetlab_profiles.json") &&
+      resultsHtml.includes("lab_vs_ai") &&
+      resultsHtml.includes("Compare Lab vs. AI (Genes)") &&
       resultsHtml.includes("btn-view-grouped"),
-    "/results must unify all 4 certainty levels + FDA safety overlay + Group by Drug toggle"
+    "/results must unify all 4 certainty levels + FDA safety overlay + Real Lab vs AI gene-by-gene compare + Group by Drug toggle"
   );
   for (const m of resultsHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
     new Function(m[1]);
