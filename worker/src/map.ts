@@ -133,6 +133,19 @@ export function renderCoopMapContent(): string {
         border-color: transparent !important;
         font-weight: 700 !important;
       }
+      @keyframes vcahTilePulse {
+        0%, 100% { box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.55); border-color: var(--cyan); }
+        50% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35); border-color: var(--emerald); }
+      }
+      .coop-tile.tile-running {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(16, 185, 129, 0.14));
+        border-style: solid;
+        border-color: var(--cyan);
+        animation: vcahTilePulse 1.6s ease-in-out infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .coop-tile.tile-running { animation: none; }
+      }
     </style>
 
     <section class="hero" style="padding-bottom:16px;">
@@ -222,6 +235,7 @@ export function renderCoopMapContent(): string {
       </div>
 
       <div id="board-coop-wrap">
+        <div id="map-inflight-banner" role="status" aria-live="polite" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;border:1px solid rgba(2,132,199,0.45);background:var(--surface-2);font-size:0.83rem;"></div>
         <div id="panel-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin-bottom:16px;">
           <div class="muted mono" style="padding:20px;">Loading exact-condition tiles...</div>
         </div>
@@ -370,6 +384,76 @@ export function renderCoopMapContent(): string {
         let wetlabProfiles = [];
         let extData = null;
         let lastUpdatedIso = null;
+        const inFlightHostedRuns = new Map(); // tileKey -> { drug, cell, dose, startedAt, status: "running"|"done"|"error", msgHtml }
+        let inFlightTicker = null;
+
+        function ensureInFlightTicker() {
+          const hasRunning = Array.from(inFlightHostedRuns.values()).some(function (j) { return j.status === "running"; });
+          if (hasRunning && !inFlightTicker) {
+            inFlightTicker = setInterval(syncInFlightUi, 1000);
+          } else if (!hasRunning && inFlightTicker) {
+            clearInterval(inFlightTicker);
+            inFlightTicker = null;
+          }
+        }
+
+        function syncInFlightUi() {
+          const banner = el("map-inflight-banner");
+          const running = [];
+          const recentDone = [];
+          const now = Date.now();
+          inFlightHostedRuns.forEach(function (job, key) {
+            if (job.status === "running") {
+              const sec = Math.max(1, Math.round((now - job.startedAt) / 1000));
+              running.push({ key: key, job: job, sec: sec });
+              const subEl = document.querySelector('[data-tile-running-sec="' + key + '"]');
+              if (subEl) subEl.textContent = sec + "s elapsed · Cloud GPU";
+            } else if (job.status === "done" && (now - (job.finishedAt || now)) < 45000) {
+              recentDone.push({ key: key, job: job });
+            }
+          });
+          if (banner) {
+            if (running.length) {
+              banner.style.display = "block";
+              banner.style.borderColor = "rgba(2,132,199,0.50)";
+              banner.innerHTML =
+                '<strong style="color:var(--cyan);">&#9203; ' + running.length + ' Cloud GPU run' + (running.length === 1 ? '' : 's') + ' in progress:</strong> ' +
+                running.map(function (r) {
+                  return '<code>' + esc(r.job.drug) + '</code> (' + esc(r.job.dose) + ' &micro;M in ' + esc(r.job.cell) + ' &middot; <strong>' + r.sec + 's</strong>)';
+                }).join(", ") +
+                ' <span class="muted">&mdash; clicking other tiles won&rsquo;t interrupt it; the tile updates automatically when finished.</span>';
+            } else if (recentDone.length) {
+              const last = recentDone[recentDone.length - 1];
+              banner.style.display = "block";
+              banner.style.borderColor = "rgba(5,150,105,0.50)";
+              banner.innerHTML = '<strong style="color:var(--emerald);">&#10003; Cloud GPU run finished:</strong> ' + last.job.msgHtml;
+            } else {
+              banner.style.display = "none";
+              banner.innerHTML = "";
+            }
+          }
+          // Keep currently open drawer synced if viewing a running tile
+          if (selectedTileKey && inFlightHostedRuns.has(selectedTileKey)) {
+            const activeJob = inFlightHostedRuns.get(selectedTileKey);
+            const out = el("tile-fill-output");
+            const btn = el("btn-tile-hosted-now");
+            if (activeJob.status === "running") {
+              const sec = Math.max(1, Math.round((now - activeJob.startedAt) / 1000));
+              if (btn) { btn.disabled = true; btn.textContent = "Running on Cloud GPU (" + sec + "s)..."; }
+              if (out) {
+                out.style.display = "block";
+                out.innerHTML = '<span class="mono" style="font-size:0.78rem;color:var(--cyan);">&#9203; Running on Google CellGemma Space for <strong>' + esc(activeJob.drug) + '</strong> (' + esc(activeJob.dose) + ' &micro;M in ' + esc(activeJob.cell) + ') &middot; <strong>' + sec + 's elapsed</strong> (~10&ndash;25s typical)...</span>';
+              }
+            } else if (activeJob.status === "done" || activeJob.status === "error") {
+              if (btn) { btn.disabled = false; btn.textContent = "Run Now on Free Google Cloud GPU (~15s)"; }
+              if (out && activeJob.msgHtml) {
+                out.style.display = "block";
+                out.innerHTML = activeJob.msgHtml;
+              }
+            }
+          }
+          ensureInFlightTicker();
+        }
 
         function el(id) { return document.getElementById(id); }
         function esc(s) {
@@ -553,12 +637,21 @@ export function renderCoopMapContent(): string {
                 sub = "@" + (fastList[0].worker_handle || "gpu") + " · " + (fastList[0].dose_um ?? "unspecified") + " uM";
               }
 
+              const runningJob = inFlightHostedRuns.get(k);
+              const isRunningNow = Boolean(runningJob && runningJob.status === "running");
+              const runSec = isRunningNow ? Math.max(1, Math.round((Date.now() - runningJob.startedAt) / 1000)) : 0;
+              if (isRunningNow) {
+                cls = "tile-running";
+                badge = "\u23F3 Running on Cloud GPU...";
+                sub = runSec + "s elapsed \u00b7 Cloud GPU";
+              }
+
               const isSel = selectedTileKey === k;
               tilesHtml.push(
                 '<button type="button" class="coop-tile ' + cls + (isSel ? " tile-selected" : "") + '" data-tile-key="' + esc(k) + '" data-drug="' + esc(drug) + '" data-cell="' + esc(ln.cell) + '" data-ds="' + esc(ln.dataset) + '">' +
                   '<div style="font-weight:700;font-size:0.84rem;">' + esc(drug) + (selectedLine === "ALL" ? (' <span class="muted mono" style="font-size:0.70rem;">' + esc(ln.cell) + '</span>') : '') + '</div>' +
                   '<div class="mono" style="font-size:0.70rem;margin-top:4px;">' + esc(badge) + '</div>' +
-                  '<div class="muted" style="font-size:0.69rem;">' + esc(sub) + '</div>' +
+                  '<div class="muted" style="font-size:0.69rem;"' + (isRunningNow ? (' data-tile-running-sec="' + esc(k) + '"') : '') + '>' + esc(sub) + '</div>' +
                 '</button>'
               );
             }
@@ -729,32 +822,64 @@ export function renderCoopMapContent(): string {
           const hostedNowBtn = el("btn-tile-hosted-now");
           if (hostedNowBtn) {
             hostedNowBtn.addEventListener("click", function () {
+              const existingJob = inFlightHostedRuns.get(k);
+              if (existingJob && existingJob.status === "running") return;
               const doseNum = Number((el("tile-fill-dose") && el("tile-fill-dose").value) || 0.5);
-              const out = el("tile-fill-output");
-              hostedNowBtn.disabled = true;
-              out.style.display = "block";
-              out.innerHTML = '<span class="mono" style="font-size:0.78rem;color:var(--cyan);">Calling Google CellGemma Space for ' + esc(drug) + ' (' + esc(doseNum) + ' uM) in A549 (~10-25s)...</span>';
+              inFlightHostedRuns.set(k, {
+                drug: drug,
+                cell: cell,
+                dose: doseNum,
+                startedAt: Date.now(),
+                status: "running",
+                msgHtml: "",
+              });
+              renderCampaign();
+              syncInFlightUi();
               fetch("/api/hosted-run", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ cell_context: "A549", drug: drug, dose: doseNum, max_new_tokens: 512, temperature: 0.0 }),
               }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
                 .then(function (res) {
-                  hostedNowBtn.disabled = false;
                   const d = res.data || {};
                   if (!res.ok || !d.ok) {
-                    out.innerHTML = '<span style="color:var(--rose);font-size:0.80rem;">' + esc(d.error || ("HTTP " + res.status)) + '</span>';
+                    inFlightHostedRuns.set(k, {
+                      drug: drug, cell: cell, dose: doseNum, startedAt: Date.now(), finishedAt: Date.now(),
+                      status: "error",
+                      msgHtml: '<span style="color:var(--rose);font-size:0.80rem;">' + esc(d.error || ("HTTP " + res.status)) + '</span>',
+                    });
+                    renderCampaign();
+                    syncInFlightUi();
                     return;
                   }
-                  out.innerHTML = '<span style="color:var(--emerald);font-size:0.82rem;"><strong>Done! Tile filled in ' + esc(d.elapsed_s || "?") + 's</strong> (' + esc(d.n_up || 0) + ' up / ' + esc(d.n_down || 0) + ' down) &rarr; <a href="' + esc(d.studio_url) + '"><strong>Open in Studio</strong></a> &middot; <a href="' + esc(d.atlas_url) + '">Atlas Receipt</a></span>';
-                  refreshLiveState().then(function () { renderCampaign(); });
+                  const doneMsg = '<span style="color:var(--emerald);font-size:0.82rem;"><strong>' + esc(drug) + ' (' + esc(doseNum) + ' &micro;M, A549) filled in ' + esc(d.elapsed_s || "?") + 's</strong> (' + esc(d.n_up || 0) + ' up / ' + esc(d.n_down || 0) + ' down) &rarr; <a href="' + esc(d.studio_url) + '"><strong>Open in Studio</strong></a> &middot; <a href="' + esc(d.atlas_url) + '">Atlas Receipt</a></span>';
+                  inFlightHostedRuns.set(k, {
+                    drug: drug, cell: cell, dose: doseNum, startedAt: Date.now(), finishedAt: Date.now(),
+                    status: "done",
+                    msgHtml: doneMsg,
+                  });
+                  refreshLiveState().then(function () {
+                    renderCampaign();
+                    if (selectedTileKey === k) {
+                      const activeTile = document.querySelector('#panel-grid .coop-tile[data-tile-key="' + k + '"]');
+                      if (activeTile) activeTile.click();
+                    }
+                    syncInFlightUi();
+                  });
                 })
                 .catch(function (err) {
-                  hostedNowBtn.disabled = false;
-                  out.innerHTML = '<span style="color:var(--rose);font-size:0.80rem;">Network error: ' + esc(String(err)) + '</span>';
+                  inFlightHostedRuns.set(k, {
+                    drug: drug, cell: cell, dose: doseNum, startedAt: Date.now(), finishedAt: Date.now(),
+                    status: "error",
+                    msgHtml: '<span style="color:var(--rose);font-size:0.80rem;">Network error: ' + esc(String(err)) + '</span>',
+                  });
+                  renderCampaign();
+                  syncInFlightUi();
                 });
             });
           }
+          // Restore any active or recently finished Cloud GPU status for this tile immediately
+          syncInFlightUi();
         }
 
         function openReplayDrawer(cell, drug, fastList, fullList) {
