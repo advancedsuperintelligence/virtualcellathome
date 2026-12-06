@@ -1290,12 +1290,17 @@ export function renderHomePage(
             </div>
             <div class="hero-stat-tile" tabindex="0" data-stat-key="wetlab">
               <div class="stat-label">Real lab results linked</div>
-              <div class="stat-val">${Number(telemetry.exclusion_entries || 0).toLocaleString("en-US")}</div>
-              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Already measured &middot; never wasted</div>
+              <div class="stat-val">${Math.max(2679, Number(telemetry.exclusion_entries || 0)).toLocaleString("en-US")}</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">5 public atlases &middot; never wasted</div>
+            </div>
+            <div class="hero-stat-tile" tabindex="0" data-stat-key="organtox">
+              <div class="stat-label">FDA safety profiles</div>
+              <div class="stat-val">2,120</div>
+              <div class="muted mono" style="font-size:0.68rem;margin-top:1px;">Boxed warnings &amp; 5-organ flags</div>
             </div>
           </div>
           <div class="hero-stat-explain" id="home-stat-explain" role="status" aria-live="polite">
-            <span class="stat-exp-body">Hover or focus any number above to see how our quick scans, deep AI checks, and real lab results fit together.</span>
+            <span class="stat-exp-body">Hover or focus any number above to see how our quick scans, deep AI checks, real lab results, and FDA safety profiles fit together.</span>
           </div>
         </div>
         <div class="card" style="padding:7px 13px;border-color:rgba(14,165,233,0.28);background:var(--surface-1);">
@@ -1411,9 +1416,9 @@ export function renderHomePage(
           <button class="btn btn-primary" id="home-card-copy-agent-prompt" type="button">Copy Prompt for My AI Agent</button>
           <a class="btn" href="/run">Or request a specific run &rarr;</a>
         </div>
-        <div class="section-kicker" style="margin-top:18px;">Or run the worker yourself</div>
-        <pre class="code-block" style="white-space:pre-wrap;margin:6px 0 0;">python client/virtualcell_worker.py --handle your-handle --batch-size 4</pre>
-        <p class="muted" style="font-size:0.8rem;margin:8px 0 0;">RTX 4090 / 5090 / A100, ${tip("~8 KB Stage-1 receipts", TIPS.STAGE1_PACKED)}. Full setup and leaderboard on <a href="/contribute">/contribute</a>.</p>
+        <div class="section-kicker" style="margin-top:18px;">Or paste 1 command in Windows CMD/PowerShell (works from any folder)</div>
+        <pre class="code-block" style="white-space:pre-wrap;word-break:break-all;margin:6px 0 0;">powershell -NoProfile -ExecutionPolicy Bypass -Command "&amp; ([scriptblock]::Create((irm ${PUBLIC_API_URL}/install.ps1))) -Mode logit-screen -Duration 10m -BatchSize 4"</pre>
+        <p class="muted" style="font-size:0.8rem;margin:8px 0 0;">Auto-downloads to <code>%USERPROFILE%\virtualcellathome</code>, checks your GPU, and sets up Python 3.12 + CUDA. <a href="/install.ps1" target="_blank" rel="noopener">Inspect install.ps1 &#8599;</a> &middot; macOS/Linux &amp; raw Python on <a href="/contribute">/contribute</a> (${tip("~8 KB Stage-1 receipts", TIPS.STAGE1_PACKED)}).</p>
       </div>
       <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
         <div>
@@ -1514,7 +1519,8 @@ export function renderHomePage(
           fast: ["Quick AI drug tests (Tier 1 Speedrun)", "A fast 1-second scan per medicine that checks how CellGemma thinks 5 cancer cell lines react across 3 doses (0.05, 0.5, 5 \u00b5M) \u2014 about 200\u00d7 faster than a full run, built to spot promising leads quickly."],
           panels: ["Full drug sets finished (448-compound cohorts)", "Complete sets of 448 approved medicines tested on the exact same cancer cell type and dose, so scientists can compare every drug side-by-side fairly."],
           full8k: ["Deep AI simulations (Tier 2 \u00b7 Full 8K decoder)", "Detailed full-model CellGemma checkups (up to 8,192 tokens) run through Google\u2019s official ExpressionDecoder to estimate how strongly each individual gene turns up or down."],
-          wetlab: ["Real lab results linked (Tier 3 \u00b7 Wet-lab guardrails)", "Thousands of real laboratory experiments (Tahoe-100M, Replogle-Nadig, sci-Plex 3, Parse 10M) linked free under CC0-1.0 so we check AI predictions against reality and never waste volunteer GPUs re-running already-measured science."],
+          wetlab: ["Real lab results linked (Tier 3 \u00b7 Wet-lab guardrails)", "2,679 unique wet-lab perturbations across 5 public atlases (Tahoe-100M, Replogle-Nadig, sci-Plex 3, Parse 10M, Dong) linked free under CC0-1.0 so we check AI predictions against reality and never waste volunteer GPUs re-running already-measured science."],
+          organtox: ["FDA clinical safety profiles (OrganTox-NAM \u00b7 MIT)", "2,120 FDA/ChEMBL clinical safety guardrails (492 FDA boxed warnings, 273 withdrawn drugs, 893 severe 5-organ toxicity flags from DILIrank 2.0, DICTrank, ChEMBL v34 &amp; OpenFDA), integrated from shamsburki/organtox-nam (MIT license) so in-silico leads surface clinical risk immediately."],
         };
         const statExp = document.getElementById("home-stat-explain");
         let lastStatKey = "";
@@ -1813,6 +1819,7 @@ export function renderAtlasPage(
           <div id="detail-source-badge" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;"></div>
           <h2 id="detail-title" style="margin:0 0 6px;">${initialTask ? escHtml(perturbationLabel(initialTask.perturbation_json, initialTask.id)) : "Loading Perturbation Atlas..."}</h2>
           <div id="detail-drugs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>
+          <div id="detail-organ-tox" style="display:none;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"></div>
           <div id="detail-meta" class="mono muted" style="font-size:0.82rem;"></div>
         </div>
         <div class="btn-row">
@@ -2394,6 +2401,59 @@ export function renderAtlasPage(
         return wh.startsWith("@") ? wh : ("@" + wh);
       }
 
+      let organToxCachePromise = null;
+      function getOrganToxData() {
+        if (!organToxCachePromise) {
+          organToxCachePromise = fetch("/assets/data/organ_tox_guardrails.json")
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null);
+        }
+        return organToxCachePromise;
+      }
+
+      function renderOrganToxBadges(drugNames, slot) {
+        if (!slot) return;
+        const names = (drugNames || []).map(x => String(x || "").trim()).filter(Boolean);
+        if (!names.length) {
+          slot.style.display = "none";
+          slot.innerHTML = "";
+          return;
+        }
+        const renderToken = (slot.__toxSeq = (slot.__toxSeq || 0) + 1);
+        getOrganToxData().then(data => {
+          if (slot.__toxSeq !== renderToken) return;
+          const map = data && data.drugs;
+          if (!map) { slot.style.display = "none"; slot.innerHTML = ""; return; }
+          const pills = [];
+          for (const rawName of names) {
+            const key = rawName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+            const rec = map[key] || map[rawName.toLowerCase().trim()];
+            if (!rec) continue;
+            const prefix = names.length > 1 ? (esc(rawName) + ": ") : "";
+            if (rec.wd) {
+              pills.push('<span class="badge" style="border-color:rgba(225,29,72,0.55);color:var(--rose);font-size:0.74rem;" title="' + esc(rec.wc || "Withdrawn in ChEMBL v34") + '">' + prefix + 'ChEMBL Withdrawn</span>');
+            }
+            if (rec.bw) {
+              pills.push('<span class="badge badge-baseline" style="font-size:0.74rem;" title="OpenFDA Boxed Warning' + (rec.bwo && rec.bwo.length ? (" (" + esc(rec.bwo.join(", ")) + ")") : "") + '">' + prefix + 'FDA Boxed Warning</span>');
+            }
+            if (rec.org && rec.org.length) {
+              pills.push('<span class="badge badge-wetlab" style="font-size:0.74rem;" title="FDA DILIrank 2.0 / DICTrank / OpenFDA / ChEMBL 5-organ clinical safety profile">' + prefix + '5-Organ Flags: ' + esc(rec.org.join(", ")) + '</span>');
+            } else if (rec.dili || rec.dict) {
+              const lbl = [rec.dili ? ("DILI: " + rec.dili) : "", rec.dict ? ("DICT: " + rec.dict) : ""].filter(Boolean).join(" · ");
+              pills.push('<span class="badge" style="font-size:0.74rem;">' + prefix + esc(lbl) + '</span>');
+            }
+          }
+          if (!pills.length) {
+            slot.style.display = "none";
+            slot.innerHTML = "";
+            return;
+          }
+          pills.push('<a class="muted mono" style="font-size:0.72rem;margin-left:2px;" href="https://github.com/shamsburki/organtox-nam" target="_blank" rel="noopener">OrganTox-NAM (MIT) &#8599;</a>');
+          slot.innerHTML = pills.join("");
+          slot.style.display = "flex";
+        });
+      }
+
       async function promoteFastHitToFull(task, btn, statusEl) {
         if (!task || !task.drug) return;
         const origLabel = btn.textContent;
@@ -2519,6 +2579,7 @@ export function renderAtlasPage(
         el("detail-drugs").querySelectorAll("[data-target-gene]").forEach(btn => {
           btn.addEventListener("click", () => openGeneExplainer(btn.getAttribute("data-target-gene")));
         });
+        renderOrganToxBadges((task.drugs && task.drugs.length) ? task.drugs : (task.drug ? [task.drug] : []), el("detail-organ-tox"));
 
         if (isWetLab) {
           el("detail-meta").textContent =
@@ -3917,7 +3978,7 @@ export function renderContributePage(
             <span><span class="badge badge-wetlab">mlx-8bit-ple-safe</span> <span class="badge badge-baseline">Needs Community Tester</span></span>
           </div>
           <p class="muted" style="margin:0;font-size:0.83rem;">
-            Must use PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in <code>bf16</code>, e.g. <code>pratikgx/cellgemma-e4b-MLX-8bit</code>) + pass startup <code>MYC</code> single-token canary. Test with <code>client/speedrun_portable.py --backend mlx --canary-only</code> and report parity via <a href="/feedback">/feedback</a>.
+            Uses PLE-safe 8-bit MLX quantization (keeping token embeddings, Gemma 4 Per-Layer Embeddings, and layer norms in <code>bf16</code>, e.g. <code>pratikgx/cellgemma-e4b-MLX-8bit</code>) + startup <code>MYC</code> single-token canary. Hardened with <code>&lt;turn|&gt;</code> EOS token registration, <code>CELLGEMMA_MLX_MODEL</code> env support, and <code>IProgress</code> warning filtering adapted from <a href="https://github.com/robert-mcdermott/cellgemma-mlx" target="_blank" rel="noopener">robert-mcdermott/cellgemma-mlx</a> (Apache-2.0), plus Metal cache cleanup inspired by <a href="https://github.com/shamsburki/organtox-nam" target="_blank" rel="noopener">shamsburki/organtox-nam</a> (MIT; also documents NVMe-mmap exact-<code>bf16</code> execution on 16 GB Macs). Test with <code>client/speedrun_portable.py --backend mlx --canary-only</code> and report parity via <a href="/feedback">/feedback</a>.
           </p>
         </div>
         <div class="tier-card" style="border-color:rgba(251,191,36,0.38);">
@@ -3936,8 +3997,16 @@ export function renderContributePage(
     </div>
 
     <div class="card" style="margin-bottom:20px;">
-      <h3>1-Command Hardware Check &amp; CLI Runner</h3>
-      <pre class="code-block" style="white-space:pre-wrap;margin:10px 0;">git clone https://github.com/advancedsuperintelligence/virtualcellathome.git
+      <h3>1-Paste Auto-Setup Launcher (Works From Any Folder) &amp; Manual CLI</h3>
+      <p class="muted" style="font-size:0.84rem;margin:4px 0 10px;">
+        Don&rsquo;t have the repo cloned yet? Paste the 1-line launcher for your OS into any terminal (even <code>C:\Windows\System32</code>). It downloads VirtualCellAtHome to your home folder, runs <code>detect_hardware.py</code>, creates an isolated Python 3.12 <code>.venv</code> with CUDA PyTorch or MLX, and launches automatically.
+      </p>
+      <div class="mono muted" style="font-size:0.74rem;margin-bottom:4px;">Windows (Command Prompt or PowerShell &mdash; <a href="/install.ps1" target="_blank" rel="noopener">inspect install.ps1 &#8599;</a>):</div>
+      <pre class="code-block" style="white-space:pre-wrap;word-break:break-all;margin:0 0 12px;">powershell -NoProfile -ExecutionPolicy Bypass -Command "&amp; ([scriptblock]::Create((irm ${PUBLIC_API_URL}/install.ps1))) -Mode logit-screen -Duration 10m -BatchSize 4"</pre>
+      <div class="mono muted" style="font-size:0.74rem;margin-bottom:4px;">macOS / Linux (<a href="/install.sh" target="_blank" rel="noopener">inspect install.sh &#8599;</a>):</div>
+      <pre class="code-block" style="white-space:pre-wrap;word-break:break-all;margin:0 0 12px;">curl -fsSL ${PUBLIC_API_URL}/install.sh | bash -s -- --mode logit-screen --duration 10m --batch-size 4</pre>
+      <div class="mono muted" style="font-size:0.74rem;margin-bottom:4px;">Manual Git + Python CLI (if you prefer step-by-step control):</div>
+      <pre class="code-block" style="white-space:pre-wrap;margin:0;">git clone https://github.com/advancedsuperintelligence/virtualcellathome.git
 cd virtualcellathome
 python client/detect_hardware.py
 # Verified NVIDIA CUDA (>=16 GB VRAM):

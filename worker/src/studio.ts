@@ -429,6 +429,27 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         let activeEvidenceTab = "fast";
         let wetlabCache = null;
         let studioCatalog = null;
+        let organToxPromise = null;
+        function normDrugKey(s) {
+          return String(s || "").trim().toLowerCase()
+            .replace(/\s*\([^)]*\)\s*/g, " ")
+            .replace(/\s+(hydrochloride|mesylate|maleate|chloride|sodium|sulfate|citrate|hydrate|trihydrate|tartrate|fumarate|phosphate|acetate|besylate|tosylate|calcium|potassium|bromide|dihydrate|monohydrate|hemifumarate|succinate|hcl)\b.*$/, "")
+            .trim();
+        }
+        function fetchOrganToxNote(drugName) {
+          if (!organToxPromise) {
+            organToxPromise = fetch("/assets/data/organ_tox_guardrails.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+          }
+          return organToxPromise.then(function (d) {
+            const rec = d && d.drugs && d.drugs[normDrugKey(drugName)];
+            if (!rec) return "";
+            const parts = [];
+            if (rec.wd) parts.push("ChEMBL Withdrawn");
+            if (rec.bw) parts.push("FDA Boxed Warning");
+            if (rec.org && rec.org.length) parts.push("Organ flags: " + rec.org.join("/"));
+            return parts.length ? (" · Clinical safety (OrganTox-NAM, MIT): " + parts.join(", ")) : "";
+          });
+        }
         const structureByCidCache = new Map();
         let activeMolRecord = null; // { cid, name, geometry, structure } | null (NO FALLBACK_MOL!)
 
@@ -1608,10 +1629,14 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
           await resolveActiveMolecule(primaryState.drug, primaryState.fast);
           compareState = (cmpCell && cmpCell !== cell) ? await fetchConditionReceipts(cmpCell, drug, dose) : null;
 
-          el("st-status-bar").textContent =
+          const baseStatus =
             "Viewing: " + primaryState.drug + " in " + primaryState.cell + " (" + primaryState.dose + " uM) · " +
             "Fast=" + (primaryState.fast ? "SAVED" : "NONE") + " · Full=" + (primaryState.full ? "SAVED" : "NONE") + " · Wet-Lab=" + (primaryState.wetlab ? "MATCHED" : "NONE") +
             " · 0 GPU calls";
+          el("st-status-bar").textContent = baseStatus;
+          fetchOrganToxNote(primaryState.drug).then(function (toxNote) {
+            if (seq === loadSequence && toxNote) el("st-status-bar").textContent = baseStatus + toxNote;
+          });
 
           if(seq!==loadSequence)return;
           const tier=getActiveCanvasTier();

@@ -1518,6 +1518,40 @@ async function runTests() {
   assert.ok(findingsHtml.includes("2026-12-05") && findingsHtml.includes("DEPMAP PRISM 19Q4") && findingsHtml.includes("Zenodo 24869680"));
   console.log(`[PASS] <500-Token OOD Collapse Gate & Dated 2026-12-05 PRISM + MCF-7 HLTH-20515 Findings`);
 
+  // 24. OrganTox-NAM (MIT) Safety Guardrails, MLX Community Attribution (Apache-2.0 / MIT), & 1-Paste Launchers
+  const organToxPath = path.join(dataDir, "organ_tox_guardrails.json");
+  const organTox = JSON.parse(fs.readFileSync(organToxPath, "utf8"));
+  assert.equal(organTox.attribution?.license, "MIT", "OrganTox-NAM asset must preserve MIT license");
+  assert.ok(
+    String(organTox.attribution?.license_text || "").includes("Shams Ur Rehman"),
+    "OrganTox-NAM asset must embed verbatim MIT copyright notice"
+  );
+  assert.ok((organTox.counts?.total_drugs || 0) >= 2100, "OrganTox-NAM asset must include >= 2,100 FDA/ChEMBL drugs");
+  assert.ok(atlasHtml.includes("organ_tox_guardrails.json") && atlasHtml.includes('id="detail-organ-tox"'), "/atlas must render OrganTox-NAM clinical safety badges");
+  assert.ok(findingsHtml.includes("OrganTox-NAM") && findingsHtml.includes("shamsburki/organtox-nam"), "/findings must include dated OrganTox-NAM safety audit card");
+  assert.ok(homeHtmlCheck.includes("2,679") && homeHtmlCheck.includes("2,120") && homeHtmlCheck.includes("/install.ps1"), "Homepage must show 2,679 wet-lab perturbations, 2,120 FDA safety profiles, and 1-paste launcher");
+  assert.ok(
+    contribHtml.includes("robert-mcdermott/cellgemma-mlx") &&
+      contribHtml.includes("Apache-2.0") &&
+      contribHtml.includes("shamsburki/organtox-nam") &&
+      contribHtml.includes("/install.ps1") &&
+      contribHtml.includes("/install.sh"),
+    "/contribute must attribute cellgemma-mlx (Apache-2.0) & organtox-nam (MIT) and document 1-paste launchers"
+  );
+  assert.ok(
+    mapHtml.includes("batch-os-btns") && mapHtml.includes("batch-handle-input") && mapHtml.includes("/install.ps1") && mapHtml.includes("/install.sh"),
+    "/map Claim Next Speedrun box must offer OS 1-paste launchers and editable handle input"
+  );
+  const publicDir = path.resolve(dataDir, "../..");
+  const ps1Buf = fs.readFileSync(path.join(publicDir, "install.ps1"));
+  const shBuf = fs.readFileSync(path.join(publicDir, "install.sh"));
+  assert.ok(!ps1Buf.some((b) => b > 127), "install.ps1 must be pure 7-bit ASCII with no UTF-8 BOM");
+  assert.ok(!shBuf.some((b) => b > 127) && !shBuf.includes(13), "install.sh must be pure 7-bit ASCII with LF line endings");
+  const ps1Text = ps1Buf.toString("ascii");
+  assert.ok(ps1Text.includes("detect_hardware.py") && ps1Text.includes("virtualcell_worker.py"), "install.ps1 must probe hardware and launch worker");
+  assert.ok(shBuf.toString("ascii").includes("detect_hardware.py") && shBuf.toString("ascii").includes("speedrun_portable.py"), "install.sh must support CUDA and Apple Silicon MLX");
+  console.log(`[PASS] OrganTox-NAM (MIT, ${organTox.counts.total_drugs} drugs), MLX Attribution & 1-Paste Cross-OS Launchers`);
+
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }
 

@@ -293,9 +293,23 @@ export function renderCoopMapContent(): string {
         <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="overnight">Speedrun &middot; Overnight</button>
         <button type="button" class="btn btn-sm" data-mode="full" data-dur="1h">Full 8,192-Token Verification</button>
       </div>
-      <pre id="batch-cmd-pre" style="margin:0 0 10px;padding:12px 14px;font-size:0.80rem;background:rgba(4,8,18,0.88);border:1px solid rgba(56,189,248,0.30);border-radius:10px;overflow-x:auto;"><code>python client/virtualcell_worker.py --handle your-handle --mode logit-screen --duration 10m --batch-size 4</code></pre>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="batch-os-btns" role="group" aria-label="Target terminal platform">
+          <button type="button" class="btn btn-sm map-tab-active" data-os="windows">Windows 1-Paste (CMD / PowerShell)</button>
+          <button type="button" class="btn btn-sm" data-os="unix">macOS / Linux 1-Paste</button>
+          <button type="button" class="btn btn-sm" data-os="raw">Already Cloned (Raw Python)</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <label for="batch-handle-input" class="mono muted" style="font-size:0.74rem;margin:0;white-space:nowrap;">Public handle (optional):</label>
+          <input id="batch-handle-input" type="text" maxlength="39" placeholder="prompts if blank" style="width:170px;padding:4px 8px;font-size:0.80rem;" />
+        </div>
+      </div>
+      <div id="batch-cmd-note" class="muted" style="font-size:0.80rem;margin-bottom:8px;">
+        Works from <strong>any</strong> Windows Command Prompt or PowerShell folder (even <code>C:\Windows\System32</code>): downloads VirtualCellAtHome to <code>%USERPROFILE%\virtualcellathome</code>, checks your GPU, prepares Python 3.12 + CUDA PyTorch, and starts your run. <a href="/install.ps1" target="_blank" rel="noopener">Inspect install.ps1 &#8599;</a>
+      </div>
+      <pre id="batch-cmd-pre" class="code-block" style="margin:0 0 10px;padding:12px 14px;font-size:0.80rem;border-radius:10px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;"><code>powershell -NoProfile -ExecutionPolicy Bypass -Command "&amp; ([scriptblock]::Create((irm https://virtualcellathome.advancedsuperintelligence.workers.dev/install.ps1))) -Mode logit-screen -Duration 10m -BatchSize 4"</code></pre>
       <div class="btn-row">
-        <button type="button" class="btn btn-primary" id="btn-copy-batch-cmd">Copy GPU Command</button>
+        <button type="button" class="btn btn-primary" id="btn-copy-batch-cmd">Copy 1-Paste GPU Command</button>
         <a class="btn" href="/contribute">Full Worker Setup &amp; AI Agent Prompt &rarr;</a>
         <a class="btn" href="/api/blocks" target="_blank" rel="noopener">Live Block Queue &#8599;</a>
         <a class="btn" href="/di-omics">Worked Benchmark: di-omics K562 (20 Genes) &rarr;</a>
@@ -1028,23 +1042,68 @@ export function renderCoopMapContent(): string {
         el("ext-prev-btn").addEventListener("click", function () { if (extPage > 1) { extPage--; renderExternalTable(); } });
         el("ext-next-btn").addEventListener("click", function () { extPage++; renderExternalTable(); });
 
+        let batchMode = "logit-screen";
+        let batchDur = "10m";
+        let batchOs = (typeof navigator !== "undefined" && /Mac|Linux|X11/i.test(navigator.userAgent || "") && !/Win/i.test(navigator.userAgent || "")) ? "unix" : "windows";
+        const SITE_ORIGIN = (typeof location !== "undefined" && location.origin && location.origin.indexOf("http") === 0)
+          ? location.origin
+          : "https://virtualcellathome.advancedsuperintelligence.workers.dev";
+
+        function renderBatchCommand() {
+          const handleRaw = (el("batch-handle-input") && el("batch-handle-input").value) || "";
+          const cleanHandle = handleRaw.replace(/[^a-zA-Z0-9._-]/g, "").trim();
+          let cmd = "";
+          let noteHtml = "";
+          if (batchOs === "windows") {
+            const hFlag = cleanHandle ? (" -Handle " + cleanHandle) : "";
+            const dFlag = batchMode === "full" ? "" : (" -Duration " + batchDur);
+            cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm ' + SITE_ORIGIN + '/install.ps1)))' + hFlag + ' -Mode ' + batchMode + dFlag + ' -BatchSize 4"';
+            noteHtml = 'Works from <strong>any</strong> Windows Command Prompt or PowerShell folder (even <code>C:\\Windows\\System32</code>): downloads VirtualCellAtHome to <code>%USERPROFILE%\\virtualcellathome</code>, checks your GPU, prepares Python 3.12 + CUDA PyTorch, and starts your run. <a href="/install.ps1" target="_blank" rel="noopener">Inspect install.ps1 &#8599;</a>';
+          } else if (batchOs === "unix") {
+            const hFlag = cleanHandle ? (" --handle " + cleanHandle) : "";
+            const dFlag = batchMode === "full" ? "" : (" --duration " + batchDur);
+            cmd = "curl -fsSL " + SITE_ORIGIN + "/install.sh | bash -s --" + hFlag + " --mode " + batchMode + dFlag + " --batch-size 4";
+            noteHtml = 'Works from <strong>any</strong> macOS or Linux terminal folder: clones into <code>~/virtualcellathome</code>, detects NVIDIA CUDA or Apple Silicon MLX, sets up <code>.venv</code>, and starts your run. <a href="/install.sh" target="_blank" rel="noopener">Inspect install.sh &#8599;</a>';
+          } else {
+            const hVal = cleanHandle || "your-handle";
+            cmd = batchMode === "full"
+              ? "cd virtualcellathome && python client/virtualcell_worker.py --handle " + hVal + " --mode full --batch-size 4"
+              : "cd virtualcellathome && python client/virtualcell_worker.py --handle " + hVal + " --mode logit-screen --duration " + batchDur + " --batch-size 4";
+            noteHtml = 'Already cloned and installed dependencies? Run this from the parent folder of <code>virtualcellathome</code> (or omit <code>cd virtualcellathome &amp;&amp;</code> if you are already inside it).';
+          }
+          el("batch-cmd-pre").innerHTML = "<code>" + esc(cmd) + "</code>";
+          if (el("batch-cmd-note")) el("batch-cmd-note").innerHTML = noteHtml;
+          document.querySelectorAll("#batch-os-btns button").forEach(function (b) {
+            b.classList.toggle("map-tab-active", b.getAttribute("data-os") === batchOs);
+          });
+        }
+
         document.querySelectorAll("#batch-preset-btns button").forEach(function (btn) {
           btn.addEventListener("click", function () {
             document.querySelectorAll("#batch-preset-btns button").forEach(function (b) { b.classList.toggle("map-tab-active", b === btn); });
-            const mode = btn.getAttribute("data-mode");
-            const dur = btn.getAttribute("data-dur");
-            const cmd = mode === "full"
-              ? "python client/virtualcell_worker.py --handle your-handle --mode full --batch-size 4"
-              : "python client/virtualcell_worker.py --handle your-handle --mode logit-screen --duration " + dur + " --batch-size 4";
-            el("batch-cmd-pre").innerHTML = "<code>" + esc(cmd) + "</code>";
+            batchMode = btn.getAttribute("data-mode") || "logit-screen";
+            batchDur = btn.getAttribute("data-dur") || "10m";
+            renderBatchCommand();
           });
         });
+
+        document.querySelectorAll("#batch-os-btns button").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            batchOs = btn.getAttribute("data-os") || "windows";
+            renderBatchCommand();
+          });
+        });
+
+        if (el("batch-handle-input")) {
+          el("batch-handle-input").addEventListener("input", renderBatchCommand);
+        }
+        renderBatchCommand();
 
         el("btn-copy-batch-cmd").addEventListener("click", function () {
           const text = el("batch-cmd-pre").textContent.trim();
           navigator.clipboard && navigator.clipboard.writeText(text);
           el("btn-copy-batch-cmd").textContent = "Copied!";
-          setTimeout(function () { el("btn-copy-batch-cmd").textContent = "Copy GPU Command"; }, 1500);
+          setTimeout(function () { el("btn-copy-batch-cmd").textContent = "Copy 1-Paste GPU Command"; }, 1500);
         });
 
         // Initial load (static wetlab + external once, live APIs refreshed every 8s when Watch is checked)

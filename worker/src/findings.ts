@@ -85,6 +85,20 @@ export function renderFindingsContent(): string {
         </p>
       </article>
 
+      <article class="card" style="border-color:rgba(190,18,60,0.36);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-baseline mono">2026-12-05</span>
+            <span class="badge">CLINICAL ORGAN-SAFETY GUARDRAILS &middot; ORGANTOX-NAM (MIT)</span>
+          </div>
+          <span class="mono muted" style="font-size:0.74rem;">Shams Ur Rehman, MBBS (<a href="https://github.com/shamsburki/organtox-nam/tree/25c8c9f41dcfe6a34a3b53dd0e7361ca77539f59" target="_blank" rel="noopener">shamsburki/organtox-nam @ 25c8c9f4 &#8599;</a> &middot; MIT License)</span>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1.05rem;">2,120 FDA/ChEMBL Organ-Safety Profiles Integrated Live: 301/448 of Our Screened Drugs Flagged for Known Boxed Warnings, Withdrawals &amp; 5-Organ Risk</h3>
+        <p style="margin:0;font-size:0.84rem;line-height:1.54;">
+          <strong>OrganTox-NAM</strong> evaluated <code>2,178</code> deterministic <code>bf16</code> CellGemma runs across 19 primary human lineages (6 organs) and 891 organic drugs harmonized from <strong>FDA NCTR DILIrank 2.0</strong> (liver), <strong>FDA DICTrank</strong> (heart), <strong>ChEMBL v34</strong> drug withdrawals, and <strong>OpenFDA</strong> boxed warnings &mdash; finding zero-shot CellGemma trailed chemistry baselines on clinical liver (AUROC <code>0.554</code> vs <code>0.740</code>) and heart toxicity (AUROC <code>0.456</code> vs <code>0.767</code>, with <code>26.1%</code> collapse &amp; <code>25.4%</code> plus-only collapse in cardiomyocytes). Using OrganTox-NAM&rsquo;s <strong>MIT-licensed</strong> master safety table (<a href="/assets/data/organ_tox_guardrails.json" target="_blank" rel="noopener">2,120 drugs bundled with verbatim MIT notice</a>), cross-checking our own 448-drug PDAC/lung panel matched <strong>301/448 drugs</strong> &mdash; flagging <strong>97 FDA Boxed Warnings</strong>, <strong>12 ChEMBL Withdrawals</strong> (including <code>Berberine</code>, <code>Valdecoxib</code>, <code>Rimonabant</code>, <code>Terfenadine</code>, <code>Tolcapone</code>), and <strong>149 severe 5-organ FDA tox flags</strong> (e.g., <code>DICTrank most</code> heart risk on <code>Trametinib</code>, <code>Encorafenib</code>, <code>Cobimetinib</code>, <code>Panobinostat</code>). All flags now display live on <code>/atlas</code> and Cell Studio.
+        </p>
+      </article>
+
       <!-- 2026-12-04: Multi-Line Cancer Screen Audit -->
       <article class="card" style="border-color:rgba(2,132,199,0.42);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">

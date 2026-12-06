@@ -365,24 +365,44 @@ def jaccard_sets(a: set[str], b: set[str]) -> float:
 # ---------------------------------------------------------------------------
 
 class MlxSpeedrunBackend:
-    """Apple Silicon MLX 2-step logit-screen scorer (`mlx-8bit-ple-safe`)."""
+    """Apple Silicon MLX 2-step logit-screen scorer (`mlx-8bit-ple-safe`).
+
+    Hardened with Apple Silicon MLX fixes adapted from:
+    - robert-mcdermott/cellgemma-mlx (Apache-2.0, commit 7f6e2131):
+      CELLGEMMA_MLX_MODEL env support, <turn|> EOS registration, notebook warning filter.
+    - shamsburki/organtox-nam (MIT, commit 25c8c9f4):
+      explicit Metal cache clearing on 16 GB unified memory; see mlx_bf16_engine.py
+      for zero-RAM NVMe mmap PLE + gene-pruned lm_head bit-exact BF16 on 16 GB Macs.
+    """
 
     def __init__(self, model_id: str, *, allow_kv_reuse: bool = True) -> None:
+        import warnings
+
+        # Suppress harmless ipywidgets warning outside notebooks (robert-mcdermott/cellgemma-mlx, Apache-2.0)
+        warnings.filterwarnings("ignore", message="IProgress not found")
         import mlx.core as mx  # type: ignore
         import mlx_lm  # type: ignore
 
+        resolved_model = (
+            os.environ.get("CELLGEMMA_MLX_MODEL", "").strip()
+            if model_id == DEFAULT_MLX_MODEL_ID and os.environ.get("CELLGEMMA_MLX_MODEL", "").strip()
+            else model_id
+        )
         self.mx = mx
         self.mlx_lm = mlx_lm
-        self.model_id = model_id
+        self.model_id = resolved_model
         self.allow_kv_reuse = allow_kv_reuse
         self.runtime_precision = BACKEND_RUNTIME_PRECISION["mlx"]
 
         t0 = time.time()
-        print(f"[mlx] Loading {model_id} ...", flush=True)
-        self.model, self.tokenizer = mlx_lm.load(model_id)
+        print(f"[mlx] Loading {resolved_model} ...", flush=True)
+        self.model, self.tokenizer = mlx_lm.load(resolved_model)
+        # Register <turn|> as EOS just like Google's reference & robert-mcdermott/cellgemma-mlx (Apache-2.0)
+        if hasattr(self.tokenizer, "add_eos_token"):
+            self.tokenizer.add_eos_token("<turn|>")
         self._hf_tok = getattr(self.tokenizer, "_tokenizer", self.tokenizer)
         self.device_label = self._detect_device_label()
-        self.model_sha = self._detect_model_sha(model_id)
+        self.model_sha = self._detect_model_sha(resolved_model)
         self.canary_summary = self.run_tokenizer_canary()
         print(
             f"[mlx] Loaded in {time.time() - t0:.1f}s | device={self.device_label} | sha={self.model_sha}",
@@ -531,6 +551,11 @@ class MlxSpeedrunBackend:
         idx_arr = np.asarray(gene_token_ids, dtype=np.int64)
         diffs = log_p_up[idx_arr] - log_p_dn[idx_arr]
         scores = {g: float(diffs[i]) for i, g in enumerate(gene_names)}
+        # Prevent Metal unified-memory growth across 250-drug blocks on 16 GB Apple Silicon Macs
+        if hasattr(mx, "clear_cache"):
+            mx.clear_cache()
+        elif hasattr(mx, "metal") and hasattr(mx.metal, "clear_cache"):
+            mx.metal.clear_cache()
         return scores, {"n_prompt_tokens": len(prompt_ids), "n_genes": len(gene_names), "kv_reused": kv_reused}
 
 
