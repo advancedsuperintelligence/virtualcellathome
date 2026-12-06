@@ -226,8 +226,8 @@ export function renderCoopMapContent(): string {
           <div class="muted mono" style="padding:20px;">Loading exact-condition tiles...</div>
         </div>
 
-        <div id="condition-drawer" class="card" style="display:none;background:rgba(4,8,18,0.86);border-color:rgba(56,189,248,0.45);"></div>
-        <div id="replay-drawer" class="card" style="display:none;margin-top:14px;background:rgba(2,6,23,0.94);border-color:rgba(52,211,153,0.55);"></div>
+        <div id="condition-drawer" class="card" style="display:none;background:var(--surface-1);border-color:rgba(2,132,199,0.45);"></div>
+        <div id="replay-drawer" class="card" style="display:none;margin-top:14px;background:var(--surface-1);border-color:rgba(5,150,105,0.50);"></div>
       </div>
 
       <div id="board-external-wrap" style="display:none;">

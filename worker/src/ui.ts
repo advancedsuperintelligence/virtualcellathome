@@ -571,8 +571,8 @@ html[data-theme="dark"] .disclaimer-inline { color: #e9cf95; }
 .arena-pill.active { background: rgba(62, 224, 165, 0.12); color: var(--emerald); font-weight: 600; }
 .nav { display: flex; align-items: center; gap: 2px; }
 .nav a, .nav summary {
-  color: var(--muted); font-size: 0.875rem; font-weight: 500;
-  padding: 7px 11px; border-radius: 9px; transition: color 0.15s var(--ease), background 0.15s var(--ease);
+  color: var(--muted); font-size: 0.84rem; font-weight: 500;
+  padding: 6px 9px; border-radius: 9px; transition: color 0.15s var(--ease), background 0.15s var(--ease);
   white-space: nowrap; cursor: pointer; list-style: none;
 }
 .nav summary::-webkit-details-marker { display: none; }
@@ -603,7 +603,7 @@ html[data-theme="dark"] .disclaimer-inline { color: #e9cf95; }
 @media (max-width: 1080px) {
   .arena-switcher { display: none; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1120px) {
   .topbar-inner { flex-wrap: wrap; padding: 10px 16px; }
   .nav-toggle { display: inline-flex; }
   .nav-toggle summary {

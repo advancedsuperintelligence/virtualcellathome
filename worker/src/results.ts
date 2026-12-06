@@ -86,11 +86,11 @@ export function renderResultsContent(): string {
       }
       .res-controls-grid {
         display: grid;
-        grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(140px, 1fr));
+        grid-template-columns: minmax(200px, 1.8fr) repeat(4, minmax(125px, 1fr));
         gap: 10px;
         align-items: end;
       }
-      @media (max-width: 960px) {
+      @media (max-width: 1080px) {
         .res-controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 560px) {
@@ -486,7 +486,7 @@ export function renderResultsContent(): string {
               const cellArr = Array.from(g.cells);
               const cellStr = cellArr.slice(0, 4).join(", ") + (cellArr.length > 4 ? (" +" + (cellArr.length - 4)) : "");
               const sigStr = g.bestGrowthStop > -900
-                ? '<span class="mono ' + (g.bestGrowthStop > 0 ? 'res-score-pos' : 'muted') + '">Growth stop: ' + (g.bestGrowthStop > 0 ? "+" : "") + g.bestGrowthStop.toFixed(1) + '</span>'
+                ? '<span class="mono ' + (g.bestGrowthStop > 0 ? 'res-score-pos' : 'muted') + '">Best anti-growth: ' + (g.bestGrowthStop > 0 ? "+" : "") + g.bestGrowthStop.toFixed(1) + '</span>'
                 : '<span class="muted">&mdash;</span>';
               return '<tr>' +
                 '<td><strong>' + esc(g.name) + '</strong><div class="mono muted" style="font-size:0.72rem;">' + g.total + ' total record' + (g.total === 1 ? '' : 's') + '</div></td>' +
@@ -801,13 +801,14 @@ export function renderResultsContent(): string {
               }
               const growth = Number(p12[0] || 0);
               const brakes = Number(p12[1] || 0);
-              const growthStop = -growth; // Higher = stronger growth suppression
+              const mapk = Number(p12[7] || 0);
+              const growthStop = Math.max(-growth, -mapk); // Higher = stronger growth or MAPK suppression
               const tox = lookupSafety(name);
               const doseStr = doseNum != null ? (String(doseNum) + " \u00b5M") : "0.5 \u00b5M";
               const gCls = growth <= -15 ? "res-score-pos" : (growth >= 15 ? "res-score-neg" : "muted");
-              const bCls = brakes >= 15 ? "res-score-pos" : "muted";
-              const sigHtml = '<span class="mono" style="font-size:0.75rem;">Growth <span class="' + gCls + '">' + (growth > 0 ? "+" : "") + growth.toFixed(1) + '</span> · Brakes <span class="' + bCls + '">' + (brakes > 0 ? "+" : "") + brakes.toFixed(1) + '</span></span>';
-              const sigPlain = "Growth " + growth.toFixed(1) + " | Brakes " + brakes.toFixed(1);
+              const mCls = mapk <= -15 ? "res-score-pos" : (mapk >= 15 ? "res-score-neg" : "muted");
+              const sigHtml = '<span class="mono" style="font-size:0.75rem;">Growth <span class="' + gCls + '">' + (growth > 0 ? "+" : "") + growth.toFixed(1) + '</span> &middot; MAPK <span class="' + mCls + '">' + (mapk > 0 ? "+" : "") + mapk.toFixed(1) + '</span></span>';
+              const sigPlain = "Growth " + growth.toFixed(1) + " | MAPK " + mapk.toFixed(1) + " | Brakes " + brakes.toFixed(1);
               rows.push({
                 tier: "speedrun", tierRank: 3,
                 name,
