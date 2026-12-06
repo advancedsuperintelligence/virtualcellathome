@@ -1598,8 +1598,13 @@ async function runTests() {
     "/findings must include Gamow Labs IMR-90 audit card and link clean Wave-2 RDKit manifest"
   );
   assert.ok(
-    mapHtml.includes('id="ext-ood-caution"') && mapHtml.includes("Gamow Labs IMR-90"),
-    "/map external community tabs must include primary-cell OOD caution banner"
+    mapHtml.includes('id="ext-ood-caution"') &&
+      mapHtml.includes("Gamow Labs IMR-90") &&
+      mapHtml.includes('id="map-cell-explainer"') &&
+      mapHtml.includes('id="map-tile-explainer"') &&
+      mapHtml.includes('id="batch-preset-explainer"') &&
+      mapHtml.includes("Human Lung Cancer Cells"),
+    "/map must include primary-cell OOD caution banner and kid-friendly hover explainer strips"
   );
   const wave2Path = path.join(dataDir, "pdac_wave2_rdkit_clean_448.json");
   const wave2 = JSON.parse(fs.readFileSync(wave2Path, "utf8"));

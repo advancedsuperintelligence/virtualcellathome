@@ -145,7 +145,35 @@ export function renderCoopMapContent(): string {
       }
       @media (prefers-reduced-motion: reduce) {
         .coop-tile.tile-running { animation: none; }
+        .map-hover-box.map-pulse, .map-hover-box.map-pulse .map-hover-body { animation: none; }
       }
+      .map-hover-box {
+        padding: 9px 13px;
+        border-radius: 10px;
+        border: 1px solid var(--border-strong);
+        border-left: 3px solid var(--cyan);
+        background: var(--surface-2);
+        color: var(--text-2);
+        font-size: 0.83rem;
+        line-height: 1.45;
+        min-height: 44px;
+        transition: border-color 0.25s ease;
+      }
+      .map-hover-box strong { color: var(--text); }
+      @keyframes mapPulseLight {
+        0% { background: var(--surface-2); border-left-color: transparent; }
+        22% { background: #dbeafe; border-left-color: #0284c7; }
+        100% { background: var(--surface-2); border-left-color: #0284c7; }
+      }
+      @keyframes mapPulseDark {
+        0% { background: var(--surface-2); border-left-color: transparent; }
+        22% { background: rgba(56, 189, 248, 0.18); border-left-color: #38bdf8; }
+        100% { background: var(--surface-2); border-left-color: #38bdf8; }
+      }
+      @keyframes mapFadeIn { 0% { opacity: 0.42; } 100% { opacity: 1; } }
+      .map-hover-box.map-pulse { animation: mapPulseLight 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+      html[data-theme="dark"] .map-hover-box.map-pulse { animation: mapPulseDark 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+      .map-hover-box.map-pulse .map-hover-body { animation: mapFadeIn 0.55s ease-out; }
     </style>
 
     <section class="hero" style="padding-bottom:16px;">
@@ -166,7 +194,7 @@ export function renderCoopMapContent(): string {
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <input id="map-handle-filter" type="search" placeholder="Your handle (own vs community)..." style="max-width:210px;padding:6px 10px;font-size:0.80rem;" />
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.80rem;color:#e2e8f0;cursor:pointer;user-select:none;">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.80rem;color:var(--text-2);cursor:pointer;user-select:none;">
             <input id="map-watch-toggle" type="checkbox" checked style="accent-color:var(--emerald);" />
             <span>Watch this batch (live 8s)</span>
           </label>
@@ -189,9 +217,12 @@ export function renderCoopMapContent(): string {
 
       <!-- INTERACTIVE SEGMENTED PROGRESS BAR = PRIMARY NAVIGATION -->
       <div class="seg-bar-wrap" id="campaign-seg-bar" role="navigation" aria-label="Campaign Cell-Line Segments"></div>
+      <div id="map-cell-explainer" class="map-hover-box" role="status" aria-live="polite" style="margin:0 0 12px;">
+        <span class="map-hover-body"><strong>Hover any cancer cell box above (like A549 or PANC-1) or any Tier button</strong> to see in plain English what those cells are, why scientists study them, and what happens when you click it.</span>
+      </div>
 
       <!-- ACTIVE BREADTH CAMPAIGNS: PDAC-BREADTH-001 (1,344) & A549-BREADTH-002 (448) KEPT SEPARATE -->
-      <div id="pdac-breadth-banner" style="margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(56,189,248,0.28);font-size:0.80rem;">
+      <div id="pdac-breadth-banner" style="margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid rgba(2,132,199,0.28);font-size:0.80rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
           <div>
             <span class="badge badge-consensus">PDAC-BREADTH-001</span>
@@ -232,6 +263,10 @@ export function renderCoopMapContent(): string {
           <button type="button" class="btn btn-sm" id="btn-board-ext">@TheMemeticist External Screen (2,440 Drugs, CC BY 4.0)</button>
           <a class="btn btn-sm btn-primary" href="#claim-batch-box">Claim next Speedrun &darr;</a>
         </div>
+      </div>
+
+      <div id="map-tile-explainer" class="map-hover-box" role="status" aria-live="polite" style="margin:0 0 12px;">
+        <span class="map-hover-body"><strong>Hover any medicine tile or subpanel button</strong> to learn in plain English what that medicine does, why it&rsquo;s on this board, and what will happen when you click it.</span>
       </div>
 
       <div id="board-coop-wrap">
@@ -305,11 +340,14 @@ export function renderCoopMapContent(): string {
       <p class="muted" style="font-size:0.80rem;margin:0 0 10px;">
         Want to fill one <em>specific</em> tile (like <strong>Piretanide in A549</strong>)? Click that tile above and use <strong>Fill THIS Exact Tile</strong> inside its drawer. Use the buttons below to pull the next unfinished drugs automatically from the shared queue.
       </p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;" id="batch-preset-btns">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;" id="batch-preset-btns">
         <button type="button" class="btn btn-sm map-tab-active" data-mode="logit-screen" data-dur="10m">Speedrun &middot; 10m (1 block)</button>
         <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="1h">Speedrun &middot; 1h (8 blocks)</button>
         <button type="button" class="btn btn-sm" data-mode="logit-screen" data-dur="overnight">Speedrun &middot; Overnight</button>
         <button type="button" class="btn btn-sm" data-mode="full" data-dur="1h">Full 8,192-Token Verification</button>
+      </div>
+      <div id="batch-preset-explainer" class="map-hover-box" role="status" aria-live="polite" style="margin:0 0 10px;">
+        <span class="map-hover-body"><strong>Hover any run preset above</strong> to see how long it takes, how many medicines it tests, and what your computer will do if you select it.</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:8px;">
         <div style="display:flex;gap:6px;flex-wrap:wrap;" id="batch-os-btns" role="group" aria-label="Target terminal platform">
@@ -369,6 +407,148 @@ export function renderCoopMapContent(): string {
       (function () {
         const CAMPAIGN_LINES = ${JSON.stringify(CAMPAIGN_LINES)};
         const CAMPAIGN_DRUGS = ${JSON.stringify(CAMPAIGN_DRUGS)};
+
+        const CELL_LINE_GUIDES = {
+          "A549": {
+            short: "Lung cancer",
+            title: "A549 — Human Lung Cancer Cells (Lab Workhorse)",
+            what: "Grown from a human lung tumor in 1972, A549 is biology\u2019s favorite test-track cell line. We test medicines here first because there is tons of real lab data to double-check the AI.",
+            action: "Click to view all 20 medicine tiles for A549 lung cancer cells — plus A549 tiles can run right in your browser on Google\u2019s free Cloud GPU."
+          },
+          "K562": {
+            short: "Blood cancer (leukemia)",
+            title: "K562 — Human Leukemia (Blood Cancer) Cells",
+            what: "Floating blood cancer cells (chronic myeloid leukemia) that behave very differently from solid tumors like lung or pancreas cancer. Great for seeing if a medicine only hits blood cancers or works broadly.",
+            action: "Click to switch the 20 tiles below to K562 blood cancer cells and inspect or queue a run."
+          },
+          "PANC-1": {
+            short: "Pancreatic cancer #1",
+            title: "PANC-1 — Tough Pancreatic Cancer Cells (KRAS Mutant)",
+            what: "A notoriously drug-resistant pancreatic ductal cancer line driven by a KRAS growth mutation. One of our 3 pancreatic lines we compare side-by-side to spot real, repeatable hits.",
+            action: "Click to view the 20 medicine tiles for PANC-1 pancreatic cancer cells and compare them against the other two pancreatic lines."
+          },
+          "MIA PaCa-2": {
+            short: "Pancreatic cancer #2",
+            title: "MIA PaCa-2 — Fast-Growing Pancreatic Cancer Cells",
+            what: "A second pancreatic cancer line from a different patient (different KRAS mutation than PANC-1). If a medicine slows down BOTH PANC-1 and MIA PaCa-2, it\u2019s much less likely to be a fluke.",
+            action: "Click to switch the 20 tiles below to MIA PaCa-2 pancreatic cancer cells."
+          },
+          "AsPC-1": {
+            short: "Pancreatic cancer #3",
+            title: "AsPC-1 — Metastatic Pancreatic Cancer Cells",
+            what: "A third pancreatic cancer line taken from cancer cells that had already spread (metastasized). Testing all 3 pancreatic lines together helps catch medicines that actually work across hard-to-treat tumors.",
+            action: "Click to switch the 20 tiles below to AsPC-1 pancreatic cancer cells."
+          }
+        };
+
+        const TIER_GUIDES = {
+          "full": {
+            title: "Tier 2: Full Check (Deep 8,192-Token AI Run)",
+            what: "Shows which tiles have a complete, slow, gene-by-gene AI checkup (~1 minute per medicine on a gaming GPU) that estimates how strongly thousands of individual genes turn up or down.",
+            action: "Click to highlight only tiles that have finished a Deep AI Checkup."
+          },
+          "fast": {
+            title: "Tier 1: Fast Screen (Quick 1-Second AI Speedrun)",
+            what: "Shows tiles covered by our rapid 2-step AI scanner (~200x faster than a full check) that scans 19,881 genes per drug to spot promising leads quickly.",
+            action: "Click to highlight tiles covered by Quick AI Speedruns."
+          },
+          "wetlab": {
+            title: "Tier 3: Wet-Lab (Real Laboratory Proof)",
+            what: "Shows tiles where scientists already physically tested this exact medicine on living cancer cells in a real laboratory (Tahoe-100M). Highest certainty — we never waste GPUs re-running these.",
+            action: "Click to highlight only tiles with real-world laboratory measurements."
+          },
+          "all": {
+            title: "Layered (All 3 Certainty Levels Combined)",
+            what: "Shows every tile colored by its strongest available proof: Solid Blue (Real Lab) > Striped Green (Full Deep AI) > Dotted Amber (Fast Speedrun) > Dashed (Untouched).",
+            action: "Click to see the full combined picture across all 3 levels at once."
+          }
+        };
+
+        const DRUG_GUIDES = {
+          "Furosemide": "A common everyday water pill (for blood pressure & swelling). Included because an earlier AI scan flagged it as a surprise pancreatic cancer candidate we want to test honestly.",
+          "Piretanide": "A close chemical cousin of Furosemide (another water pill). Testing cousins side-by-side checks whether the AI reacts to the shared chemical family or just memorized one drug\u2019s name.",
+          "Bumetanide": "A third water-pill cousin in the same family, used as a built-in negative control because it scored low in earlier screens.",
+          "Panobinostat": "A powerful FDA-approved cancer drug that unlocks silenced DNA switches (HDAC inhibitor). Acts as our gold-standard \u2018known strong responder\u2019 check.",
+          "Trametinib": "An FDA-approved melanoma/lung cancer medicine that flips OFF the stuck \u2018grow nonstop!\u2019 switch (MEK/MAPK pathway). Confirmed killer in real DepMap lab viability data.",
+          "Metformin": "The world\u2019s most common diabetes pill. Tweaks how cells burn sugar and energy; widely studied for gentle metabolic anti-cancer effects.",
+          "Sirolimus": "Also called Rapamycin — an FDA-approved transplant & longevity medicine that slows down the cell\u2019s protein-building growth factory (mTOR).",
+          "Disulfiram": "An old off-patent alcohol-aversion medicine being studied for repurposing because it jams cancer cells\u2019 trash-disposal machinery.",
+          "Niclosamide": "An inexpensive off-patent antiparasitic pill that disrupts cancer energy factories and growth signals in lab dishes.",
+          "Vorinostat": "An FDA-approved lymphoma drug (HDAC inhibitor, cousin of Panobinostat) that turns cell-cycle brake genes back ON.",
+          "Venetoclax": "An FDA-approved leukemia medicine that removes cancer cells\u2019 survival shield (BCL-2) so damaged cells self-destruct normally.",
+          "Osimertinib": "A modern targeted lung cancer pill that blocks mutant EGFR growth antennas on tumor surfaces.",
+          "Baclofen": "A common muscle-relaxant pill included as a calm everyday medicine baseline so we can tell strong cancer drugs apart from gentle non-cancer drugs.",
+          "Memantine": "A gentle brain/memory medicine included in our broad off-patent library to test whether the AI predicts calm or active cell responses.",
+          "Oxcarbazepine": "A common seizure-prevention medicine tested as part of our off-patent nervous-system control set.",
+          "Carbamazepine": "A classic off-patent nerve/seizure medicine included to check structural cousins against Oxcarbazepine.",
+          "Bupropion": "A widely used off-patent antidepressant included as a non-oncology comparison medicine.",
+          "Lamotrigine": "Another common off-patent nerve/mood stabilizer tested to verify specificity across non-cancer drugs.",
+          "Acetaminophen": "Everyday Tylenol (pain & fever reliever) — a crucial \u2018quiet control\u2019 that should NOT trigger dramatic cancer-killing programs at normal lab doses.",
+          "Caffeine": "Everyday coffee/tea stimulant — another \u2018quiet baseline\u2019 anchor so anyone can see how an ordinary substance compares to potent cancer drugs."
+        };
+
+        const SUBPANEL_GUIDES = {
+          "btn-show-all-lines": {
+            title: "Show All 5 Cell Lines at Once (100 Boxes)",
+            what: "Zooms out from one single cancer cell line to display all 5 cell lines \u00d7 20 medicines = 100 boxes together on one board.",
+            action: "Click to toggle between zooming into one cell line (20 boxes) and seeing all 100 boxes side-by-side."
+          },
+          "btn-board-coop": {
+            title: "Exact-Condition Campaign (Our Core 100-Box Board)",
+            what: "Our main shared co-op map where every box represents one exact medicine tested on one exact cancer cell line with verified receipts.",
+            action: "Click to return to the 20-tile interactive grid for the selected cancer cell line."
+          },
+          "btn-board-ext": {
+            title: "@TheMemeticist External Screen (2,440 Off-Patent Drugs, CC BY 4.0)",
+            what: "A separate, attributed library of 2,440 off-patent drugs ranked across 12 cancer programs by outside researcher @TheMemeticist. Kept cleanly separate so it never inflates our own map.",
+            action: "Click to open the searchable 2,440-drug community ranking tables and promote any interesting lead to our queue."
+          },
+          "ext-offpatent": {
+            title: "Off-Patent 12-Cancer Library (2,440 Drugs)",
+            what: "Every off-patent FDA/clinical medicine ranked by predicted score across 12 adult and pediatric cancer programs (including pancreatic cancer, brain tumors, and lung cancer).",
+            action: "Click to browse, search, and sort all 2,440 off-patent drugs by any cancer program."
+          },
+          "ext-subtypes": {
+            title: "192-Subtype Rankings (957 Top Rows)",
+            what: "Top off-patent drug leads broken down into 192 specific rare and common cancer subtypes (like cholangiocarcinoma or Ewing sarcoma). Note: healthy-organ stress columns are unvalidated AI estimates — check FDA OrganTox-NAM on /results for real safety.",
+            action: "Click to inspect subtype-by-subtype rankings and promote any lead to a real verification run."
+          },
+          "ext-dimensions": {
+            title: "18-Dimension Rankings (177 Top Rows)",
+            what: "Ranks medicines by 18 biological goals (such as turning \u2018cold\u2019 invisible tumors \u2018hot\u2019 so the immune system can spot them).",
+            action: "Click to filter drugs by biological mechanism rather than tumor name."
+          },
+          "ext-longcovid": {
+            title: "Long-COVID Endotypes (108 Rows \u00b7 Exploratory Primary-Cell OOD)",
+            what: "External exploratory predictions on primary immune cells (monocytes, macrophages). Caution: Gamow Labs\u2019 independent IMR-90 lab test showed CellGemma does not reliably generalize to non-cancerous primary cells yet.",
+            action: "Click to view these exploratory external hypotheses (with a clear OOD caution banner)."
+          },
+          "ext-finalists": {
+            title: "12-Cancer Cohort Finalists (60 Top Picks)",
+            what: "The top 5 highest-scoring off-patent candidates shortlisted for each of the 12 cancer programs in @TheMemeticist\u2019s external screen.",
+            action: "Click to jump straight to the 60 highest-scoring community shortlist leads."
+          },
+          "ext-cell_lines_36": {
+            title: "36-Cell-Line Reference Table",
+            what: "Lists the 36 cancer cell lines used as reference panels in @TheMemeticist\u2019s 12-cancer cohort.",
+            action: "Click to inspect which specific tumor cell lines backed each cancer program."
+          }
+        };
+
+        let lastCellExplainKey = "";
+        function showMapExplain(boxId, key, title, body, action) {
+          const box = el(boxId);
+          if (!box) return;
+          if (box.__lastKey === key) return;
+          box.__lastKey = key;
+          box.innerHTML =
+            '<span class="map-hover-body"><strong>' + esc(title) + ':</strong> ' + esc(body) +
+            (action ? (' <span style="color:var(--cyan);font-weight:550;">' + esc(action) + '</span>') : '') +
+            '</span>';
+          box.classList.remove("map-pulse");
+          void box.offsetWidth;
+          box.classList.add("map-pulse");
+        }
 
         let activeTier = "full";
         let selectedLine = "A549"; // or "ALL"
@@ -581,19 +761,29 @@ export function renderCoopMapContent(): string {
             const pct = Math.round((100 * st.unique) / st.target);
             const isSel = selectedLine === st.line.cell;
             const barCol = activeTier === "fast" ? "var(--amber)" : (activeTier === "wetlab" ? "var(--cyan)" : "var(--emerald)");
+            const guide = CELL_LINE_GUIDES[st.line.cell] || { short: st.line.dataset };
             return '<button type="button" class="seg-btn ' + (isSel ? "seg-active" : "") + '" data-cell="' + esc(st.line.cell) + '">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;">' +
                 '<strong>' + esc(st.line.cell) + '</strong>' +
                 '<span class="mono" style="font-size:0.78rem;color:' + barCol + ';">' + st.unique + '/' + st.target + '</span>' +
               '</div>' +
-              '<div class="mono muted" style="font-size:0.70rem;">' + esc(st.line.depmap) + (st.reps > 0 ? (' · +' + st.reps + ' rep') : '') + '</div>' +
+              '<div style="font-size:0.73rem;color:var(--text-2);font-weight:550;margin-top:1px;">' + esc(guide.short) + '</div>' +
+              '<div class="mono muted" style="font-size:0.68rem;">' + esc(st.line.depmap) + (st.reps > 0 ? (' · +' + st.reps + ' rep') : '') + '</div>' +
               '<div class="seg-track"><div class="seg-fill" style="width:' + pct + '%;background:' + barCol + ';"></div></div>' +
             '</button>';
           }).join("");
 
           document.querySelectorAll("#campaign-seg-bar .seg-btn").forEach(function (btn) {
+            const cellKey = btn.getAttribute("data-cell") || "A549";
+            function explainCell() {
+              const g = CELL_LINE_GUIDES[cellKey];
+              if (g) showMapExplain("map-cell-explainer", "cell:" + cellKey, g.title, g.what, g.action);
+            }
+            btn.addEventListener("mouseenter", explainCell);
+            btn.addEventListener("focus", explainCell);
             btn.addEventListener("click", function () {
-              selectedLine = btn.getAttribute("data-cell") || "A549";
+              explainCell();
+              selectedLine = cellKey;
               selectedTileKey = null;
               el("condition-drawer").style.display = "none";
               renderCampaign();
@@ -660,11 +850,32 @@ export function renderCoopMapContent(): string {
           el("panel-grid").innerHTML = tilesHtml.join("");
 
           document.querySelectorAll("#panel-grid .coop-tile").forEach(function (tile) {
+            const k = tile.getAttribute("data-tile-key");
+            const drug = tile.getAttribute("data-drug") || "";
+            const cell = tile.getAttribute("data-cell") || "";
+            const ds = tile.getAttribute("data-ds") || "tahoe";
+            function explainTile() {
+              const cellShort = (CELL_LINE_GUIDES[cell] && CELL_LINE_GUIDES[cell].short) || cell;
+              const drugDesc = DRUG_GUIDES[drug] || "An approved or clinical medicine we are testing to see how it changes gene activity inside these cancer cells.";
+              const fullCnt = (idx.fullByKey.get(k) || []).length;
+              const fastCnt = (idx.fastByKey.get(k) || []).length;
+              const wetCnt = (idx.wetByKey.get(k) || []).length;
+              const statusTxt = wetCnt
+                ? "Status: Already measured in a real laboratory (" + wetCnt + " record" + (wetCnt === 1 ? "" : "s") + ")."
+                : (fullCnt
+                  ? "Status: Deep AI gene-by-gene checkup complete (" + fullCnt + " saved)."
+                  : (fastCnt
+                    ? "Status: Quick AI Speedrun done (" + fastCnt + " saved) — ready for a deeper check."
+                    : "Status: Untouched so far — waiting for its first run!"));
+              const clickAction = (fullCnt || fastCnt || wetCnt)
+                ? "Click to open its saved results in Cell Studio, compare receipts, or run another dose."
+                : ("Click to fill this exact tile (" + drug + " in " + cell + ") with your GPU" + (cell.toUpperCase() === "A549" ? " or 1-click free Google Cloud GPU." : "."));
+              showMapExplain("map-tile-explainer", "tile:" + k, drug + " on " + cell + " (" + cellShort + ")", drugDesc + " " + statusTxt, clickAction);
+            }
+            tile.addEventListener("mouseenter", explainTile);
+            tile.addEventListener("focus", explainTile);
             tile.addEventListener("click", function () {
-              const k = tile.getAttribute("data-tile-key");
-              const drug = tile.getAttribute("data-drug");
-              const cell = tile.getAttribute("data-cell");
-              const ds = tile.getAttribute("data-ds");
+              explainTile();
               selectedTileKey = k;
               renderConditionDrawer(k, drug, cell, ds, idx);
               document.querySelectorAll("#panel-grid .coop-tile").forEach(function (t) {
@@ -1253,12 +1464,44 @@ export function renderCoopMapContent(): string {
         }
 
         document.querySelectorAll("#map-tier-tabs button").forEach(function (btn) {
+          const tierKey = btn.getAttribute("data-tier") || "full";
+          function explainTier() {
+            const g = TIER_GUIDES[tierKey];
+            if (g) showMapExplain("map-cell-explainer", "tier:" + tierKey, g.title, g.what, g.action);
+          }
+          btn.addEventListener("mouseenter", explainTier);
+          btn.addEventListener("focus", explainTier);
           btn.addEventListener("click", function () {
-            activeTier = btn.getAttribute("data-tier") || "full";
+            explainTier();
+            activeTier = tierKey;
             document.querySelectorAll("#map-tier-tabs button").forEach(function (b) { b.classList.toggle("map-tab-active", b === btn); });
             renderCampaign();
           });
         });
+
+        ["btn-show-all-lines", "btn-board-coop", "btn-board-ext"].forEach(function (btnId) {
+          const b = el(btnId);
+          const g = SUBPANEL_GUIDES[btnId];
+          if (b && g) {
+            const fn = function () { showMapExplain("map-tile-explainer", "sub:" + btnId, g.title, g.what, g.action); };
+            b.addEventListener("mouseenter", fn);
+            b.addEventListener("focus", fn);
+          }
+        });
+
+        const breadthBox = el("pdac-breadth-banner");
+        if (breadthBox) {
+          const fnBreadth = function () {
+            showMapExplain(
+              "map-cell-explainer",
+              "breadth",
+              "Large 448-Medicine Breadth Campaigns (PDAC & A549)",
+              "These two progress bars track our much bigger 448-medicine quick scans across all 3 pancreatic cancer lines (1,344 total tests) and A549 lung cancer (448 tests), kept separate from the 100-box core board above.",
+              "Browse all 5,642+ finished Speedruns anytime on All Results (/results)."
+            );
+          };
+          breadthBox.addEventListener("mouseenter", fnBreadth);
+        }
 
         el("btn-show-all-lines").addEventListener("click", function () {
           selectedLine = selectedLine === "ALL" ? "A549" : "ALL";
@@ -1288,8 +1531,16 @@ export function renderCoopMapContent(): string {
         el("ext-search").addEventListener("input", function () { extPage = 1; renderExternalTable(); });
         el("ext-program").addEventListener("change", function () { extPage = 1; renderExternalTable(); });
         document.querySelectorAll("#ext-collection-tabs button").forEach(function (btn) {
+          const colKey = btn.getAttribute("data-col") || "offpatent";
+          function explainExtCol() {
+            const g = SUBPANEL_GUIDES["ext-" + colKey];
+            if (g) showMapExplain("map-tile-explainer", "ext:" + colKey, g.title, g.what, g.action);
+          }
+          btn.addEventListener("mouseenter", explainExtCol);
+          btn.addEventListener("focus", explainExtCol);
           btn.addEventListener("click", function () {
-            activeExtCol = btn.getAttribute("data-col") || "offpatent";
+            explainExtCol();
+            activeExtCol = colKey;
             extPage = 1;
             document.querySelectorAll("#ext-collection-tabs button").forEach(function (b) { b.classList.toggle("map-tab-active", b === btn); });
             renderExternalTable();
@@ -1334,11 +1585,43 @@ export function renderCoopMapContent(): string {
           });
         }
 
+        const BATCH_PRESET_GUIDES = {
+          "logit-screen:10m": {
+            title: "Speedrun · 10 Minutes (1 Block ≈ 250 Medicines)",
+            what: "Runs one quick 2-step AI scan block on the next unfinished set of medicines (~1–2 seconds per medicine on an RTX 4090) and stops automatically after 10 minutes.",
+            action: "Great first test! Select to generate a 1-paste command that earns +15 points and publishes right onto the map."
+          },
+          "logit-screen:1h": {
+            title: "Speedrun · 1 Hour (Up to 8 Blocks ≈ 2,000 Medicines)",
+            what: "Automatically claims and finishes disjoint fast-scan blocks back-to-back for 1 hour without duplicating anyone else\u2019s work.",
+            action: "Select to run a 1-hour Speedrun session and upload compact ~800-byte receipts per medicine."
+          },
+          "logit-screen:overnight": {
+            title: "Speedrun · Overnight (Continuous Fast Screening)",
+            what: "Uses idle overnight GPU hours to sweep through the remaining unmapped drug blocks while you sleep; press Ctrl+C once anytime to finish and upload cleanly.",
+            action: "Select if you want to leave a 16+ GB gaming PC crunching through the map overnight."
+          },
+          "full:1h": {
+            title: "Full 8,192-Token Verification (Deep Gene-by-Gene Checkup)",
+            what: "Runs the full slow CellGemma model (~70 seconds per drug on an RTX 4090) on the highest-priority unfinished drugs in the shared Frontier Queue (+25 points per published run).",
+            action: "Select to generate deep gene-by-gene profiles that populate /atlas and Cell Studio."
+          }
+        };
+
         document.querySelectorAll("#batch-preset-btns button").forEach(function (btn) {
+          const mKey = btn.getAttribute("data-mode") || "logit-screen";
+          const dKey = btn.getAttribute("data-dur") || "10m";
+          function explainPreset() {
+            const g = BATCH_PRESET_GUIDES[mKey + ":" + dKey];
+            if (g) showMapExplain("batch-preset-explainer", "preset:" + mKey + ":" + dKey, g.title, g.what, g.action);
+          }
+          btn.addEventListener("mouseenter", explainPreset);
+          btn.addEventListener("focus", explainPreset);
           btn.addEventListener("click", function () {
+            explainPreset();
             document.querySelectorAll("#batch-preset-btns button").forEach(function (b) { b.classList.toggle("map-tab-active", b === btn); });
-            batchMode = btn.getAttribute("data-mode") || "logit-screen";
-            batchDur = btn.getAttribute("data-dur") || "10m";
+            batchMode = mKey;
+            batchDur = dKey;
             renderBatchCommand();
           });
         });
