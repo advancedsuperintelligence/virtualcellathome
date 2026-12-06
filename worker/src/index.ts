@@ -1104,6 +1104,8 @@ async function handleLease(
   const n = parseLeaseBatchSize(body, DEFAULT_LEASE_BATCH, MAX_LEASE_BATCH);
   const campaignFilter = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim() : null;
   const specificTaskId = typeof body.task_id === "string" && body.task_id.trim() ? body.task_id.trim() : null;
+  const includeOptIn = body.include_opt_in === true || body.include_opt_in === "true";
+  const evidencePrioritized = !specificTaskId && !campaignFilter && !includeOptIn;
   const supportedContexts = parseStringFilterList(body.supported_contexts);
   const supportedDatasets = parseStringFilterList(body.supported_datasets);
   const workerCapabilities = new Set(
@@ -1149,7 +1151,9 @@ async function handleLease(
       .all<TaskRow>();
     poolRows = specific.results ?? [];
   } else {
-    // Lease queued tasks cleanly: Frontier Priority Queue (+25 pts) first, then custom-* (+5 pts), oldest first.
+    // Evidence-prioritized default queue (2026-12-06): Wet-Lab Calibration (35 A549 0.05 uM RDKit) ->
+    // Cancer Kinase High-Signal Panel (18 A549 FDA TKIs) -> In-distribution user custom-* tasks.
+    // Low-signal / unvalidated campaigns (e.g. dual-crispr-k562) remain opt-in via explicit campaign_id or include_opt_in=true.
     const hasFilter = Boolean(supportedContexts?.length || supportedDatasets?.length);
     const poolLimit = hasFilter ? Math.min(500, Math.max(n * 8, 120)) : Math.min(300, Math.max(n * 4, 60));
     const sql = campaignFilter
@@ -1158,6 +1162,21 @@ async function handleLease(
          WHERE status = 'queued'
            AND campaign_id = ?
          ORDER BY CASE WHEN id LIKE 'custom-%' THEN 1 ELSE 0 END ASC,
+                  created_at ASC
+         LIMIT ?`
+      : evidencePrioritized
+      ? `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type, perturbation_json, prompt_sha256, created_at
+         FROM tasks
+         WHERE status = 'queued'
+           AND (
+             campaign_id IN ('wetlab-calibration-a549-v2', 'kinase-signal-a549-v2')
+             OR (id LIKE 'custom-%' AND UPPER(cell_context) IN ('A549', 'PANC-1', 'MIA PACA-2', 'ASPC-1', 'A-427'))
+           )
+         ORDER BY CASE
+                    WHEN campaign_id = 'wetlab-calibration-a549-v2' THEN 0
+                    WHEN campaign_id = 'kinase-signal-a549-v2' THEN 1
+                    ELSE 2
+                  END ASC,
                   created_at ASC
          LIMIT ?`
       : `SELECT id, campaign_id, status, dataset, cell_context, perturbation_type, perturbation_json, prompt_sha256, created_at
@@ -1187,6 +1206,7 @@ async function handleLease(
     activeLeases,
     supportedContexts: specificTaskId ? undefined : supportedContexts,
     supportedDatasets: specificTaskId ? undefined : supportedDatasets,
+    evidencePrioritized,
   });
 
   const leaseId = randomId("lease");
@@ -1209,7 +1229,12 @@ async function handleLease(
       worker_handle: handle,
       expires_at: expiresAt,
       count: candidates.length,
-      dispatch_policy: "frontier_priority_single_run",
+      dispatch_policy: evidencePrioritized
+        ? "evidence_prioritized_calibration_and_kinase_v2"
+        : "explicit_opt_in_single_run",
+      dispatch_note: evidencePrioritized
+        ? "Default volunteer GPUs prioritize exact 0.05 uM RDKit wet-lab calibration (A549) and cancer kinase inhibitors (the narrow domain showing above-chance wet-lab signal). Low-signal queues like dual-crispr-k562 are opt-in via campaign_id or include_opt_in=true."
+        : "Explicit task_id, campaign_id, or include_opt_in filter applied.",
       tasks: candidates.map((t) => {
         const bSpec = extractTaskBaselineMeta(t);
         return {
@@ -3608,19 +3633,23 @@ async function handleLeaseBlocks(
   await refreshBreadthQueues(env, origin);
 
   const campaignFilter = typeof body.campaign_id === "string" && body.campaign_id.trim() ? body.campaign_id.trim().slice(0, 64) : null;
+  const includeOptIn = body.include_opt_in === true || body.include_opt_in === "true";
   const fetchLimit = Math.min(64, plan.count * 3 + 6);
 
-  // 2. Select ONLY disjoint queued blocks: prioritize /run Speedrun requests -> PDAC-BREADTH-001 -> A549-BREADTH-002 -> A549-PDAC-COMPARISON-003 -> PDAC-DOSE-COMPARISON-004 -> A427-BREADTH-005
+  // 2. Evidence-prioritized block dispatch: clean RDKit Wet-Lab Calibration (WETLAB-CAL-007) ->
+  // explicit /run Speedrun requests -> active cancer-line breadth campaigns.
+  // Legacy unversioned K562 blocks are opt-in only (not auto-dispatched to default volunteers).
   const orderSql = `ORDER BY
     CASE
-      WHEN block_id LIKE 'run-speedrun-%' THEN 0
-      WHEN campaign_id = 'PDAC-BREADTH-001' THEN 1
-      WHEN campaign_id = 'A549-BREADTH-002' THEN 2
-      WHEN campaign_id = 'A549-PDAC-COMPARISON-003' THEN 3
-      WHEN campaign_id = 'PDAC-DOSE-COMPARISON-004' THEN 4
-      WHEN campaign_id = 'A427-BREADTH-005' THEN 5
-      WHEN campaign_id = 'CROSS-LINE-DOSE-006' THEN 6
-      ELSE 7
+      WHEN campaign_id = 'WETLAB-CAL-007' THEN 0
+      WHEN block_id LIKE 'run-speedrun-%' THEN 1
+      WHEN campaign_id = 'PDAC-BREADTH-001' THEN 2
+      WHEN campaign_id = 'A549-BREADTH-002' THEN 3
+      WHEN campaign_id = 'A549-PDAC-COMPARISON-003' THEN 4
+      WHEN campaign_id = 'PDAC-DOSE-COMPARISON-004' THEN 5
+      WHEN campaign_id = 'A427-BREADTH-005' THEN 6
+      WHEN campaign_id = 'CROSS-LINE-DOSE-006' THEN 7
+      ELSE 8
     END ASC,
     block_id ASC`;
 
@@ -3628,7 +3657,7 @@ async function handleLeaseBlocks(
   if (cellDepmapIds && cellDepmapIds.length > 0) {
     const upperCells = Array.from(new Set(cellDepmapIds.map((c) => c.toUpperCase())));
     const placeholders = upperCells.map(() => "?").join(", ");
-    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003', 'PDAC-DOSE-COMPARISON-004', 'A427-BREADTH-005') OR block_id LIKE 'run-speedrun-%')" : "";
+    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'WETLAB-CAL-007', 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003', 'PDAC-DOSE-COMPARISON-004', 'A427-BREADTH-005') OR block_id LIKE 'run-speedrun-%')" : "";
     const binds = campaignFilter ? [...upperCells, campaignFilter, fetchLimit] : [...upperCells, fetchLimit];
     const res = await db
       .prepare(
@@ -3643,7 +3672,11 @@ async function handleLeaseBlocks(
       .all<BlockRow>();
     candidates = res.results ?? [];
   } else {
-    const campClause = campaignFilter ? "AND (campaign_id IN (?, 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003', 'PDAC-DOSE-COMPARISON-004', 'A427-BREADTH-005') OR block_id LIKE 'run-speedrun-%')" : "";
+    const campClause = campaignFilter
+      ? "AND (campaign_id IN (?, 'WETLAB-CAL-007', 'A549-BREADTH-002', 'A549-PDAC-COMPARISON-003', 'PDAC-DOSE-COMPARISON-004', 'A427-BREADTH-005') OR block_id LIKE 'run-speedrun-%')"
+      : includeOptIn
+      ? ""
+      : "AND dataset IS NOT NULL AND UPPER(cell_name) != 'K562'";
     const binds = campaignFilter ? [campaignFilter, fetchLimit] : [fetchLimit];
     const res = await db
       .prepare(
@@ -3668,6 +3701,7 @@ async function handleLeaseBlocks(
         duration: plan.duration,
         ttl_minutes: plan.ttlMinutes,
         lease_expires_at: expiresAt,
+        dispatch_policy: "evidence_prioritized_blocks_v2",
         count: 0,
         blocks: [],
       },
@@ -3676,6 +3710,25 @@ async function handleLeaseBlocks(
 
   // 3. Filter out empty candidate slices BEFORE claiming (never reserve a worker for 0 uncovered drugs!)
   const { cidKeys, nameKeys } = await getCommittedScreenKeys(db);
+  const hasRdkitV2Block = candidates.some((b) => b.mode === "logit_screen_v2_rdkit" || b.campaign_id === "WETLAB-CAL-007");
+  const rdkitV2CidKeys = new Set<string>();
+  const rdkitV2NameKeys = new Set<string>();
+  if (hasRdkitV2Block) {
+    const v2Rows = (
+      await db
+        .prepare("SELECT cell_depmap_id, pubchem_cid, drug_name, dose_um FROM screen_entries WHERE mode = 'logit_screen_v2_rdkit'")
+        .all<{ cell_depmap_id: string; pubchem_cid: number | null; drug_name: string; dose_um: number }>()
+    ).results ?? [];
+    for (const r of v2Rows) {
+      const cell = (r.cell_depmap_id || "").trim().toUpperCase();
+      const dose = Number(r.dose_um ?? 0.05).toFixed(4);
+      if (r.pubchem_cid != null && Number.isFinite(Number(r.pubchem_cid))) {
+        rdkitV2CidKeys.add(`${cell}|${Number(r.pubchem_cid)}|${dose}`);
+      }
+      const nm = (r.drug_name || "").trim().toLowerCase();
+      if (nm) rdkitV2NameKeys.add(`${cell}|${nm}|${dose}`);
+    }
+  }
   const hasLegacyA549 = candidates.some((b) => !b.drugs_json && (b.cell_name || "").trim().toUpperCase() === "A549");
   const wetlabCatalog = hasLegacyA549 ? await loadWetlabCatalog(env, origin) : null;
 
@@ -3689,12 +3742,15 @@ async function handleLeaseBlocks(
       try {
         const parsed = JSON.parse(b.drugs_json) as Array<Record<string, unknown>>;
         const dep = (b.cell_depmap_id || "").trim().toUpperCase();
+        const useV2Keys = b.mode === "logit_screen_v2_rdkit" || b.campaign_id === "WETLAB-CAL-007";
+        const activeCidKeys = useV2Keys ? rdkitV2CidKeys : cidKeys;
+        const activeNameKeys = useV2Keys ? rdkitV2NameKeys : nameKeys;
         drugs = parsed.filter((d) => {
           const cid = d.pubchem_cid != null ? Number(d.pubchem_cid) : null;
           const nm = String(d.drug_name || d.drug || "").trim().toLowerCase();
           const doseKey = Number(d.dose_um ?? b.dose_um ?? 0.5).toFixed(4);
-          if (cid != null && cidKeys.has(`${dep}|${cid}|${doseKey}`)) return false;
-          if (nm && nameKeys.has(`${dep}|${nm}|${doseKey}`)) return false;
+          if (cid != null && activeCidKeys.has(`${dep}|${cid}|${doseKey}`)) return false;
+          if (nm && activeNameKeys.has(`${dep}|${nm}|${doseKey}`)) return false;
           return true;
         });
       } catch {
@@ -3788,6 +3844,8 @@ async function handleLeaseBlocks(
       duration: plan.duration,
       ttl_minutes: plan.ttlMinutes,
       lease_expires_at: expiresAt,
+      dispatch_policy: "evidence_prioritized_blocks_v2",
+      dispatch_note: "Default Tier-1 blocks prioritize exact 0.05 uM RDKit wet-lab calibration (WETLAB-CAL-007) and active cancer-line queues; legacy unversioned K562 blocks are opt-in only.",
       count: claimedBlocks.length,
       catalog_sha256: catalogSha256,
       ...(claimedBlocks.length > 0 ? { block: claimedBlocks[0] } : {}),
@@ -4440,6 +4498,11 @@ export function buildLlmsTxt(origin: string): string {
   return `# VirtualCellAtHome
 > Distributed volunteer GPU compute for open-science single-cell perturbation prediction (@advancedsuperintelligence).
 > Code License: 0BSD | Data License: CC0-1.0 | Epistemic Notice: In Silico Research Prediction Only — Not Medical Advice.
+
+## Current Model Reality Check (CellGemma-E4B v1, Updated 2026-12-06)
+- Honest empirical status: Across 35 Tahoe-100M A549 wet-lab drugs, raw gene correlation averages r = +0.244 (49.7% direction), collapsing to r = +0.031 (52.7% direction) after subtracting the shared A549 background template. Global DepMap PRISM viability correlation is r = +0.018 (n = 275), and healthy primary non-cancer cells fail near chance (Gamow Labs IMR-90 AUROC 0.52).
+- Narrow real signal: Canonical cancer kinase inhibitors (MAPK/FGFR/EGFR/MEK: 60-65% direction, bg-sub r = +0.15 to +0.52) and extreme cancer-killing tails.
+- Evidence-prioritized default dispatch: POST /api/lease and POST /api/blocks/lease now route default volunteer GPUs ONLY to (1) exact 0.05 uM RDKit wet-lab calibration (35 A549 drugs) and (2) in-distribution A549 cancer kinase inhibitors (18 FDA TKIs), moving low-signal queues (dual-crispr-k562, non-kinase combos, legacy K562 blocks) to explicit opt-in via campaign_id or include_opt_in=true.
 
 ## Endpoints
 - Home: ${origin}/

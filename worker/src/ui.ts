@@ -1056,18 +1056,42 @@ export function renderBadgeGridHtml(
   );
 }
 
+export function renderModelRealityBanner(context: "home" | "contribute" | "map" = "home"): string {
+  const queueNote =
+    context === "contribute"
+      ? ` <strong>New default GPU queue (2026-12-06):</strong> <code>POST /api/lease</code> and <code>POST /api/blocks/lease</code> now auto-assign ONLY <strong>(1) exact 0.05 &mu;M RDKit wet-lab calibration</strong> (35 A549 Tahoe-100M drugs) and <strong>(2) in-distribution A549 cancer kinase inhibitors</strong> (18 FDA TKIs). Low-signal queues like <code>dual-crispr-k562</code> are opt-in only via <code>--campaign</code> so volunteers do not waste electricity.`
+      : ` <strong>Default volunteer GPUs</strong> now focus strictly on exact wet-lab calibration and canonical cancer kinases (low-signal queues moved to opt-in) while keeping this model-agnostic workbench ready for <strong>CellGemma v2</strong>, <strong>STATE</strong>, and <strong>Tahoe-x1</strong>.`;
+  return `
+    <aside class="card" id="model-reality-banner" aria-label="Current CellGemma-E4B effectiveness check" style="margin:${context === "home" ? "0" : "0 0 18px"};padding:11px 15px;border-color:rgba(217,119,6,0.48);border-left:4px solid var(--amber);background:var(--surface-2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-baseline mono">HONEST EFFECTIVENESS CHECK &middot; CELLGEMMA-E4B v1</span>
+          <span class="mono muted" style="font-size:0.74rem;">Updated 2026-12-06 &middot; Read before donating GPU hours</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="btn btn-sm" href="/findings">Read 7-Audit Report &rarr;</a>
+          <a class="btn btn-sm" href="/results">Compare Real Lab vs. AI</a>
+        </div>
+      </div>
+      <p style="margin:0;font-size:0.83rem;line-height:1.5;color:var(--text-2);">
+        <strong style="color:var(--text);">Current model reality:</strong> CellGemma-E4B v1 is <em>not</em> reliable enough today as a standalone drug-discovery oracle. Across all <strong>35 matched A549 real wet-lab drugs</strong>, raw gene correlation (<code>r = +0.244</code>, <code>49.7%</code> direction) collapses to <strong><code>r = +0.031</code></strong> (<code>52.7%</code> direction) once shared generic cell stress is subtracted; global DepMap PRISM viability is <strong><code>r = +0.018</code></strong> (<code>n = 275</code>), and healthy primary non-cancer cells fail near chance (Gamow Labs IMR-90 AUROC <code>0.52</code>). Real drug-specific signal so far is narrow: <strong>canonical cancer kinase inhibitors</strong> (MAPK/FGFR/EGFR/MEK: <code>60&ndash;65%</code> direction, bg-sub <code>r = +0.15 to +0.52</code>) and extreme cancer-killing tails.${queueNote}
+      </p>
+    </aside>`;
+}
+
 export function buildDefaultAgentPrompt(apiUrl = PUBLIC_API_URL): string {
   return [
     `Connect to VirtualCellAtHome (${apiUrl}) and help me contribute local compute or run virtual-cell experiments:`,
+    `0. HONEST SCOPE NOTE (2026-12-06): CellGemma-E4B v1 is a research benchmark baseline (bg-sub A549 r = +0.031 overall; real drug-specific signal mainly in canonical cancer kinases r = +0.15 to +0.52; fails on healthy primary cells). Default POST /api/lease and POST /api/blocks/lease now route GPUs ONLY to (1) exact 0.05 uM RDKit wet-lab calibration (35 A549 drugs) and (2) A549 cancer kinase inhibitors (18 FDA TKIs). Low-signal queues like dual-crispr-k562 are opt-in via campaign_id.`,
     `1. FIRST, run \`python client/detect_hardware.py\` (zero GPU memory allocation, zero downloads) before downloading any multi-GB model weights, and explain to me in plain English which capabilities my hardware unlocks (and what it cannot run locally):`,
-    `   - NVIDIA CUDA >= 24 GB (cuda_24gb_plus, VERIFIED): Full capabilities — Tier 1 Speedrun (Batch=4, ~1,980 drugs/hr, pytorch-bf16), Tier 2 Full 8K Decoder (pytorch-bf16), and custom baselines & PDAC panels.`,
+    `   - NVIDIA CUDA >= 24 GB (cuda_24gb_plus, VERIFIED): Full capabilities: Tier 1 Speedrun (Batch=4, ~1,980 drugs/hr, pytorch-bf16), Tier 2 Full 8K Decoder (pytorch-bf16), and custom baselines & PDAC panels.`,
     `   - NVIDIA CUDA 16-23 GB (cuda_16gb_to_23gb, VERIFIED): Tier 1 Speedrun (Batch=1-2, pytorch-bf16) + Tier 2 Full 8K Decoder (pytorch-bf16).`,
-    `   - Apple Silicon >= 16 GB unified RAM (apple_silicon_16gb_plus, COMMUNITY BETA — NEEDS FIRST MAC TESTER): Run \`python client/speedrun_portable.py --backend mlx --canary-only\` (mlx-8bit-ple-safe) first to verify Panobinostat 0.5 uM (A549) parity against pytorch-bf16 and report results at ${apiUrl}/feedback.`,
-    `   - CPU >= 16 GB RAM (cpu_16gb_plus, COMMUNITY BETA — NEEDS FIRST CPU TESTER): Run \`python client/speedrun_portable.py --backend llamacpp --model-path <GGUF> --canary-only\` (llamacpp-q8-bf16ffn, ~15-45s/drug) and report parity at ${apiUrl}/feedback, or use No-GPU Google Space hosted runs (A549, <=1,024 tok via POST ${apiUrl}/api/hosted-run).`,
+    `   - Apple Silicon >= 16 GB unified RAM (apple_silicon_16gb_plus, COMMUNITY BETA, NEEDS FIRST MAC TESTER): Run \`python client/speedrun_portable.py --backend mlx --canary-only\` (mlx-8bit-ple-safe) first to verify Panobinostat 0.5 uM (A549) parity against pytorch-bf16 and report results at ${apiUrl}/feedback.`,
+    `   - CPU >= 16 GB RAM (cpu_16gb_plus, COMMUNITY BETA, NEEDS FIRST CPU TESTER): Run \`python client/speedrun_portable.py --backend llamacpp --model-path <GGUF> --canary-only\` (llamacpp-q8-bf16ffn, ~15-45s/drug) and report parity at ${apiUrl}/feedback, or use No-GPU Google Space hosted runs (A549, <=1,024 tok via POST ${apiUrl}/api/hosted-run).`,
     `   - < 16 GB RAM & no supported GPU (no_local_ml_hardware): Do NOT download weights; offer No-GPU Google Space hosted runs (A549, <=1,024 tok via POST ${apiUrl}/api/hosted-run), submitting requests at ${apiUrl}/run, or running on free Kaggle/Colab GPUs.`,
     `2. Ask me for my volunteer handle (or use a clean public handle, no PII) and confirm which workload to run.`,
     `3. On verified 16+ GB NVIDIA CUDA GPUs, lease a priority batch of 4 tasks via POST ${apiUrl}/api/lease (or run the official runner: python client/virtualcell_worker.py --api-url ${apiUrl} --handle <HANDLE> --batch-size 4) using empirically proven RTX 4090 settings:`,
-    `   - Use Batch=4 (~18.2 GB VRAM, ~4x speedup) or Batch=8 (~20.9 GB VRAM, ~7.4x speedup) — avoid Batch=1 (~15 tok/s).`,
+    `   - Use Batch=4 (~18.2 GB VRAM, ~4x speedup) or Batch=8 (~20.9 GB VRAM, ~7.4x speedup); avoid Batch=1 (~15 tok/s).`,
     `   - Use client/virtualcell_worker.py with built-in 100% lossless sign-token speculative decoding (100% accept rate on alternating +/- tokens -> ~115-120 agg tok/s on RTX 4090, ~70s/task).`,
     `   - If writing a custom runner, call past.activate_past_recording() right after prefill so Gemma 4's sliding-window cache supports past.crop() cleanly.`,
     `   - Always keep bf16, sdpa, temperature=0.7, do_sample=True, max_new_tokens=8192.`,
@@ -1274,6 +1298,7 @@ export function renderHomePage(
         @media(prefers-reduced-motion:reduce){.hero-stat-explain.stat-pulse,.hero-stat-explain.stat-pulse .stat-exp-body{animation:none;border-left-color:#0284c7;}}
       </style>
       <div style="margin-top:8px;display:grid;gap:8px;">
+        ${renderModelRealityBanner("home")}
         <div class="hero-stat-wrap" id="home-hero-stats">
           <div class="stat-strip" aria-label="What we have accomplished so far">
             <div class="hero-stat-tile" tabindex="0" data-stat-key="fast">
@@ -1400,11 +1425,11 @@ export function renderHomePage(
       <div style="flex:1;min-width:260px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="badge badge-baseline">What we learned &middot; live findings</span>
-          <span class="mono muted" style="font-size:0.74rem;">Updated 2026-12-05</span>
+          <span class="mono muted" style="font-size:0.74rem;">Updated 2026-12-06</span>
         </div>
-        <h3 style="margin:8px 0 6px;">DepMap PRISM Wet-Lab Viability Check + 5,613-Screen Cohort Audit</h3>
+        <h3 style="margin:8px 0 6px;">35-Drug A549 Wet-Lab Audit (r = +0.031 bg-sub) + DepMap PRISM Check + Gamow IMR-90</h3>
         <p class="muted" style="margin:0;font-size:0.9rem;">
-          Cross-checking <strong>275 matched drugs</strong> against real <strong>DepMap PRISM 19Q4</strong> cell-killing data confirmed top PDAC hits (<strong>Trametinib</strong> <code>-2.21/-2.71</code>, <strong>Homoharringtonine</strong> <code>-4.69</code>, <strong>Cobimetinib</strong> <code>-1.69</code>) while showing global RNA-vs-killing correlation is near zero (<code>r = +0.018</code>; <strong>Furosemide</strong> inert at <code>+0.13</code>). We also added a <code>&lt;500</code>-token OOD collapse gate and preserved our A549 5&nbsp;&micro;M finding (<strong>Oxcarbazepine / Carbamazepine</strong> lead at K=40 after removing <code>-FTH1</code> at 60.9%).
+          Across <strong>35 matched A549 wet-lab drugs</strong>, raw correlation (<code>r = +0.244</code>) collapsed to <strong><code>r = +0.031</code></strong> after subtracting generic A549 cell stress, leaving real drug-specific signal mainly in canonical cancer kinases (<code>OTS514 +0.52</code>, <code>Infigratinib +0.31</code>, <code>Erdafitinib +0.23</code>, <code>Lapatinib +0.22</code>). Cross-checking <strong>275 drugs</strong> in <strong>DepMap PRISM 19Q4</strong> confirmed top PDAC hits (<strong>Trametinib</strong>, <strong>Homoharringtonine</strong>, <strong>Cobimetinib</strong>) while global viability correlation stayed near zero (<code>r = +0.018</code>; <strong>Furosemide</strong> inert at <code>+0.13</code>). We also added a <code>&lt;500</code>-token OOD collapse gate, moved default GPU queues to calibration + cancer kinases only, and preserved our A549 5&nbsp;&micro;M finding (<strong>Oxcarbazepine / Carbamazepine</strong> lead at K=40 after removing <code>-FTH1</code> at 60.9%).
         </p>
       </div>
       <a class="btn" href="/findings">Read dated findings &rarr;</a>
@@ -4048,11 +4073,11 @@ export function renderContributePage(
     .join("");
 
   const bodyHtml = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
       <div>
         <h1 style="font-family:var(--font-display);margin:0 0 6px;">Contribute Volunteer GPU Compute</h1>
         <p class="muted" style="margin:0;">
-          Turn idle 16+ GB GPUs into open-science perturbation predictions under <code>CC0-1.0</code>.
+          Share 16+ GB GPUs for open wet-lab calibration benchmarks and cancer-kinase testing under <code>CC0-1.0</code>.
         </p>
       </div>
       <div class="btn-row">
@@ -4060,6 +4085,8 @@ export function renderContributePage(
         <a class="btn" href="/run">Pick a Specific Experiment &rarr;</a>
       </div>
     </div>
+
+    ${renderModelRealityBanner("contribute")}
 
     <div class="card" style="margin-bottom:20px;border-color:rgba(52,211,153,0.40);">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
@@ -6251,7 +6278,12 @@ export function renderPdacPanelPage(openboundsUrl: string): string {
 }
 
 export function renderCoopMapPage(openboundsUrl: string): string {
-  return renderPage({ title: "Live 3-Tier Co-op Search-Space Map", activeNav: "map", openboundsUrl, bodyHtml: renderCoopMapContent() });
+  return renderPage({
+    title: "Live 3-Tier Co-op Search-Space Map",
+    activeNav: "map",
+    openboundsUrl,
+    bodyHtml: renderCoopMapContent(renderModelRealityBanner("map")),
+  });
 }
 
 export function renderDiOmicsPage(openboundsUrl: string): string {

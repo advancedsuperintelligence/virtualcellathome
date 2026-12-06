@@ -19,6 +19,7 @@ import {
 import {
   CUSTOM_POINTS,
   PRIORITY_POINTS,
+  classifyDefaultLeaseTier,
   evaluateSingleRunPublish,
   extractSubmitItems,
   jaccard,
@@ -90,6 +91,7 @@ import {
   renderGenePage,
   renderGuidePage,
   renderHomePage,
+  renderModelRealityBanner,
   renderPdacPanelPage,
   renderProfilePage,
   renderRunPage,
@@ -1618,6 +1620,70 @@ async function runTests() {
   assert.equal(wave2.stats?.kekule_converted_to_aromatic, 392, "Wave-2 manifest must convert all 392 aromatic Kekule SMILES");
   console.log(
     `[PASS] Gamow Labs IMR-90 OOD Audit, /map Primary-Cell Caution & Clean Wave-2 RDKit Manifest (${wave2.stats.salts_stripped}/98 salts stripped, ${wave2.stats.kekule_converted_to_aromatic} aromatic)`
+  );
+
+  // 27. Evidence-Prioritized Default GPU Queue & Upfront Model Effectiveness Reality Check Banner
+  const evidencePool = [
+    { id: "k562-myc-brd4-dual", campaign_id: "dual-crispr-k562", status: "queued", dataset: "k562", cell_context: "K562", created_at: "2026-12-01T00:00:00Z" },
+    { id: "tahoe-olaparib-hct116", campaign_id: "fda-repurposing-tahoe", status: "queued", dataset: "tahoe", cell_context: "HCT116", created_at: "2026-12-01T00:00:01Z" },
+    { id: "bounty-rapamycin-metformin-hepg2", campaign_id: "open-biologist-bounties", status: "queued", dataset: "replogle/nadig", cell_context: "HepG2", created_at: "2026-12-01T00:00:02Z" },
+    { id: "custom-tahoe-a549-test-1", campaign_id: "open-biologist-bounties", status: "queued", dataset: "tahoe", cell_context: "A549", created_at: "2026-12-01T00:00:03Z" },
+    { id: "tahoe-alectinib-a549", campaign_id: "kinase-signal-a549-v2", status: "queued", dataset: "tahoe", cell_context: "A549", created_at: "2026-12-01T00:00:04Z" },
+    { id: "cal-a549-ots514-0p05-um", campaign_id: "wetlab-calibration-a549-v2", status: "queued", dataset: "tahoe", cell_context: "A549", created_at: "2026-12-01T00:00:05Z" },
+  ];
+  assert.equal(classifyDefaultLeaseTier(evidencePool[5]), 0);
+  assert.equal(classifyDefaultLeaseTier(evidencePool[4]), 1);
+  assert.equal(classifyDefaultLeaseTier(evidencePool[3]), 2);
+  assert.equal(classifyDefaultLeaseTier(evidencePool[0]), null);
+  assert.equal(classifyDefaultLeaseTier(evidencePool[1]), null);
+  assert.equal(classifyDefaultLeaseTier(evidencePool[2]), null);
+
+  const defaultEvidenceLease = selectTasksForLease(evidencePool, {
+    workerHandle: "rtx4090-default",
+    limit: 10,
+    evidencePrioritized: true,
+  });
+  assert.deepEqual(
+    defaultEvidenceLease.map((t) => t.id),
+    ["cal-a549-ots514-0p05-um", "tahoe-alectinib-a549", "custom-tahoe-a549-test-1"],
+    "Default evidence-prioritized lease must run Wet-Lab Calibration -> Cancer Kinases -> In-Dist Custom, excluding low-signal K562/HCT116/HepG2 queues"
+  );
+  const optInLease = selectTasksForLease(evidencePool, {
+    workerHandle: "rtx4090-optin",
+    limit: 10,
+    evidencePrioritized: false,
+  });
+  assert.equal(optInLease.length, 6, "Explicit opt-in lease must still return all queued tasks");
+
+  const homeBanner = renderModelRealityBanner("home");
+  assert.ok(!homeBanner.includes("\u2014"), "Model reality banner must contain zero em dashes");
+  assert.ok(
+    homeHtmlCheck.includes('id="model-reality-banner"') &&
+      homeHtmlCheck.includes("r = +0.031") &&
+      homeHtmlCheck.includes("CellGemma v2"),
+    "Homepage must render upfront Model Reality Check banner"
+  );
+  assert.ok(
+    contribHtml.includes('id="model-reality-banner"') &&
+      contribHtml.includes("New default GPU queue (2026-12-06)"),
+    "/contribute must render upfront Model Reality Check banner explaining the evidence-prioritized default queue"
+  );
+  assert.ok(
+    mapHtml.includes('id="model-reality-banner"'),
+    "/map must render upfront Model Reality Check banner"
+  );
+  assert.ok(
+    findingsHtml.includes("35-DRUG A549 GENE-BY-GENE WET-LAB AUDIT") &&
+      findingsHtml.includes("wetlab-calibration-a549-v2") &&
+      findingsHtml.includes("kinase-signal-a549-v2"),
+    "/findings must include dated 2026-12-06 35-Drug A549 audit and default queue pivot card"
+  );
+  const mig0011 = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../migrations/0011_evidence_prioritized_queue.sql"), "utf8");
+  assert.equal((mig0011.match(/INSERT OR IGNORE INTO tasks/g) || []).length, 35, "Migration 0011 must seed all 35 A549 wet-lab calibration tasks");
+  assert.equal((mig0011.match(/UPDATE tasks SET campaign_id = 'kinase-signal-a549-v2'/g) || []).length, 18, "Migration 0011 must upgrade all 18 A549 kinase tasks");
+  assert.ok(mig0011.includes("cal-a549-wetlab-35-rdkit-0p05um") && !mig0011.includes("\u2014"), "Migration 0011 must add RDKit Tier-1 calibration block with 0 em dashes");
+  console.log(
+    `[PASS] Evidence-Prioritized Default GPU Queue (35 calibration + 18 A549 kinases, opt-in K562) & Upfront Effectiveness Banner`
   );
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");

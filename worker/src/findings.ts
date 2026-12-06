@@ -9,7 +9,7 @@ export function renderFindingsContent(): string {
     <section class="hero" style="padding-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
         <div class="eyebrow" style="margin:0;">COHORT ANALYSIS &middot; WHAT WE LEARNED &middot; REPRODUCIBLE EVIDENCE WORKBENCH</div>
-        <span class="badge badge-consensus mono">Last updated: 2026-12-05</span>
+        <span class="badge badge-consensus mono">Last updated: 2026-12-06</span>
       </div>
       <h1>What We Learned From the Published Atlas.</h1>
       <p class="lead">
@@ -27,10 +27,42 @@ export function renderFindingsContent(): string {
     <!-- DATED MULTI-COHORT FINDINGS LOG (LATEST FIRST) -->
     <div class="section-title" style="margin-top:4px;">
       <span>Dated Research Findings Log (Latest First)</span>
-      <span class="mono muted" style="font-size:0.78rem;">Audit snapshot: 2026-12-05 &middot; 5,613 fast screens &middot; 275 PRISM wet-lab cross-checks &middot; 178 full 8K runs</span>
+      <span class="mono muted" style="font-size:0.78rem;">Audit snapshot: 2026-12-06 &middot; 5,642 fast screens &middot; 35 A549 gene-level wet-lab diffs &middot; 275 PRISM checks &middot; 195 full 8K runs</span>
     </div>
 
     <section style="display:grid;gap:14px;margin-bottom:22px;">
+      <!-- 2026-12-06: 35-Drug A549 Real Wet-Lab vs AI Gene-by-Gene Template-Collapse Audit & Default GPU Queue Pivot -->
+      <article class="card" style="border-color:rgba(217,119,6,0.52);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-baseline mono">2026-12-06</span>
+            <span class="badge badge-wetlab">35-DRUG A549 GENE-BY-GENE WET-LAB AUDIT &middot; DEFAULT QUEUE PIVOT</span>
+          </div>
+          <span class="mono muted" style="font-size:0.74rem;">Tahoe-100M A549 (n = 35 drugs, 84-114 shared genes/drug) + Default GPU Policy v2</span>
+        </div>
+        <h2 style="margin:0 0 8px;font-size:1.16rem;">
+          Subtracting shared A549 cell stress collapses gene-level correlation from r = +0.244 to r = +0.031, leaving real signal mainly in canonical cancer kinases. Default GPUs now run calibration &amp; kinases only.
+        </h2>
+        <div class="grid grid-2" style="gap:12px;margin-top:8px;">
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+            <strong style="font-size:0.88rem;display:block;margin-bottom:6px;">1. Exact 35-Drug A549 Real Wet-Lab vs. AI Breakdown</strong>
+            <ul style="margin:0;padding-left:18px;font-size:0.82rem;line-height:1.5;color:var(--text-2);">
+              <li><strong>Template collapse (~85% of raw signal):</strong> Across all <code>35</code> matched A549 Tahoe-100M drugs, raw AI vs. real lab averaged <code>49.7%</code> directional agreement (<code>r = +0.244</code>, median <code>+0.220</code>). Subtracting the shared A549 background template dropped correlation to <strong><code>r = +0.031</code></strong> (median <code>+0.026</code>, <code>52.7%</code> direction).</li>
+              <li><strong>Where real drug-specific signal appeared (canonical cancer kinases):</strong> <code>OTS514</code> (<code>65%</code>, bg-sub <code>r = +0.52</code>), <code>Infigratinib</code> (<code>62%</code>, <code>+0.31</code>), <code>Anastrozole</code> (<code>62%</code>, <code>+0.27</code>), <code>Erdafitinib</code> (<code>63%</code>, <code>+0.23</code>), <code>Lapatinib</code> (<code>61%</code>, <code>+0.22</code>), <code>NVP-BHG712</code> (exact <code>0.05 &micro;M</code> match: <code>61%</code>, <code>+0.20</code>), and <code>Binimetinib</code> (<code>60%</code>, <code>+0.15</code>).</li>
+              <li><strong>Unreliable or inverted classes:</strong> Proteasome (<code>Ixazomib r = -0.28</code>), ATR/DNA-repair (<code>Elimusertib -0.21</code>, <code>AZD-7648 -0.17</code>, <code>Oxaliplatin -0.13</code>), mTOR (<code>Everolimus -0.19</code>), SOS1 (<code>BI-3406 -0.20</code>), and COX-2 (<a href="/atlas?task=tahoe-celecoxib-a549&amp;compare=wetlab-tahoe-celecoxib-a549-0p05-um"><code>Celecoxib</code></a>: <code>-0.14</code> Speedrun; <code>54.5%</code> / <code>+0.117</code> on full Deep AI 8K even with aromatic SMILES).</li>
+            </ul>
+          </div>
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+            <strong style="font-size:0.88rem;display:block;margin-bottom:6px;">2. Concrete Engineering Action: Evidence-Prioritized Default GPU Queue</strong>
+            <ul style="margin:0;padding-left:18px;font-size:0.82rem;line-height:1.5;color:var(--text-2);">
+              <li><strong>Priority 1 (Exact Wet-Lab Calibration, 35 tasks):</strong> Queued all <code>35</code> Tahoe-100M A549 wet-lab drugs at exact <code>0.05 &micro;M</code> with salt-stripped RDKit canonical aromatic SMILES (<code>wetlab-calibration-a549-v2</code> + Tier-1 block <code>WETLAB-CAL-007</code>) to close the Wave-1 SMILES/dose confounder cleanly.</li>
+              <li><strong>Priority 2 (High-Signal Cancer Kinases, 18 tasks):</strong> Routed default unmeasured compute strictly to <code>18</code> in-distribution A549 FDA cancer kinase inhibitors (<code>kinase-signal-a549-v2</code>: ALK, EGFR, FGFR, VEGFR, MET, RET, KIT, JAK, PI3K, CDK4/6) upgraded to RDKit aromatic SMILES.</li>
+              <li><strong>Opt-in only for low-signal queues:</strong> Moved <code>458</code> <code>dual-crispr-k562</code> knockdowns (where v1 trailed simple average baselines), PARP/COX/statin/mTOR non-kinase tasks, and legacy unversioned K562 blocks out of default auto-lease. Model-agnostic pipeline stays ready for <strong>CellGemma v2</strong>, <strong>STATE</strong>, and <strong>Tahoe-x1</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
       <!-- 2026-12-05: Gamow Labs IMR-90 Primary-Cell Audit (GRETA, n = 2,124) & Explicit Scope Boundary -->
       <article class="card" style="border-color:rgba(225,29,72,0.42);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">

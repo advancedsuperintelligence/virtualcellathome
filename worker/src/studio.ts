@@ -203,7 +203,7 @@ export function renderStudioContent(home = false, homeHeroExtrasHtml = ""): stri
         <h1>Mapping how drugs change human cells, together.</h1>
         <span class="disclaimer-inline">(Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation)</span>
       </div>
-      <p>Testing every medicine on every kind of cancer cell in a real lab would take decades. Like Folding@home, volunteers share home graphics cards (GPUs) running <strong>CellGemma</strong> &mdash; Google&rsquo;s open AI simulator for human cells &mdash; to predict which drugs are worth testing in real labs first, publishing every result free for the world on our <a href="/map">shared public map</a>.</p>
+      <p>VirtualCellAtHome is an open volunteer GPU workbench and public reality check for virtual cell AI models. We currently test <strong>CellGemma-E4B (v1)</strong> side by side against real wet-lab data and FDA clinical safety records on our <a href="/map">shared public map</a>, while keeping the same ground-truth testbed ready to grade <strong>CellGemma v2</strong>, <strong>STATE</strong>, and <strong>Tahoe-x1</strong> as stronger models arrive.</p>
       ${homeHeroExtrasHtml}
     </header>` : `<header class="lesson-intro"><div class="lesson-title-row"><h1>Cell Studio</h1><span class="disclaimer-inline">(Research preview &middot; in silico predictions only, not medical advice &middot; every result requires independent wet-lab validation)</span></div><p>Choose a cell, compound and dose to explore a saved prediction.</p></header>`}
     <!-- FIRST VIEW: INTERACTIVE CELLGEMMA CANVAS STAGE (ADAPTED GOOGLE STUDIO RENDERER, APACHE-2.0) -->

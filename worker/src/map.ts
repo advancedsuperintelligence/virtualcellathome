@@ -19,7 +19,7 @@ export const CAMPAIGN_DRUGS = [
   "Carbamazepine", "Bupropion", "Lamotrigine", "Acetaminophen", "Caffeine"
 ];
 
-export function renderCoopMapContent(): string {
+export function renderCoopMapContent(topBannerHtml = ""): string {
   return `
     <style>
       .seg-bar-wrap {
@@ -186,7 +186,9 @@ export function renderCoopMapContent(): string {
       </p>
     </section>
 
-    <section class="card" style="margin-bottom:20px;border-color:rgba(52,211,153,0.42);background:linear-gradient(145deg,rgba(10,22,38,0.95),rgba(6,12,24,0.94));">
+    ${topBannerHtml}
+
+    <section class="card" style="margin-bottom:20px;border-color:rgba(52,211,153,0.42);background:var(--surface-1);">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
           <span class="badge badge-consensus">CAMPAIGN: VCAH-COOP-CAMPAIGN-V1</span>

@@ -246,10 +246,48 @@ export function evaluateSingleRunPublish(
 
 export interface LeaseCandidateTask {
   id: string;
+  campaign_id?: string;
   status: string;
   created_at?: string;
   cell_context?: string;
   dataset?: string;
+}
+
+/**
+ * Evidence-prioritized default dispatch tiers (2026-12-06 audit):
+ * Tier 0: Exact 0.05 uM RDKit wet-lab calibration against all 35 Tahoe-100M A549 profiles.
+ * Tier 1: In-distribution A549 FDA cancer kinase inhibitors (the narrow domain showing above-chance wet-lab signal).
+ * Tier 2: Explicit user-queued custom-* runs on in-distribution cancer cell lines.
+ * Low-signal / unvalidated campaigns (e.g. dual-crispr-k562, non-kinase fda-repurposing-tahoe, HepG2/HCT116 combos)
+ * remain available via explicit campaign_id, task_id, or include_opt_in=true, but are NOT auto-assigned by default.
+ */
+export const DEFAULT_EVIDENCE_PRIORITY_CAMPAIGNS = [
+  "wetlab-calibration-a549-v2",
+  "kinase-signal-a549-v2",
+] as const;
+
+export const IN_DISTRIBUTION_CANCER_CONTEXTS = new Set<string>([
+  "A549",
+  "PANC-1",
+  "MIA PACA-2",
+  "ASPC-1",
+  "A-427",
+]);
+
+/**
+ * Classifies a queued task under the evidence-prioritized default dispatch policy.
+ * Returns 0 (wet-lab calibration), 1 (cancer kinase panel), 2 (in-distribution custom task),
+ * or null if the task is opt-in only and should not be auto-dispatched to default volunteers.
+ */
+export function classifyDefaultLeaseTier(task: LeaseCandidateTask): number | null {
+  const cid = (task.campaign_id ?? "").trim().toLowerCase();
+  if (cid === "wetlab-calibration-a549-v2") return 0;
+  if (cid === "kinase-signal-a549-v2") return 1;
+  if (task.id.toLowerCase().startsWith("custom-")) {
+    const ctx = (task.cell_context ?? "").trim().toUpperCase();
+    if (!ctx || IN_DISTRIBUTION_CANCER_CONTEXTS.has(ctx)) return 2;
+  }
+  return null;
 }
 
 export interface ActiveLeaseRecord {
@@ -329,7 +367,9 @@ export function normalizeSubmitItem(item: Record<string, unknown>): {
  * 2. No same-IP blocking and no blind_1/blind_2 quorum-chasing.
  * 3. Skips tasks currently held in an active (non-expired) lease by another worker to avoid redundant compute.
  * 4. Filters by optional case-insensitive `supportedContexts` and `supportedDatasets` if provided.
- * 5. Orders Frontier Priority Queue tasks ahead of `custom-*` tasks, then `created_at` ASC.
+ * 5. When `evidencePrioritized` is true (default volunteer dispatch), filters out opt-in-only low-signal queues
+ *    and orders Wet-Lab Calibration (0) -> Cancer Kinase Panel (1) -> In-Distribution Custom Tasks (2).
+ *    Otherwise orders Frontier Priority Queue tasks ahead of `custom-*` tasks, then `created_at` ASC.
  */
 export function selectTasksForLease<T extends LeaseCandidateTask>(
   tasks: readonly T[],
@@ -339,6 +379,7 @@ export function selectTasksForLease<T extends LeaseCandidateTask>(
     activeLeases?: readonly ActiveLeaseRecord[];
     supportedContexts?: readonly string[];
     supportedDatasets?: readonly string[];
+    evidencePrioritized?: boolean;
   }
 ): T[] {
   const handleLower = opts.workerHandle.trim().toLowerCase();
@@ -364,6 +405,7 @@ export function selectTasksForLease<T extends LeaseCandidateTask>(
 
   const eligible = tasks.filter((t) => {
     if (t.status !== "queued" || leasedByOther.has(t.id)) return false;
+    if (opts.evidencePrioritized && classifyDefaultLeaseTier(t) === null) return false;
     if (allowedContexts && allowedContexts.size > 0) {
       const ctx = typeof t.cell_context === "string" ? t.cell_context.trim().toLowerCase() : "";
       if (!ctx || !allowedContexts.has(ctx)) return false;
@@ -376,6 +418,12 @@ export function selectTasksForLease<T extends LeaseCandidateTask>(
   });
 
   eligible.sort((a, b) => {
+    if (opts.evidencePrioritized) {
+      const aTier = classifyDefaultLeaseTier(a) ?? 99;
+      const bTier = classifyDefaultLeaseTier(b) ?? 99;
+      if (aTier !== bTier) return aTier - bTier;
+      return (a.created_at ?? "").localeCompare(b.created_at ?? "");
+    }
     const aCustom = a.id.toLowerCase().startsWith("custom-") ? 1 : 0;
     const bCustom = b.id.toLowerCase().startsWith("custom-") ? 1 : 0;
     if (aCustom !== bCustom) return aCustom - bCustom;
