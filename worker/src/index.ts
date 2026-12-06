@@ -128,6 +128,44 @@ export function normalizeRuntimePrecision(raw: unknown): RuntimePrecision {
   return "other-unbenchmarked";
 }
 
+export function evaluateOodCollapseGate(
+  decodedGeneCount: number,
+  perturbation: Record<string, unknown> | null,
+  runtimePrecision: string
+): {
+  status: "collapsed_unassessed" | "truncated_8192_cap" | "ok";
+  estimated_tokens: number;
+  threshold_tokens: number;
+  reason: string;
+} {
+  const explicitTok = Number(perturbation?.total_tokens ?? perturbation?.emitted_tokens ?? NaN);
+  const estimatedTokens = Number.isFinite(explicitTok) && explicitTok > 0 ? Math.round(explicitTok) : decodedGeneCount * 2;
+  const isHostedCap = runtimePrecision === "hosted-zerogpu-1024tok";
+  if (!isHostedCap && estimatedTokens < 500) {
+    return {
+      status: "collapsed_unassessed",
+      estimated_tokens: estimatedTokens,
+      threshold_tokens: 500,
+      reason:
+        "Premature-EOS collapse (<500 tokens): treat this run as UNASSESSED rather than 'safe' or 'no effect' (Garibaldi 2026 / HLTH-20515 OOD collapse gate).",
+    };
+  }
+  if (Boolean(perturbation?.is_truncated) || estimatedTokens >= 8192) {
+    return {
+      status: "truncated_8192_cap",
+      estimated_tokens: estimatedTokens,
+      threshold_tokens: 8192,
+      reason: "Output reached the 8,192-token generation cap (possible repetition loop; check Stage-2 tail stability).",
+    };
+  }
+  return {
+    status: "ok",
+    estimated_tokens: estimatedTokens,
+    threshold_tokens: 500,
+    reason: "Token length passed >=500-token OOD collapse gate.",
+  };
+}
+
 function isPublishedStatus(status: string): boolean {
   return status === "published" || status === "consensus_3";
 }
@@ -5087,6 +5125,9 @@ export default {
             : null;
           const decoded = unpacked ? decodeStage1Entries(unpacked.entries) : [];
           const fingerprint = decoded.length > 0 ? scorePathwayFingerprint(decoded) : null;
+          const parsedPert = JSON.parse(task.perturbation_json) as Record<string, unknown>;
+          const normPrec = normalizeRuntimePrecision(task.runtime_precision);
+          const collapseGate = evaluateOodCollapseGate(decoded.length, parsedPert, normPrec);
           response = jsonResponse({
             id: task.id,
             campaign_id: task.campaign_id,
@@ -5099,12 +5140,13 @@ export default {
             baseline_sha256: taskBaseline.baseline_sha256,
             baseline_asset: taskBaseline.baseline_asset,
             perturbation_type: task.perturbation_type,
-            runtime_precision: normalizeRuntimePrecision(task.runtime_precision),
+            runtime_precision: normPrec,
             lfc_method: unpacked?.lfc_method ?? "rank_estimate_fallback",
             decoder_id: unpacked?.decoder_id ?? null,
             expression_units: "log1p_normalized_delta",
             label: perturbationLabel(task.perturbation_json, task.id),
-            perturbation: JSON.parse(task.perturbation_json),
+            perturbation: parsedPert,
+            collapse_gate: collapseGate,
             mean_rbo: task.mean_rbo,
             mean_pearson_r: task.mean_pearson_r,
             r2_consensus_key: task.r2_consensus_key,

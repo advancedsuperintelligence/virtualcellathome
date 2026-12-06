@@ -45,6 +45,7 @@ import {
   buildOpenApiSpec,
   buildWetlabCatalogIndex,
   checkWetlabCatalogExclusion,
+  evaluateOodCollapseGate,
   extractGenePostingsFromDecoded,
   findExactWetlabProfileMatch,
   normalizeRuntimePrecision,
@@ -1506,6 +1507,16 @@ async function runTests() {
   assert.equal(formatGpuWithAgent("RTX 4090 · Claude Code", "Claude Code", "Unknown"), "RTX 4090 · Claude Code");
   assert.ok(llmsTxt.includes("/api/desk/next") && "/api/desk/next" in openapi.paths);
   console.log(`[PASS] LeftToSolve-Compatible Problem Desk (/desk, /api/desk/*, teamNotes, agent_client credit & OpenBounds removal)`);
+
+  // 23. <500-Token OOD Collapse Gate & Dated 2026-12-05 PRISM + MCF-7 HLTH-20515 Findings
+  assert.equal(evaluateOodCollapseGate(11, null, "pytorch-bf16").status, "collapsed_unassessed");
+  assert.equal(evaluateOodCollapseGate(300, { total_tokens: 22 }, "pytorch-bf16").status, "collapsed_unassessed");
+  assert.equal(evaluateOodCollapseGate(64, null, "hosted-zerogpu-1024tok").status, "ok");
+  assert.equal(evaluateOodCollapseGate(400, { is_truncated: true }, "pytorch-bf16").status, "truncated_8192_cap");
+  assert.equal(evaluateOodCollapseGate(600, null, "pytorch-bf16").status, "ok");
+  assert.ok(atlasHtml.includes('id="ood-collapse-bar"'), "/atlas must render OOD collapse warning bar");
+  assert.ok(findingsHtml.includes("2026-12-05") && findingsHtml.includes("DEPMAP PRISM 19Q4") && findingsHtml.includes("Zenodo 24869680"));
+  console.log(`[PASS] <500-Token OOD Collapse Gate & Dated 2026-12-05 PRISM + MCF-7 HLTH-20515 Findings`);
 
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }

@@ -9,7 +9,7 @@ export function renderFindingsContent(): string {
     <section class="hero" style="padding-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
         <div class="eyebrow" style="margin:0;">COHORT ANALYSIS &middot; WHAT WE LEARNED &middot; REPRODUCIBLE EVIDENCE WORKBENCH</div>
-        <span class="badge badge-consensus mono">Last updated: 2026-12-04</span>
+        <span class="badge badge-consensus mono">Last updated: 2026-12-05</span>
       </div>
       <h1>What We Learned From the Published Atlas.</h1>
       <p class="lead">
@@ -27,10 +27,64 @@ export function renderFindingsContent(): string {
     <!-- DATED MULTI-COHORT FINDINGS LOG (LATEST FIRST) -->
     <div class="section-title" style="margin-top:4px;">
       <span>Dated Research Findings Log (Latest First)</span>
-      <span class="mono muted" style="font-size:0.78rem;">Audit snapshot: 2026-12-04 &middot; 5,613 fast screens &middot; 178 full 8K runs</span>
+      <span class="mono muted" style="font-size:0.78rem;">Audit snapshot: 2026-12-05 &middot; 5,613 fast screens &middot; 275 PRISM wet-lab cross-checks &middot; 178 full 8K runs</span>
     </div>
 
     <section style="display:grid;gap:14px;margin-bottom:22px;">
+      <!-- 2026-12-05: DepMap PRISM 19Q4 Wet-Lab Viability Cross-Check + MCF-7 HLTH-20515 Benchmark -->
+      <article class="card" style="border-color:rgba(5,150,105,0.45);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-consensus mono">2026-12-05</span>
+            <span class="badge badge-wetlab">WET-LAB CELL-KILLING CHECK &middot; DEPMAP PRISM 19Q4 (CC-BY-4.0)</span>
+          </div>
+          <span class="mono muted" style="font-size:0.74rem;">275/448 drugs matched in PANC-1, MIA PaCa-2, AsPC-1 &amp; A549 (2.5 &micro;M)</span>
+        </div>
+        <h2 style="margin:0 0 8px;font-size:1.18rem;">
+          Real DepMap PRISM viability confirmed top PDAC hits (Trametinib, Homoharringtonine, Cobimetinib) &mdash; while proving global RNA-vs-killing correlation is near zero (r = +0.018).
+        </h2>
+        <div class="grid grid-2" style="gap:12px;margin-top:10px;">
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+            <strong style="font-size:0.90rem;display:block;margin-bottom:6px;">1. Honest Global Signal vs. Extreme-Tail Enrichment (n = 275 Matched Drugs)</strong>
+            <ul style="margin:0 0 8px;padding-left:18px;font-size:0.83rem;line-height:1.5;color:var(--text-2);">
+              <li><strong>Global correlation is flat:</strong> Across all 275 matched compounds, <code>0.5 &micro;M</code> CellGemma fast anti-prolif residuals vs. real <code>2.5 &micro;M</code> PRISM cell killing (<code>-LFC</code>) yielded <strong>PDAC 3-line Pearson r = +0.018</strong> (Spearman &rho; = -0.018), MIA PaCa-2 <code>r = +0.081</code>, and A549 <code>r = -0.008</code>. Transcriptional shift alone does not predict cell death across an unfiltered library.</li>
+              <li><strong>Modest Top-20 tail enrichment:</strong> In <strong>MIA PaCa-2</strong>, <strong>6/20 (30%)</strong> of our Top-20 hits were real PRISM killers (<code>LFC &le; -1.0</code>) vs. <code>17.1%</code> base rate and <code>2/20</code> in the Bottom-20. In <strong>PANC-1</strong>, <strong>4/20 (20%)</strong> vs. <code>9.5%</code> base rate and <code>1/20</code> in Bottom-20.</li>
+              <li><strong>Broad Repurposing Hub clinical-phase audit (346/448 matched, CC-BY-4.0):</strong> <code>297</code> Launched, <code>32</code> Phase 1&ndash;3, <code>10</code> Preclinical, <strong><code>7</code> Withdrawn</strong>, and <code>102</code> post-2020/unmatched compounds.</li>
+            </ul>
+          </div>
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);overflow-x:auto;">
+            <strong style="font-size:0.90rem;display:block;margin-bottom:6px;">2. Per-Drug PRISM 19Q4 Wet-Lab Verification (Negative LFC = Real Cell Killing)</strong>
+            <table style="font-size:0.78rem;margin:0;">
+              <thead>
+                <tr><th>Drug</th><th>CG PDAC</th><th>PRISM PDAC</th><th>PANC-1 / MIA / AsPC-1</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Trametinib</strong></td><td class="mono">+9.64</td><td class="mono" style="color:var(--emerald);font-weight:700;">-1.45</td><td class="mono">+0.56 / -2.21 / -2.71</td><td>Confirmed killer (PANC-1 resistant)</td></tr>
+                <tr><td><strong>Homoharringtonine</strong></td><td class="mono">+9.18</td><td class="mono" style="color:var(--emerald);font-weight:700;">-4.69</td><td class="mono">-3.00 / -4.46 / -6.60</td><td>Potent pan-cancer killer (-4.14 med)</td></tr>
+                <tr><td><strong>Cobimetinib</strong></td><td class="mono">+8.18</td><td class="mono" style="color:var(--emerald);font-weight:700;">-1.69</td><td class="mono">+0.51 / -2.34 / -3.24</td><td>Confirmed MEK killer (A549 -5.32)</td></tr>
+                <tr><td><strong>Berberine</strong></td><td class="mono">+4.94</td><td class="mono">-0.54</td><td class="mono">-0.58 / -0.86 / -0.20</td><td>Modest inhibition (A549 -0.38)</td></tr>
+                <tr><td><strong>Crizotinib / Busulfan</strong></td><td class="mono">+8.10 / +7.81</td><td class="mono">-0.09 / -0.22</td><td class="mono">near 0 across PDAC</td><td>Inert in PRISM at 2.5 &micro;M</td></tr>
+                <tr><td><strong>Furosemide / Bumetanide</strong></td><td class="mono">+0.68 / +2.19</td><td class="mono">+0.13 / -0.05</td><td class="mono">near 0 across PDAC</td><td>Inert in PRISM (RNA &ne; cell death)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" style="border-color:rgba(217,119,6,0.42);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-baseline mono">2026-12-05</span>
+            <span class="badge">COMMUNITY BENCHMARK CITATION &middot; MCF-7 L1000 &amp; OOD COLLAPSE (CC-BY-4.0)</span>
+          </div>
+          <span class="mono muted" style="font-size:0.74rem;">Garibaldi 2026 (<a href="https://zenodo.org/records/24869680" target="_blank" rel="noopener">Zenodo 24869680 &#8599;</a> &middot; <a href="https://github.com/ifeigen/hlth-20515-cellgemma" target="_blank" rel="noopener">GitHub &#8599;</a>)</span>
+        </div>
+        <h3 style="margin:0 0 6px;font-size:1.05rem;">External Audit on Exact Same Model Revision (6212145e): 78.5% Single-Gene Sparsity &amp; 52% OOD Heart Collapse &rarr; Automated &lt;500-Token Gate Now Live</h3>
+        <p style="margin:0;font-size:0.84rem;line-height:1.54;">
+          Across <strong>3,369 A100 runs</strong> in <code>MCF-7</code> breast cancer (<code>2,251</code> launched drugs @ <code>10 &micro;M</code>), healthy cardiomyocytes, and lung <code>AT1/AT2</code> (<a href="https://github.com/Okidoki9903/unsolved-science/pull/4568" target="_blank" rel="noopener">Unsolved Science HLTH-20515</a>), CellGemma skipped target gene <code>ERBB2</code> <strong>78.5%</strong> of the time on a 400-drug scaffold-disjoint LINCS L1000 benchmark (Stage 2 AUROC <code>0.557</code> vs. ECFP4 Ridge <code>0.661</code>), though conditional on emission (<code>n=86</code>) Stage 1 tracked wet-lab data (<code>partial &rho; = 0.280, p = 0.0095</code>). Critically, <strong>36.7%</strong> of pooled tokens were duplicate gene tokens, cross-seed <code>T=0.7</code> Jaccard was <code>0.25&ndash;0.36</code>, and <strong>52.0% (92/177) of out-of-distribution cardiomyocyte runs collapsed under 50 tokens</strong> (median <code>22</code>, confounding doxorubicin cardiotoxicity at <code>&rho; = 0.812</code>). In direct response, VirtualCellAtHome now runs an automated <strong><code>&lt;500</code>-token OOD Collapse Gate</strong> on <code>/api/atlas/:id</code> and <code>/atlas</code> so short collapsed runs are explicitly flagged <strong>UNASSESSED</strong> instead of appearing &ldquo;safe.&rdquo;
+        </p>
+      </article>
+
       <!-- 2026-12-04: Multi-Line Cancer Screen Audit -->
       <article class="card" style="border-color:rgba(2,132,199,0.42);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">

@@ -1386,11 +1386,11 @@ export function renderHomePage(
       <div style="flex:1;min-width:260px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="badge badge-baseline">What we learned &middot; live findings</span>
-          <span class="mono muted" style="font-size:0.74rem;">Updated 2026-12-04</span>
+          <span class="mono muted" style="font-size:0.74rem;">Updated 2026-12-05</span>
         </div>
-        <h3 style="margin:8px 0 6px;">5,613 Multi-Line Cancer Drug Screens + Full 8K Cohort Audit</h3>
+        <h3 style="margin:8px 0 6px;">DepMap PRISM Wet-Lab Viability Check + 5,613-Screen Cohort Audit</h3>
         <p class="muted" style="margin:0;font-size:0.9rem;">
-          Across <strong>448 matched drugs</strong> in 3 pancreatic cancer lines (<code>0.5 &micro;M</code>), KRAS/MAPK inhibitors (<strong>Trametinib #1</strong>, <strong>Encorafenib #4</strong>, <strong>BI-3406 #6</strong>, <strong>Cobimetinib #9</strong>) surfaced at the top, while our honest audit also flagged <strong>80.6% summary-gauge saturation</strong> and line-specific background genes. In our 64-run A549 5&nbsp;&micro;M full-8K cohort, <strong>Oxcarbazepine / Carbamazepine</strong> lead at K=40 after removing <code>-FTH1</code> (60.9% background).
+          Cross-checking <strong>275 matched drugs</strong> against real <strong>DepMap PRISM 19Q4</strong> cell-killing data confirmed top PDAC hits (<strong>Trametinib</strong> <code>-2.21/-2.71</code>, <strong>Homoharringtonine</strong> <code>-4.69</code>, <strong>Cobimetinib</strong> <code>-1.69</code>) while showing global RNA-vs-killing correlation is near zero (<code>r = +0.018</code>; <strong>Furosemide</strong> inert at <code>+0.13</code>). We also added a <code>&lt;500</code>-token OOD collapse gate and preserved our A549 5&nbsp;&micro;M finding (<strong>Oxcarbazepine / Carbamazepine</strong> lead at K=40 after removing <code>-FTH1</code> at 60.9%).
         </p>
       </div>
       <a class="btn" href="/findings">Read dated findings &rarr;</a>
@@ -1823,6 +1823,7 @@ export function renderAtlasPage(
       </div>
 
       <div id="promote-fast-bar" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:11px;border:1px solid rgba(52,211,153,0.38);background:rgba(16,185,129,0.08);"></div>
+      <div id="ood-collapse-bar" style="display:none;margin-bottom:14px;padding:11px 14px;border-radius:11px;border:1px solid rgba(217,119,6,0.55);background:rgba(251,191,36,0.12);font-size:0.84rem;"></div>
 
       <div class="grid grid-4" style="margin-bottom:18px;">
         <div class="card" style="padding:12px;">
@@ -2451,6 +2452,24 @@ export function renderAtlasPage(
         el("detail-title").textContent = task.label;
 
         const promoteBar = el("promote-fast-bar");
+        const oodBar = el("ood-collapse-bar");
+        if (oodBar) {
+          const cg = task.collapse_gate;
+          if (!isWetLab && !isFastScreen && cg && cg.status === "collapsed_unassessed") {
+            oodBar.style.display = "block";
+            oodBar.innerHTML =
+              '<strong><span class="badge badge-baseline" style="margin-right:6px;">OOD COLLAPSE GATE (&lt;500 TOKENS) &middot; UNASSESSED</span></strong>' +
+              'Estimated output length is only <code>' + Number(cg.estimated_tokens || 0) + ' tokens</code> (below the 500-token premature-EOS gate from Garibaldi 2026 / HLTH-20515). Treat this run as <strong>UNASSESSED</strong>, not &ldquo;safe&rdquo; or &ldquo;no effect&rdquo; &mdash; <a href="/findings">see failure-mode audit &rarr;</a>';
+          } else if (!isWetLab && !isFastScreen && cg && cg.status === "truncated_8192_cap") {
+            oodBar.style.display = "block";
+            oodBar.innerHTML =
+              '<span class="badge badge-baseline" style="margin-right:6px;">8,192-TOKEN CAP REACHED</span>' +
+              'This run hit the <code>8,192</code>-token generation cap (<code>' + Number(cg.estimated_tokens || 8192) + '</code> est. tokens); tail ranks may include repeated gene tokens.';
+          } else {
+            oodBar.style.display = "none";
+            oodBar.innerHTML = "";
+          }
+        }
         if (isWetLab) {
           const srcUrl = task.source_url || "https://huggingface.co/datasets/tahoebio/Tahoe-100M";
           el("detail-source-badge").innerHTML =
