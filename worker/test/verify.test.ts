@@ -1590,6 +1590,28 @@ async function runTests() {
   );
   console.log(`[PASS] Massive /results Explorer, 112.2M Gene-Drug Stat, Merged Home Activity, Targeted Tile Fill & RDKit SMILES Audit`);
 
+  // 26. Gamow Labs IMR-90 Primary-Cell OOD Audit (/findings), /map OOD Caution Banner & Clean Wave-2 RDKit 448 Manifest
+  assert.ok(
+    findingsHtml.includes("GAMOW LABS GRETA") &&
+      findingsHtml.includes("IMR-90") &&
+      findingsHtml.includes("pdac_wave2_rdkit_clean_448.json"),
+    "/findings must include Gamow Labs IMR-90 audit card and link clean Wave-2 RDKit manifest"
+  );
+  assert.ok(
+    mapHtml.includes('id="ext-ood-caution"') && mapHtml.includes("Gamow Labs IMR-90"),
+    "/map external community tabs must include primary-cell OOD caution banner"
+  );
+  const wave2Path = path.join(dataDir, "pdac_wave2_rdkit_clean_448.json");
+  const wave2 = JSON.parse(fs.readFileSync(wave2Path, "utf8"));
+  assert.equal(wave2.compounds?.length, 448, "Wave-2 manifest must have all 448 compounds");
+  assert.equal(wave2.stats?.salts_stripped, 98, "Wave-2 manifest must strip all 98 salt/hydrate fragments");
+  assert.equal(wave2.stats?.remaining_dots, 0, "Wave-2 manifest must have 0 remaining dot fragments");
+  assert.equal(wave2.stats?.parse_failures, 0, "Wave-2 manifest must have 0 RDKit parse failures");
+  assert.equal(wave2.stats?.kekule_converted_to_aromatic, 392, "Wave-2 manifest must convert all 392 aromatic Kekule SMILES");
+  console.log(
+    `[PASS] Gamow Labs IMR-90 OOD Audit, /map Primary-Cell Caution & Clean Wave-2 RDKit Manifest (${wave2.stats.salts_stripped}/98 salts stripped, ${wave2.stats.kekule_converted_to_aromatic} aromatic)`
+  );
+
   console.log("=== ALL VERIFICATION TESTS PASSED ===");
 }
 

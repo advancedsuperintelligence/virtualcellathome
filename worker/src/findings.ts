@@ -31,6 +31,38 @@ export function renderFindingsContent(): string {
     </div>
 
     <section style="display:grid;gap:14px;margin-bottom:22px;">
+      <!-- 2026-12-05: Gamow Labs IMR-90 Primary-Cell Audit (GRETA, n = 2,124) & Explicit Scope Boundary -->
+      <article class="card" style="border-color:rgba(225,29,72,0.42);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge mono" style="border-color:rgba(225,29,72,0.45);color:var(--rose);">2026-12-05</span>
+            <span class="badge badge-baseline">PRIMARY-CELL OOD AUDIT &middot; GAMOW LABS GRETA (IMR-90, n = 2,124)</span>
+          </div>
+          <span class="mono muted" style="font-size:0.74rem;">Scope boundary: cancer cell lines only &mdash; NOT validated on healthy primary tissue</span>
+        </div>
+        <h2 style="margin:0 0 8px;font-size:1.15rem;">
+          Independent benchmark in non-cancerous primary human fibroblasts (Gamow Labs IMR-90, 2,124 drugs) confirms CellGemma does not generalize to healthy primary cells.
+        </h2>
+        <div class="grid grid-2" style="gap:12px;margin-top:8px;">
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+            <strong style="font-size:0.88rem;display:block;margin-bottom:6px;">Key Empirical Findings (<a href="https://gamowlabs.com/cellgemma-does-not-reproduce-real-drug-responses" target="_blank" rel="noopener">Gamow Labs, Dec 3, 2026 &#8599;</a>)</strong>
+            <ul style="margin:0;padding-left:18px;font-size:0.82rem;line-height:1.5;color:var(--text-2);">
+              <li><strong>Control inversion in IMR-90 lung fibroblasts:</strong> Real GRETA RNA-seq ranked ferroptosis control <code>RSL3</code> <strong>#24 / 2,152</strong> vs. CellGemma <strong>#1,414</strong>, while non-ferroptotic <code>staurosporine</code> ranked <strong>#237</strong> in CellGemma vs. ~1,450&ndash;2,150 measured.</li>
+              <li><strong>Near-random OOD drug clustering &amp; triage:</strong> Across <code>393</code> active compounds, top-50 genes captured <strong>~4%</strong> of real shift (vs. <code>40%</code> lab replicate), 49 Hallmark sets hit Spearman <strong>0.14</strong> (vs. <code>0.63</code>), drug-family clustering scored <strong>0.52 pooled AUROC</strong> (chance <code>0.50</code>, vs. <code>0.82&ndash;0.94</code> in GRETA), and active vs. inactive separation was <strong>54%</strong>.</li>
+              <li><strong>Constitutive template collapse:</strong> CellGemma called <code>967</code> UP and <code>1,405</code> DOWN genes across &ge;25% of all compounds (<code>2.7&times;</code> real overlap), and missed all 9 lipophilic statins on an IPF signature (<code>#1,403</code> avg vs. <code>#18&ndash;59</code> real; rank correlation <code>0.019</code>).</li>
+            </ul>
+          </div>
+          <div class="card" style="padding:12px 14px;background:var(--surface-2);">
+            <strong style="font-size:0.88rem;display:block;margin-bottom:6px;">What This Means for VirtualCellAtHome (Honest Scope Boundary)</strong>
+            <ul style="margin:0;padding-left:18px;font-size:0.82rem;line-height:1.5;color:var(--text-2);">
+              <li><strong>Strict domain fence:</strong> VirtualCellAtHome treats CellGemma strictly as an <strong>in-distribution single-cell cancer-line hypothesis engine</strong> (<code>A549</code>, <code>PANC-1</code>, <code>MIA PaCa-2</code>, <code>AsPC-1</code>, <code>A-427</code>, <code>K562</code>) &mdash; <em>not</em> a validated predictor for healthy primary organs, fibrosis, or primary immune cells.</li>
+              <li><strong>Real clinical safety instead of predicted organ stress:</strong> For human organ toxicity, rely on our integrated FDA/ChEMBL <a href="/results">OrganTox-NAM (MIT, 2,120 drugs)</a> guardrails rather than unvalidated healthy-cell AI predictions.</li>
+              <li><strong>Methodological fairness &amp; Wave-2 test:</strong> Gamow Labs fed bulk polyA+ RNA-seq baselines into a scRNA-seq model without cell-template subtraction or documented RDKit SMILES checks. Still, their findings align with our own PRISM <code>r = +0.018</code> global check &mdash; reinforcing why open wet-lab cross-checks and model-agnostic benchmarking matter.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
       <!-- 2026-12-05: SMILES Format Audit (PubChem Kekule vs RDKit Aromatic) + Stage-2 Sign Inversion -->
       <article class="card" style="border-color:rgba(217,119,6,0.48);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
@@ -48,7 +80,7 @@ export function renderFindingsContent(): string {
         </p>
         <ul style="margin:0;padding-left:18px;font-size:0.83rem;line-height:1.5;color:var(--text-2);">
           <li><strong>Fixed going forward:</strong> Upgraded all <code>CURATED_FDA_DRUGS</code> in <code>worker/src/validation.ts</code> and <code>COMMON_FDA_SMILES</code> / canary prompts in <code>client/virtualcell_worker.py</code> &amp; <code>client/speedrun_portable.py</code> to exact RDKit canonical isomeric aromatic SMILES, and added automatic <code>canonicalize_smiles_rdkit()</code> normalization + <code>rdkit</code> in <code>client/requirements.txt</code>.</li>
-          <li><strong>Honest provenance on Wave 1:</strong> Existing Wave 1 Speedrun receipts remain intact and transparent; planned Wave 2 re-scoring with salt-stripped RDKit aromatic SMILES will measure the exact PRISM correlation lift cleanly.</li>
+          <li><strong>Clean Wave-2 manifest ready (<a href="/assets/data/pdac_wave2_rdkit_clean_448.json" target="_blank" rel="noopener"><code>pdac_wave2_rdkit_clean_448.json</code> &#8599;</a>):</strong> Stripped all <strong>98/98</strong> counterion/hydrate salts (<code>0</code> remaining dot fragments), converted all <strong>392/392</strong> aromatic molecules from Kekul&eacute; to RDKit canonical aromatic SMILES (<code>445/448</code> updated, <code>0</code> parse errors), and tagged <strong>308</strong> PRISM-matched compounds for paired Wave-2 re-scoring while preserving Wave-1 receipts intact.</li>
           <li><strong>Stage-2 Decoder note:</strong> Both HF #9 and independent Apache-2.0 audit <a href="https://github.com/antoine-olivier/cellgemma-xray" target="_blank" rel="noopener"><code>antoine-olivier/cellgemma-xray</code> &#8599;</a> also documented tail sign inversion across all 12 single-cell Stage-2 <code>ExpressionDecoder</code>s (<code>50.8%</code> of tail <code>+GENE</code> tokens decode <code>&lt; 0</code>). VirtualCellAtHome preserves official README parity by default and surfaces raw Stage-1 direction cleanly alongside decoded shifts.</li>
         </ul>
       </article>

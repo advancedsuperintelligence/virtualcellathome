@@ -99,6 +99,7 @@ export interface Env {
   GITHUB_REPO?: string;
   OPENBOUNDS_URL?: string;
   CALIBRATION_SECRET?: string;
+  HF_TOKEN?: string;
 }
 
 const DEFAULT_OPENBOUNDS_URL = "https://openbounds.advancedsuperintelligence.workers.dev";
@@ -1721,11 +1722,18 @@ async function handleHostedSpaceRun(
     temperature: temp,
   };
 
+  const hfHeaders: Record<string, string> = {
+    "User-Agent": "VirtualCellAtHome-HostedBridge/1.0",
+  };
+  if (env.HF_TOKEN && env.HF_TOKEN.trim()) {
+    hfHeaders.Authorization = `Bearer ${env.HF_TOKEN.trim()}`;
+  }
+
   let eventId = "";
   try {
     const initRes = await fetch(`${GOOGLE_HF_SPACE_BASE}/gradio_api/call/predict`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": "VirtualCellAtHome-HostedBridge/1.0" },
+      headers: { "Content-Type": "application/json", ...hfHeaders },
       body: JSON.stringify({ data: [JSON.stringify(reqPayload)] }),
     });
     if (!initRes.ok) {
@@ -1756,7 +1764,7 @@ async function handleHostedSpaceRun(
   let spaceErr = "";
   try {
     const sseRes = await fetch(`${GOOGLE_HF_SPACE_BASE}/gradio_api/call/predict/${encodeURIComponent(eventId)}`, {
-      headers: { Accept: "text/event-stream", "User-Agent": "VirtualCellAtHome-HostedBridge/1.0" },
+      headers: { Accept: "text/event-stream", ...hfHeaders },
     });
     if (!sseRes.ok || !sseRes.body) {
       throw new Error(`SSE stream HTTP ${sseRes.status}`);
@@ -1770,7 +1778,12 @@ async function handleHostedSpaceRun(
       } else if (line.startsWith("data:")) {
         const dataStr = line.slice(5).trim();
         if (curEvent === "error") {
-          spaceErr = dataStr.slice(0, 220);
+          try {
+            const errObj = JSON.parse(dataStr) as { error?: string; message?: string };
+            spaceErr = String(errObj?.error || errObj?.message || dataStr).trim();
+          } catch {
+            spaceErr = dataStr;
+          }
         } else if (curEvent === "complete") {
           const parsedArr = JSON.parse(dataStr);
           const inner = Array.isArray(parsedArr) && typeof parsedArr[0] === "string" ? JSON.parse(parsedArr[0]) : parsedArr;
@@ -1792,10 +1805,18 @@ async function handleHostedSpaceRun(
   }
 
   if (!completeEvt || completeEvt.type === "error" || spaceErr) {
+    const rawErr = String(completeEvt?.message || spaceErr || "");
+    const isQuota = /zerogpu quota|exceeded.*quota|try again in/i.test(rawErr);
+    const retryMatch = rawErr.match(/Try again in\s+([0-9:hm\s]+)/i);
+    const retryHint = retryMatch ? ` (resets in ${retryMatch[1].trim()})` : "";
+    const friendlyErr = isQuota
+      ? `Google's free public ZeroGPU Space hit its shared daily quota${retryHint}. Use Button 1 above to run this exact tile on your own GPU, or open Google's standalone CellGemma Demo signed in with your own Hugging Face account.`
+      : rawErr.slice(0, 260) || "Google's ZeroGPU Space did not return a completed prediction (quota may be busy).";
     return {
-      status: 503,
+      status: isQuota ? 429 : 503,
       payload: {
-        error: String(completeEvt?.message || spaceErr || "Google's ZeroGPU Space did not return a completed prediction (quota may be busy)."),
+        error: friendlyErr,
+        quota_exceeded: isQuota,
         demo_url: GOOGLE_DEMO_URL,
         fallback_run_url: `/run?cell=A549&q=${encodeURIComponent(drug)}`,
       },

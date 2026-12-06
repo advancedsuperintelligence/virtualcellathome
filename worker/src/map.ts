@@ -264,10 +264,11 @@ export function renderCoopMapContent(): string {
           <button type="button" class="btn btn-sm map-tab-active" data-col="offpatent">Off-Patent 12-Cancer (2,440)</button>
           <button type="button" class="btn btn-sm" data-col="subtypes">192-Subtype Rankings (957)</button>
           <button type="button" class="btn btn-sm" data-col="dimensions">18-Dimension Rankings (177)</button>
-          <button type="button" class="btn btn-sm" data-col="longcovid">Long-COVID Endotypes (108)</button>
+          <button type="button" class="btn btn-sm" data-col="longcovid">Long-COVID Endotypes (108 &middot; OOD Primary)</button>
           <button type="button" class="btn btn-sm" data-col="finalists">12-Cancer Cohort Finalists (60)</button>
           <button type="button" class="btn btn-sm" data-col="cell_lines_36">36-Cell-Line Reference (36)</button>
         </div>
+        <div id="ext-ood-caution" class="callout-box callout-amber" style="display:none;margin:0 0 10px;font-size:0.81rem;"></div>
         <div id="ext-pager-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:0.78rem;">
           <span id="ext-pager-info" class="mono muted">Showing Off-Patent 12-Cancer (2,440)</span>
           <div style="display:flex;gap:6px;align-items:center;">
@@ -843,10 +844,11 @@ export function renderCoopMapContent(): string {
                 .then(function (res) {
                   const d = res.data || {};
                   if (!res.ok || !d.ok) {
+                    const demoLink = d.demo_url ? (' <a href="' + esc(d.demo_url) + '" target="_blank" rel="noopener">Open Google CellGemma Demo &#8599;</a>') : "";
                     inFlightHostedRuns.set(k, {
                       drug: drug, cell: cell, dose: doseNum, startedAt: Date.now(), finishedAt: Date.now(),
                       status: "error",
-                      msgHtml: '<span style="color:var(--rose);font-size:0.80rem;">' + esc(d.error || ("HTTP " + res.status)) + '</span>',
+                      msgHtml: '<span style="color:var(--rose);font-size:0.80rem;">' + esc(d.error || ("HTTP " + res.status)) + demoLink + '</span>',
                     });
                     renderCampaign();
                     syncInFlightUi();
@@ -1047,6 +1049,21 @@ export function renderCoopMapContent(): string {
 
         function renderExternalTable() {
           const q = (el("ext-search").value || "").trim().toLowerCase();
+          const oodBox = el("ext-ood-caution");
+          if (oodBox) {
+            if (activeExtCol === "longcovid") {
+              oodBox.style.display = "block";
+              oodBox.innerHTML =
+                '<strong>Primary-Cell Out-of-Distribution (OOD) Caution:</strong> These external CC BY 4.0 Long-COVID scores target primary non-cancerous immune cells (monocytes, macrophages, cDCs). Independent lab benchmarking (<a href="/findings">Gamow Labs IMR-90, n = 2,124</a>) showed CellGemma does not reliably generalize to non-cancerous primary cells (Spearman <code>0.14</code>, family AUROC <code>0.52</code>). Treat strictly as exploratory external hypotheses; check real FDA clinical safety on <a href="/results">All Results (OrganTox-NAM, MIT)</a>.';
+            } else if (activeExtCol === "subtypes" || activeExtCol === "dimensions") {
+              oodBox.style.display = "block";
+              oodBox.innerHTML =
+                '<strong>Safety Column Note:</strong> The external <code>healthy_organ_safety</code> / stress columns come from in-silico primary-cell model probes, which remain unvalidated OOD (<a href="/findings">Gamow Labs IMR-90 audit</a>). For real clinical toxicity flags (FDA boxed warnings, ChEMBL withdrawals, DILIrank/DICTrank), cross-check drugs on <a href="/results">All Results (OrganTox-NAM, MIT)</a>.';
+            } else {
+              oodBox.style.display = "none";
+              oodBox.innerHTML = "";
+            }
+          }
           if (activeExtCol === "offpatent") {
             el("ext-program").style.display = "inline-block";
             if (!extData || !Array.isArray(extData.screened_offpatent_library)) return;
