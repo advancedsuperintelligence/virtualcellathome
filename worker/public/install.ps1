@@ -25,6 +25,9 @@ param(
   [string]$InstallDir = "",
   [string]$TaskId = "",
   [string]$BlockId = "",
+  [string]$Drug = "",
+  [string]$Cell = "A549",
+  [string]$Dose = "0.5",
   [switch]$CheckOnly
 )
 
@@ -324,6 +327,7 @@ if ($Mode -eq "logit-screen") {
 }
 if ($TaskId)  { $WorkerArgs += @("--task-id", $TaskId) }
 if ($BlockId) { $WorkerArgs += @("--block-id", $BlockId) }
+if ($Drug)    { $WorkerArgs += @("--drug", $Drug, "--cell", $Cell, "--dose-um", $Dose) }
 
 Write-Host ("    Command: {0} {1}" -f $RunPy, ($WorkerArgs -join " ")) -ForegroundColor Gray
 if ($CheckOnly) {

@@ -826,6 +826,12 @@ export function renderCoopMapContent(): string {
                 const reps = fastList.reduce(function (a, s) { return a + Number(s.repeat_count || 1); }, 0);
                 badge = "Tier 1 · Fast" + (reps > 1 ? (" ×" + reps) : "");
                 sub = "@" + (fastList[0].worker_handle || "gpu") + " · " + (fastList[0].dose_um ?? "unspecified") + " uM";
+              } else if (activeTier === "fast" && (wetList.length > 0 || fullList.length > 0)) {
+                badge = wetList.length > 0 ? "Has Real Lab ✓" : "Has Deep AI Full ✓";
+                sub = "No Fast Screen yet (optional)";
+              } else if (activeTier === "full" && wetList.length > 0) {
+                badge = "Has Real Lab ✓";
+                sub = "Lab proof done (optional AI)";
               }
 
               const runningJob = inFlightHostedRuns.get(k);
@@ -942,6 +948,8 @@ export function renderCoopMapContent(): string {
             html += '</div>';
           }
 
+          const fullAlreadyDone = fullList.length > 0;
+          const fastMissing = fastList.length === 0;
           html +=
             '<div id="tile-fill-box" style="margin-top:8px;padding:12px 14px;border-radius:10px;border:1px solid rgba(2,132,199,0.35);background:var(--surface-2);">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
@@ -955,8 +963,12 @@ export function renderCoopMapContent(): string {
                   '</select>' +
                 '</div>' +
               '</div>' +
+              (activeTier === "fast" && fastMissing && fullAlreadyDone
+                ? '<div class="muted" style="font-size:0.79rem;margin-bottom:8px;"><strong>Why this box looked grey under Tier 1:</strong> <code>' + esc(drug) + '</code> already has a <strong>deeper Tier 2 Full checkup</strong> above, just no Tier 1 Quick Screen yet. Click the Tier 1 button below if you want to fill the Tier 1 box too.</div>'
+                : '') +
               '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-                '<button type="button" class="btn btn-sm btn-primary" id="btn-tile-queue-exact">1. Queue &amp; Get Command for ONLY ' + esc(drug) + ' (' + esc(cell) + ') &rarr;</button>' +
+                '<button type="button" class="btn btn-sm ' + (activeTier === "fast" || fullAlreadyDone ? 'btn-primary' : '') + '" id="btn-tile-fast-exact">Run Tier 1 Quick Speedrun for ONLY ' + esc(drug) + ' (~2s on GPU) &rarr;</button>' +
+                '<button type="button" class="btn btn-sm ' + (activeTier !== "fast" && !fullAlreadyDone ? 'btn-primary' : '') + '" id="btn-tile-queue-exact">' + (fullAlreadyDone ? 'Queue Another Dose (Tier 2 Deep AI 8K)' : ('Queue Tier 2 Deep AI (8K) for ONLY ' + esc(drug) + ' &rarr;')) + '</button>' +
                 (isA549 ? '<button type="button" class="btn btn-sm" id="btn-tile-hosted-now" style="border-color:var(--emerald);color:var(--emerald);">Run Now on Free Google Cloud GPU (~15s)</button>' : '') +
               '</div>' +
               '<div id="tile-fill-output" style="display:none;margin-top:10px;"></div>' +
@@ -969,6 +981,43 @@ export function renderCoopMapContent(): string {
           if (replayBtn) {
             replayBtn.addEventListener("click", function () {
               openReplayDrawer(cell, drug, fastList, fullList);
+            });
+          }
+
+          const fastExactBtn = el("btn-tile-fast-exact");
+          if (fastExactBtn) {
+            fastExactBtn.addEventListener("click", function () {
+              const doseNum = (el("tile-fill-dose") && el("tile-fill-dose").value) || "0.5";
+              const out = el("tile-fill-output");
+              const safeDrugArg = String(drug).replace(/[^a-zA-Z0-9._-]/g, "");
+              const safeCellArg = String(cell).replace(/[^a-zA-Z0-9._-]/g, "");
+              const isUnix = typeof navigator !== "undefined" && /Mac|Linux|X11/i.test(navigator.userAgent || "") && !/Win/i.test(navigator.userAgent || "");
+              const termCmd = isUnix
+                ? "curl -fsSL " + SITE_ORIGIN + "/install.sh | bash -s -- --mode logit-screen --drug " + safeDrugArg + " --cell " + safeCellArg + " --dose-um " + doseNum + " --batch-size 1"
+                : 'powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm ' + SITE_ORIGIN + '/install.ps1))) -Mode logit-screen -Drug ' + safeDrugArg + ' -Cell ' + safeCellArg + ' -Dose ' + doseNum + ' -BatchSize 1"';
+              const agentCmd =
+                "Run ONLY a single-tile Tier 1 Fast Screen for " + drug + " (" + doseNum + " uM) in " + cell + " on VirtualCellAtHome. " +
+                "Do NOT lease a 250-drug block or unrelated Frontier Queue tasks. In virtualcellathome, run: " +
+                "python client/virtualcell_worker.py --api-url " + SITE_ORIGIN + " --mode logit-screen --drug " + safeDrugArg + " --cell " + safeCellArg + " --dose-um " + doseNum + " --batch-size 1 --max-batches 1 --handle anonymous " +
+                "and report back once the Tier 1 box lights up on /map.";
+              out.style.display = "block";
+              out.innerHTML =
+                '<div class="mono" style="font-size:0.76rem;color:var(--emerald);margin-bottom:6px;">Tier 1 Quick Speedrun command locked to <strong>' + esc(drug) + ' (' + esc(doseNum) + ' &micro;M, ' + esc(cell) + ')</strong> ONLY (~2s after model loads, stops automatically):</div>' +
+                '<pre class="code-block" style="margin:0 0 8px;padding:10px 12px;font-size:0.76rem;white-space:pre-wrap;word-break:break-all;"><code>' + esc(termCmd) + '</code></pre>' +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                  '<button type="button" class="btn btn-sm btn-primary" id="btn-tile-copy-fast-term">Copy 1-Paste Tier 1 Command (This Tile Only)</button>' +
+                  '<button type="button" class="btn btn-sm" id="btn-tile-copy-fast-agent">Copy Targeted AI Agent Prompt (Tier 1 Only)</button>' +
+                '</div>';
+              el("btn-tile-copy-fast-term").addEventListener("click", function () {
+                navigator.clipboard && navigator.clipboard.writeText(termCmd);
+                el("btn-tile-copy-fast-term").textContent = "Copied Tier 1 Command!";
+                setTimeout(function () { if (el("btn-tile-copy-fast-term")) el("btn-tile-copy-fast-term").textContent = "Copy 1-Paste Tier 1 Command (This Tile Only)"; }, 1600);
+              });
+              el("btn-tile-copy-fast-agent").addEventListener("click", function () {
+                navigator.clipboard && navigator.clipboard.writeText(agentCmd);
+                el("btn-tile-copy-fast-agent").textContent = "Copied Tier 1 Agent Prompt!";
+                setTimeout(function () { if (el("btn-tile-copy-fast-agent")) el("btn-tile-copy-fast-agent").textContent = "Copy Targeted AI Agent Prompt (Tier 1 Only)"; }, 1600);
+              });
             });
           }
 

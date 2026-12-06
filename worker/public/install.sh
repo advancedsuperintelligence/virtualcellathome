@@ -21,6 +21,9 @@ BATCH_SIZE="4"
 INSTALL_DIR=""
 TASK_ID=""
 BLOCK_ID=""
+DRUG=""
+CELL="A549"
+DOSE_UM="0.5"
 CHECK_ONLY="0"
 
 while [[ $# -gt 0 ]]; do
@@ -33,6 +36,9 @@ while [[ $# -gt 0 ]]; do
     --install-dir) INSTALL_DIR="${2:-}"; shift 2 ;;
     --task-id)     TASK_ID="${2:-}"; shift 2 ;;
     --block-id)    BLOCK_ID="${2:-}"; shift 2 ;;
+    --drug)        DRUG="${2:-}"; shift 2 ;;
+    --cell)        CELL="${2:-A549}"; shift 2 ;;
+    --dose-um)     DOSE_UM="${2:-0.5}"; shift 2 ;;
     --check-only)  CHECK_ONLY="1"; shift ;;
     *) shift ;;
   esac
@@ -207,6 +213,7 @@ ARGS=("$REPO_DIR/client/virtualcell_worker.py" --api-url "$API_URL" --handle "$C
 [[ "$MODE" == "logit-screen" ]] && ARGS+=(--duration "$DURATION")
 [[ -n "$TASK_ID" ]] && ARGS+=(--task-id "$TASK_ID")
 [[ -n "$BLOCK_ID" ]] && ARGS+=(--block-id "$BLOCK_ID")
+[[ -n "$DRUG" ]] && ARGS+=(--drug "$DRUG" --cell "$CELL" --dose-um "$DOSE_UM")
 
 echo "    Command: $RUN_PY ${ARGS[*]}"
 if [[ "$CHECK_ONLY" == "1" ]]; then

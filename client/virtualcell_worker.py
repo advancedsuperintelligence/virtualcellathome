@@ -1881,6 +1881,65 @@ def run_logit_screen_loop(args: argparse.Namespace) -> None:
     drugs_done = 0
     total_packed_bytes = 0
 
+    single_drug_target = str(getattr(args, "drug", "") or "").strip()
+    if single_drug_target and args.max_batches == 0:
+        args.max_batches = 1
+
+    def _build_single_drug_block() -> tuple[str | None, str, str, str, list[dict[str, Any]]]:
+        cell_ctx = str(getattr(args, "cell", "A549") or "A549").strip()
+        dose_val = float(getattr(args, "dose_um", 0.5) or 0.5)
+        cell_map = {
+            "A549": ("A549", "tahoe", "ACH-000681", None, None),
+            "K562": ("K562", "k562", "ACH-000551", None, None),
+            "PANC-1": ("PANC-1", "tahoe", "ACH-000164", "tahoe-plate5-dmso-ach-000164-v2", "/assets/data/tahoe_baseline_panc1_v2.json"),
+            "PANC1": ("PANC-1", "tahoe", "ACH-000164", "tahoe-plate5-dmso-ach-000164-v2", "/assets/data/tahoe_baseline_panc1_v2.json"),
+            "MIA PACA-2": ("MIA PaCa-2", "tahoe", "ACH-000601", "tahoe-plate5-dmso-ach-000601-v2", "/assets/data/tahoe_baseline_miapaca2_v2.json"),
+            "MIAPACA-2": ("MIA PaCa-2", "tahoe", "ACH-000601", "tahoe-plate5-dmso-ach-000601-v2", "/assets/data/tahoe_baseline_miapaca2_v2.json"),
+            "MIAPACA2": ("MIA PaCa-2", "tahoe", "ACH-000601", "tahoe-plate5-dmso-ach-000601-v2", "/assets/data/tahoe_baseline_miapaca2_v2.json"),
+            "ASPC-1": ("AsPC-1", "tahoe", "ACH-000222", "tahoe-plate5-dmso-ach-000222-v2", "/assets/data/tahoe_baseline_aspc1_v2.json"),
+            "ASPC1": ("AsPC-1", "tahoe", "ACH-000222", "tahoe-plate5-dmso-ach-000222-v2", "/assets/data/tahoe_baseline_aspc1_v2.json"),
+            "A-427": ("A-427", "tahoe", "ACH-000757", "tahoe-plate5-dmso-ach-000757-v2", "/assets/data/tahoe_baseline_a427_v2.json"),
+            "A427": ("A-427", "tahoe", "ACH-000757", "tahoe-plate5-dmso-ach-000757-v2", "/assets/data/tahoe_baseline_a427_v2.json"),
+        }
+        cell_ctx, ds_name, depmap_id, base_id, base_asset = cell_map.get(cell_ctx.upper(), (cell_ctx, "tahoe", "ACH-000681", None, None))
+        resolved_name = single_drug_target
+        resolved_smiles = lookup_fda_smiles(single_drug_target)
+        resolved_cid = None
+        try:
+            info = client._request(
+                "GET",
+                f"/api/drug/{urllib.parse.quote(single_drug_target)}",
+            )
+            if isinstance(info, dict):
+                resolved_name = str(info.get("canonical_name") or info.get("name") or resolved_name).strip()
+                if info.get("canonical_smiles"):
+                    resolved_smiles = canonicalize_smiles_rdkit(str(info["canonical_smiles"]))
+                if info.get("cid"):
+                    resolved_cid = int(info["cid"])
+        except Exception as exc:
+            print(f"[warn] Could not query /api/drug/{single_drug_target} ({exc}); using local fallback.", flush=True)
+        resolved_smiles = canonicalize_smiles_rdkit(resolved_smiles)
+        if not resolved_smiles:
+            raise MissingSmilesError(f"Could not resolve SMILES for --drug '{single_drug_target}'.")
+        slug_cell = re.sub(r"[^a-z0-9]+", "-", cell_ctx.lower()).strip("-")
+        slug_drug = re.sub(r"[^a-z0-9]+", "-", resolved_name.lower()).strip("-")
+        blk_id = f"single-{slug_cell}-{slug_drug}-{dose_val:g}um"
+        item_dict: dict[str, Any] = {
+            "drug_name": resolved_name,
+            "drug": resolved_name,
+            "smiles": resolved_smiles,
+            "pubchem_cid": resolved_cid,
+            "dose_um": dose_val,
+            "dose": f"{dose_val:g} uM",
+            "cell_context": cell_ctx,
+            "cell_depmap_id": depmap_id,
+            "dataset": ds_name,
+        }
+        if base_id and base_asset:
+            item_dict["baseline_id"] = base_id
+            item_dict["baseline_asset"] = base_asset
+        return (None, blk_id, ds_name, cell_ctx, [item_dict])
+
     while not stop_requested:
         elapsed_so_far = time.time() - session_start
         if args.max_batches > 0 and blocks_done >= args.max_batches:
@@ -1890,21 +1949,24 @@ def run_logit_screen_loop(args: argparse.Namespace) -> None:
             print(f"Reached --duration={args.duration} ({duration_budget_sec}s) budget; exiting cleanly.", flush=True)
             break
 
-        try:
-            lease_resp = client.lease_block(
-                worker_handle=args.handle,
-                duration=args.duration,
-                gpu_model=gpu_model,
-                model_id=args.model_id,
-                model_sha=model_sha,
-                supported_contexts=supported_contexts,
-            )
-        except Exception as e:
-            print(f"[error] Block lease failed: {e}. Retrying in {args.poll_interval}s...", flush=True)
-            time.sleep(args.poll_interval)
-            continue
+        if single_drug_target:
+            lease_id, block_id, default_ds, default_ctx, raw_items = _build_single_drug_block()
+        else:
+            try:
+                lease_resp = client.lease_block(
+                    worker_handle=args.handle,
+                    duration=args.duration,
+                    gpu_model=gpu_model,
+                    model_id=args.model_id,
+                    model_sha=model_sha,
+                    supported_contexts=supported_contexts,
+                )
+            except Exception as e:
+                print(f"[error] Block lease failed: {e}. Retrying in {args.poll_interval}s...", flush=True)
+                time.sleep(args.poll_interval)
+                continue
 
-        lease_id, block_id, default_ds, default_ctx, raw_items = _extract_block_items(lease_resp)
+            lease_id, block_id, default_ds, default_ctx, raw_items = _extract_block_items(lease_resp)
         if not raw_items:
             print(f"[idle] No logit-screen blocks available; sleeping {args.poll_interval}s...", flush=True)
             for _ in range(args.poll_interval):
@@ -2066,6 +2128,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--task-id",
         default=None,
         help="Optional specific queued task ID to lease and run (e.g. tahoe-venetoclax-a549).",
+    )
+    parser.add_argument(
+        "--drug",
+        default="",
+        help="Optional single drug name to run in --mode logit-screen (fills 1 exact tile and exits).",
+    )
+    parser.add_argument(
+        "--cell",
+        default="A549",
+        help="Target cell context for single-drug --mode logit-screen (default: A549).",
+    )
+    parser.add_argument(
+        "--dose-um",
+        type=float,
+        default=0.5,
+        help="Target dose in uM for single-drug --mode logit-screen (default: 0.5).",
     )
     parser.add_argument(
         "--max-batches",
